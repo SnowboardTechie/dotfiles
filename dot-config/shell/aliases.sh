@@ -101,6 +101,45 @@ if [[ -d "$HOME/.claude-personal" ]] && command -v pi >/dev/null 2>&1; then
   }
 fi
 
+# `pi-update` updates Pi and its installed packages (`pi update --all`, which is
+# `pi update` and `pi update --extensions` in one), then restarts every running
+# pi-bots bot so it loads the new install. A Pi left running across an update still
+# asks for the old bundle's chunk files, which the update deletes, so its next model
+# call fails with "Cannot find module ...openai-completions-<hash>.js" (steve-bot,
+# 2026-11-30). `pi-bots bot restart` waits until the bot is idle. Arguments replace
+# --all (`pi-update --extensions`). Pis open in Rex panes are left alone; it reminds
+# you to restart them. Defined only where `pi` exists.
+if command -v pi >/dev/null 2>&1; then
+  pi-update() {
+    local _before _after _bot _failed=0
+    _before="$(command pi --version 2>/dev/null)"
+    [[ $# -eq 0 ]] && set -- --all
+    command pi update "$@" || return 1
+    _after="$(command pi --version 2>/dev/null)"
+    echo "pi ${_before:-?} -> ${_after:-?}"
+    if ! command -v pi-bots >/dev/null 2>&1; then
+      echo "pi-bots not found: no bots to restart"
+    else
+      while IFS= read -r _bot; do
+        [[ -n "$_bot" ]] || continue
+        printf 'restarting %s: ' "$_bot"
+        pi-bots bot restart "$_bot" || _failed=1
+      done < <(pi-bots bot status 2>/dev/null | python3 -c '
+import json, sys
+try:
+    bots = json.load(sys.stdin)
+except ValueError:
+    bots = {}
+for name, bot in sorted(bots.items()):
+    if isinstance(bot, dict) and bot.get("running"):
+        print(name)
+')
+    fi
+    echo "Pis open in Rex panes still run the old install: quit and resume them (pi -c)."
+    return "$_failed"
+  }
+fi
+
 # `bot <name>` shows that bot's tab in the `bots` Rex session; `bot` lists the bots.
 # The names come from the bot directories ($PI_BOTS_DIR, default ~/code/pi-bots/bots,
 # each with an AGENTS.md and a pi-bots name: lower-case letters and digits), read on
