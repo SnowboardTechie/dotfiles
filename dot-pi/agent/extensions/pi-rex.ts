@@ -31,6 +31,8 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 export type Run = (args: string[]) => Promise<{ code: number; stdout: string }>;
 
 export interface Location {
+	/** The session's own ID, as Rex reports it: the key for the naming marker. */
+	sessionId: string;
 	session: string;
 	windowId: string;
 	tab: string;
@@ -74,6 +76,7 @@ export function locate(view: any, blockId: string): Location | undefined {
 			for (const block of layer.blocks ?? []) {
 				if (block.block_id !== blockId) continue;
 				return {
+					sessionId: String(view.session_id ?? ""),
 					session: String(view.label ?? ""),
 					windowId: String(window.window_id),
 					tab: String(window.label ?? ""),
@@ -100,9 +103,12 @@ export interface Wanted {
 	session?: string;
 }
 
-/** Rename whatever still has a placeholder. Returns one report line per requested level. */
-export async function applyNames(run: Run, sessionId: string, blockId: string, want: Wanted, claims: Claims): Promise<string[]> {
-	const inspected = await run(["session", "inspect", sessionId, "--json"]);
+/**
+ * Rename whatever still has a placeholder. Returns one report line per requested level.
+ * `session` is the session's ID or, as Rex accepts since 0.1.0-preview.23, the pane's block ID.
+ */
+export async function applyNames(run: Run, session: string, blockId: string, want: Wanted, claims: Claims): Promise<string[]> {
+	const inspected = await run(["session", "inspect", session, "--json"]);
 	let loc: Location | undefined;
 	try {
 		loc = inspected.code === 0 ? locate(JSON.parse(inspected.stdout), blockId) : undefined;
@@ -110,6 +116,8 @@ export async function applyNames(run: Run, sessionId: string, blockId: string, w
 		loc = undefined;
 	}
 	if (!loc) return ["Rex did not report this pane; nothing was renamed."];
+	// The session's own ID, so the naming marker is shared by every pane of the session.
+	const sessionId = loc.sessionId || session;
 
 	const report: string[] = [];
 	const rename = async (level: string, current: string, next: string, free: boolean, args: string[], why: string) => {
@@ -309,9 +317,11 @@ export default function (
 	namer: Namer = ollamaNamer(env),
 	readTitle: TitleReader = ghTitle(),
 ) {
-	const sessionId = env.REX_SESSION;
+	// Rex stopped setting REX_SESSION in new terminals in 0.1.0-preview.23 (2026-11-23); since
+	// then a block ID stands for the session that holds it wherever Rex takes a session.
 	const blockId = env.REX_BLOCK;
-	if (!sessionId || !blockId) return;
+	const sessionRef = env.REX_SESSION || blockId;
+	if (!sessionRef || !blockId) return;
 
 	let interactive = false;
 	let directory = "";
@@ -327,7 +337,7 @@ export default function (
 	// its pane without asking a model.
 	const labelPaneFromSessionName = async () => {
 		const name = pi.getSessionName();
-		if (interactive && name) await applyNames(run, sessionId, blockId, { pane: name }, claims).catch(() => {});
+		if (interactive && name) await applyNames(run, sessionRef, blockId, { pane: name }, claims).catch(() => {});
 	};
 
 	pi.on("session_start", async (_event, ctx) => {
@@ -346,9 +356,10 @@ export default function (
 	// otherwise it takes the namer's own session name. The claim marker still lets only one Pi
 	// name a session.
 	const nameFromFirstRequest = async (request: string) => {
-		const view = await run(["session", "inspect", sessionId, "--json"]);
+		const view = await run(["session", "inspect", sessionRef, "--json"]);
 		const loc = view.code === 0 ? locate(JSON.parse(view.stdout), blockId) : undefined;
 		if (!loc) return;
+		const sessionId = loc.sessionId || sessionRef;
 		const paneOpen = placeholder.pane(loc.pane);
 		const tabOpen = placeholder.tab(loc.tab);
 		const sessionOpen = placeholder.session(loc.session) && !claims.has(sessionId);

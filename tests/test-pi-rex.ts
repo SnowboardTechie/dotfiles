@@ -57,7 +57,7 @@ test("rex is found through REX_BIN_DIR when it is not on PATH", () => {
 });
 
 test("a pane is located with its tab, session and tab count", () => {
-	assert.deepEqual(locate(view("dawn-canyon", "Window 1bd453b0", "shell", 2), B), { session: "dawn-canyon", windowId: W, tab: "Window 1bd453b0", pane: "shell", tabs: 3 });
+	assert.deepEqual(locate(view("dawn-canyon", "Window 1bd453b0", "shell", 2), B), { sessionId: S, session: "dawn-canyon", windowId: W, tab: "Window 1bd453b0", pane: "shell", tabs: 3 });
 	assert.equal(locate(view("a", "b", "c"), "block:gone"), undefined);
 	assert.equal(locate(undefined, B), undefined);
 });
@@ -278,6 +278,23 @@ test("a session with other tabs takes the namer's own session name", async () =>
 test("a session another Pi already named is left alone", async () => {
 	const { rex } = await firstRequest(async () => ({ pane: "a", tab: "B", session: "C" }), undefined, memoryClaims([S]));
 	assert.ok(!rex.renames().some((c) => c[0] === "session"));
+});
+
+test("a pane without REX_SESSION finds its session through its block, as Rex has had it since preview.23", async () => {
+	const fake = fakePi();
+	const rex = fakeRex(view("dawn-canyon", "Window 1bd453b0", "shell"));
+	const claims = memoryClaims();
+	const ext = init(fake.pi, rex.run, claims, { REX_BLOCK: B }, async () => ({ pane: "rex-naming", tab: "Rex Naming", session: "Pi" }), noTitle) as any;
+	await fake.handlers.session_start({}, { mode: "tui", cwd: "/x" });
+	await fake.handlers.before_agent_start(ask("hello"), {});
+	await ext.naming();
+	assert.deepEqual(rex.calls.filter((c) => c[1] === "inspect").map((c) => c[2]), [B, S]);
+	assert.deepEqual(rex.renames(), [
+		["block", "rename", "-s", S, B, "rex-naming"],
+		["window", "rename", "-s", S, W, "Rex Naming"],
+		["session", "rename", S, "Rex Naming"],
+	]);
+	assert.ok(claims.has(S), "the marker is keyed by the session's ID, not the block's");
 });
 
 test("names already set are left, and the namer isn't asked", async () => {
