@@ -70,7 +70,11 @@ can both inspect the code and place the comment.
 Choose the proposed review event from the evidence: `APPROVE` for a completed
 review with no validated blockers; `REQUEST_CHANGES` for validated blocking
 findings; `COMMENT` for unresolved discussion or incomplete review coverage.
-Optional suggestions do not require withholding approval. When a blocker's fix
+Optional suggestions do not require withholding approval on teammate PRs. On
+outside or paid-contributor PRs, do not include "optional" comments: every
+comment should either be a clear ask required before merge or left out of the
+review (keep nice-to-haves in the private audit or handle them in a maintainer
+follow-up). When a blocker's fix
 already exists outside the candidate, as prerequisite PRs that are open now,
 the author has nothing to change: propose a conditional `APPROVE`, not
 `REQUEST_CHANGES`, and re-choose the event whenever the fix moves. Never
