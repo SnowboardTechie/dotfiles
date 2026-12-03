@@ -142,13 +142,17 @@ NON_CLAUDE_COMMON=(skill-retrospective obsidian)
 # personal-calendar (2026-11-20): Bryan's personal schedule is in iCloud
 # Calendar; an agent searched his work Google Calendar for his flights. Every
 # harness that answers personal questions gets it.
+# mt-bachelor-conditions (2026-12-03): the resort's own agent-friendly snow
+# report API; an agent answered from a SNOTEL gauge instead. Same harnesses as
+# personal-calendar.
 PI_SKILLS=("${COMMON_SKILLS[@]}" "${NON_CLAUDE_COMMON[@]}" next-session
     manual-merge issue-create issue-plan issue-work loop-issue
     coding-agent-handoff-supervision dx-target
     multiagent-pr-review dx-preview proven-cores sprint-deliverable-update
     technical-demo-preparation draw-it pre-review-cleanup
     server-update-checks yunohost-updates
-    hex-meeting-notes superwhisper-meetings personal-calendar)
+    hex-meeting-notes superwhisper-meetings personal-calendar
+    mt-bachelor-conditions)
 
 # Codex uses the supported user scope (~/.agents/skills), not its bundled
 # ~/.codex/skills/.system directory. Share the portable coding/planning core;
@@ -160,14 +164,15 @@ CODEX_SKILLS=("${COMMON_SKILLS[@]}" "${NON_CLAUDE_COMMON[@]}"
     manual-merge issue-create issue-plan issue-work loop-issue
     adr-and-spec-coach conforming-tech-specs voice-bryan
     catalog-review dependency-review dependency-triage
-    hex-meeting-notes superwhisper-meetings personal-calendar)
+    hex-meeting-notes superwhisper-meetings personal-calendar
+    mt-bachelor-conditions)
 
 CLAUDE_SKILLS=("${COMMON_SKILLS[@]}"
     manual-merge issue-create issue-plan issue-work
     adr-and-spec-coach dx-target conforming-tech-specs proven-cores
     catalog-review dependency-review dependency-triage
     voice-bryan hex-meeting-notes superwhisper-meetings pre-review-cleanup
-    personal-calendar)
+    personal-calendar mt-bachelor-conditions)
 
 OPENCODE_SKILLS=("${COMMON_SKILLS[@]}" "${NON_CLAUDE_COMMON[@]}"
     manual-merge issue-create issue-plan issue-work loop-issue
@@ -190,7 +195,7 @@ HERMES_SKILLS=(
     catalog-review dependency-review dependency-triage sprint-deliverable-update
     technical-demo-preparation
     yunohost-updates hex-meeting-notes superwhisper-meetings bot-planning bot-reminders
-    rex watch-video personal-calendar
+    rex watch-video personal-calendar mt-bachelor-conditions
 )
 
 # Print an operation line. Operations mutate only under --apply; check mode
