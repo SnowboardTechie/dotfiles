@@ -29,6 +29,11 @@ node ~/.local/share/pi-durable/sgg-deployment/dist/workspaces/sgg/src/evidence.j
 `<case>` is the tool's own name for its argument: the review task ID `owner/name#N@<full 40-character head>`, or
 `owner/name#N` for the pull request's current head. Never shorten a head.
 
+`evidence.js` reads and commits in `~/code/sgg` (`--sgg <dir>` names another checkout) on `main`, which must track its
+remote and sign its commits (`commit.gpgsign=true`); otherwise it refuses. It fetches and fast-forwards that checkout
+itself, and leaves Bryan's other staged and unstaged work alone. It refuses when he has staged his own version of a
+file it is about to commit, or when `main` has commits its upstream lacks: unstage or push them first.
+
 ## 1. Load one review
 
 From a PR URL or `owner/name#N`:
@@ -142,10 +147,22 @@ exact proposal. On Bryan's go for that preview:
 evidence.js post <case> --plan <file> --confirm <hash> --basis approved-proposal
 ```
 
-Any change to the plan is a new preview shown in full before posting. Report what `post` prints: the review link, any
-warning, each destination published or pending. For a refusal, a partial post or a pending destination, follow the
-submit skill's rules (`~/code/durable-pi-workspace/workspaces/sgg/plugin/skills/submit/SKILL.md`, step 4, "A pull
-request whose current head has no draft" and "Refusals are the rules"); the only way to post is `evidence.js post`.
+Any change to the plan is a new preview shown in full before posting. The only way to post is `evidence.js post`.
+
+`post` commits the submission record on `sgg-workspace`'s `main` before the POST, then, once the review is read back,
+the note's posted line, `labels.json` and `submission.json`, each signed, pushed fast-forward only and read back. With
+no draft, the record is `evidence/sgg/submissions-without-draft/<owner>/<name>/pr-<N>/<head>/submission.json`, with no
+labels. Report what `post` prints: the review link, any warning, and the `sgg-workspace: <commit> pushed, read back
+from <remote> <ref>` line (or that it is pending, and why). `sgg-workspace` is the only destination.
+
+A refusal is final as said; never work around it. When `post` fails:
+
+- It exits non-zero with "publishing its evidence is pending": the review is posted and is not posted again. Run
+  `evidence.js resume <review task ID>`, which never posts.
+- "may already be posted": wait, then run `post` again to record it. Only after checking the pull request shows no
+  such review, run `post` again with `--resend`.
+- "the submission could not be recorded on sgg-workspace's main before posting": nothing was posted. Fix the push to
+  `sgg-workspace` and post again.
 
 An interrupted post is finished with `evidence.js resume`, which never posts: it records a review that landed and
 publishes what is pending (`evidence.js status` shows what is recorded). With a draft: `resume <review task ID>`. With
@@ -163,10 +180,9 @@ Rate the draft's quality, not whether anything gets posted. A draft that is righ
 to add (his earlier approval stands, the new head only applies his suggestion) is 👍 `successful` when it makes sense;
 posting nothing doesn't make it ➖ (Bryan, 2026-11-17, PR 1401 at `8d592c59`).
 
-After the post: `evidence.js rate <review task ID> <rating>`; `clear` in place of the rating removes one set by mistake.
-Report what it prints; the notification's reaction follows from the service's mirror within a minute. When the deployed build has no `rate` command, say so and leave the rating
-for Bryan to set on the pre-review page (`https://bryans-mac-studio.tail5ba690.ts.net:8790/#/list/all`). With no draft
-there is nothing to rate: say so.
+After the post, set the rating on the review's web page
+(`https://bryans-mac-studio.tail5ba690.ts.net:8790/#/list/all`), which sets the notification's reaction too;
+`evidence.js rate` is retired. With no draft there is nothing to rate: say so.
 
 ## 8. Record the feedback
 
@@ -178,7 +194,7 @@ In the sgg vault (`~/code/sgg/vault/`, following `vault-pkm` and `vault/AGENTS.m
    line per change: its category from the index, what changed, why, and whether the draft or this session caused it.
 2. Add the review's row to the index's Reviews table and link the note from `vault/reviews/INDEX.md`.
 3. Commit only those files and push, as `~/code/sgg/AGENTS.md` says (approval to post the review is approval to record
-   it). The submit tool pushes to the same repository: pull with `--ff-only` first.
+   it). The submit tool's commits are already on `main`: pull with `--ff-only` first.
 
 ## 9. Propose bot changes
 
