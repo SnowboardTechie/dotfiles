@@ -68,6 +68,19 @@ class NativeMatrixTest(unittest.TestCase):
         self.assertNotIn("@WHEEL_PATH@", text)
         self.assertNotIn("/Users/bryan", text)
 
+    def test_project_uses_compatible_ranges_for_pypi_deps_so_core_bumps_never_conflict(self):
+        import tomllib
+        wheel = self.root / "python_olm.whl"
+        doc = tomllib.loads(MODULE.render_project(wheel, (3, 14)))
+        deps = doc["project"]["dependencies"]
+        for spec in deps:
+            req_part = spec.split(";", 1)[0].strip()
+            if req_part.startswith("python-olm"):
+                self.assertIn("==", req_part)
+            else:
+                self.assertNotIn("==", req_part, f"PyPI dep must not exact-pin: {spec}")
+                self.assertIn(">=", req_part, f"PyPI dep should use a lower-bound range: {spec}")
+
     def test_rejects_symlinked_runtime_parent(self):
         home = self.root / "home"
         home.mkdir()
