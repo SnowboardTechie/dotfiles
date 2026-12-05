@@ -33,33 +33,8 @@
         "baseURL": "http://100.121.238.48:11434/v1"
       },
       "models": {
-        "qwen3.8:27b-mlx": {
-          "name": "Qwen3.8 27B",
-          "limit": {
-            "context": 65536,
-            "output": 16384
-          }
-        },
-        "qwen3.6:35b-a3b-coding-nvfp4": {
-          "name": "Qwen3.6 Coder",
-          "limit": {
-            "context": 65536,
-            "output": 16384
-          }
-        },
-        "qwen3.8-pi:27b-q8": {
-          "name": "Qwen3.8 27B pi-adapted",
-          "reasoning": false,
-          "options": {
-            "reasoningEffort": "none"
-          },
-          "limit": {
-            "context": 65536,
-            "output": 16384
-          }
-        },
-        "gemma4:31b-mlx": {
-          "name": "Gemma 4 31B",
+        "ilsa/qwen4-35b-a3b-mxfp8:latest": {
+          "name": "Qwen4 35B-A3B MXFP8",
           "limit": {
             "context": 65536,
             "output": 16384

@@ -6,39 +6,22 @@
       "apiKey": "ollama",
       "compat": {
         "supportsDeveloperRole": false,
-        "supportsReasoningEffort": false
+        "supportsReasoningEffort": true
       },
       "models": [
         {
-          "id": "gemma4:31b-mlx",
-          "name": "Studio Gemma 4 31B",
-          "contextWindow": 65536,
-          "maxTokens": 16384
-        },
-        {
-          "id": "qwen3.6:35b-a3b-coding-nvfp4",
-          "name": "Studio Qwen3.6 Coder",
-          "contextWindow": 65536,
-          "maxTokens": 16384
-        },
-        {
-          "id": "qwen3.8:27b-mlx",
-          "name": "Studio Qwen3.8 27B",
-          "contextWindow": 65536,
-          "maxTokens": 16384
-        },
-        {
-          "id": "qwen3.8-pi:27b-q8",
-          "name": "Studio Qwen3.8 27B pi-adapted",
+          "id": "ilsa/qwen4-35b-a3b-mxfp8:latest",
+          "name": "Studio Qwen4 35B-A3B MXFP8",
           "reasoning": true,
+          "input": ["text", "image"],
           "thinkingLevelMap": {
             "off": "none",
-            "minimal": null,
-            "low": null,
-            "medium": null,
-            "high": null,
-            "xhigh": null,
-            "max": null
+            "minimal": "low",
+            "low": "low",
+            "medium": "medium",
+            "high": "high",
+            "xhigh": "xhigh",
+            "max": "max"
           },
           "compat": {
             "supportsReasoningEffort": true

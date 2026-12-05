@@ -255,8 +255,8 @@ export function wordsNames(request: string): Wanted {
 }
 
 // A local model through Ollama's chat API. Thinking off and a JSON schema keep the answer to
-// three short strings (about 1.5 s warm, about 20 s when the model must load first). keep_alive
-// unloads it a minute later, so a 28 GB model doesn't sit in memory for pane names.
+// three short strings (about 1.3 s warm, about 40 s when the model must load first). keep_alive
+// unloads it a minute later, so a 60 GB model doesn't sit in memory for pane names.
 export const namerPrompt = [
 	"Name a terminal pane after the task in the user's first message to a coding agent, working in the named directory. Reply with JSON only.",
 	"Name the specific subject of the work, never just the activity: 'Pydantic Error Cleanup', not 'Code Changes'; 'Search Filter Feedback', not 'Review Feedback' or 'PR Review Fixes'.",
@@ -270,7 +270,7 @@ export const namerPrompt = [
 
 export function ollamaNamer(env: NodeJS.ProcessEnv = process.env, request: typeof fetch = fetch): Namer {
 	const url = (env.PI_REX_NAMER_URL ?? "http://127.0.0.1:11434").replace(/\/+$/, "");
-	const model = env.PI_REX_NAMER_MODEL ?? "qwen3.8-pi:27b-q8";
+	const model = env.PI_REX_NAMER_MODEL ?? "ilsa/qwen4-35b-a3b-mxfp8:latest";
 	return async (text, directory, ref) => {
 		const reference = ref ? `Reference: ${ref.label}${ref.title ? ` — ${ref.title}` : ""}\n` : "";
 		try {
