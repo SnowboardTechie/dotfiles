@@ -50,19 +50,21 @@ Accepted identifiers:
 An imperative `work <issue URL>` request authorizes intake, planning that does
 not alter the issue's intent, implementation, local commits, ordinary push, and
 creation or update of one reviewable PR. It also authorizes keeping that PR's
-title and description synchronized. It does not authorize merge, issue comments,
-issue-body edits, label changes, closure, deployment, destructive Git, or a
-material scope/architecture/public-contract change.
+title and description synchronized. On shared, work, or public repositories, it
+does not authorize merge, issue comments, issue-body edits, label changes,
+closure, deployment, destructive Git, or a material scope/architecture/public-contract
+change.
 
 Exception: in Bryan's personal repositories that deliver directly to `main`
 (dotfiles, nix-configs), the work request covers closing the issue once every
 acceptance criterion is verified, including via a closing keyword in the commit.
 
-**Private repositories: finish what you start.** In Bryan's private repositories
-(Forgejo `bryan/*`, dotfiles, nix-configs), close every issue the run opened or
-worked before the session ends. Take each follow-up the issue needs under its
-recorded authority: merge, deployment, live verification and the closing
-comment. Only one thing justifies leaving an issue open: waiting on another
+**Private repositories: finish what you start.** In Bryan's private solo
+repositories (Forgejo `bryan/*`, dotfiles, nix-configs), the work request carries
+standing authority to merge independently reviewed, check-green PRs (via
+`manual-merge` on Forgejo or direct fast-forward on `dotfiles`/`nix-configs`),
+run agent-owned deployment/verification, and close every worked issue unless
+Bryan explicitly marked a PR held. Only one thing justifies leaving an issue open: waiting on another
 person's review or action, such as Bryan's `update-system` or a teammate's
 approval. Name that person and action in the final report.
 
@@ -508,7 +510,10 @@ Load `ship` in `issue-work-authorized` mode; pass the recorded imperative-work
 authority and `labels_authorized: false`. Use the current review summary and
 repository template. Push the exact reviewed branch, create or update one
 reviewable PR, synchronize title/body, skip labels, and read back URL, base,
-head, SHA, state, and intended closing syntax. Do not merge.
+head, SHA, state, and intended closing syntax. On shared, work, or public
+repositories, do not merge; on Bryan's private Forgejo repositories (`bryan/*`),
+proceed directly to `manual-merge` and closeout once independent review and
+required checks pass (unless the PR is explicitly held).
 
 For Bryan's authorized SGG implementation handoff, use its recorded complete
 delivery authority rather than demanding an exact `work <URL>` command token.

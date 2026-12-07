@@ -22,9 +22,12 @@ that `issue-work` can consume later.
 
 Planning is read-only with respect to tracked code and the working tree. An
 authenticated issue read and `git fetch` of the default branch are allowed so
-the plan is grounded in the current remote base. Do not create a worktree, edit
-project files, commit code, post issue comments, or begin implementation. Vault
-writes and the vault's own commit/push discipline are the only content mutations.
+the plan is grounded in the current remote base. While planning is unapproved,
+do not create a worktree, edit project files, commit code, post issue comments,
+or begin implementation—vault writes and the vault's own commit/push discipline
+are the only content mutations. Once the user approves the plan **and**
+authorizes immediate execution, transition directly into `issue-work` without
+asking a second confirmation.
 
 ## When to Use
 
@@ -272,8 +275,12 @@ On approval:
    require synchronization.
 
 Report the canonical plan path, supporting note paths, issue URL, both repository
-roles, implementation revision, and whether synchronization succeeded. End by explaining that a future
-`issue-work {issue}` run will validate freshness before using the plan.
+roles, implementation revision, and whether synchronization succeeded. If the
+user only approved the plan (plan-only mode), end by explaining that a future
+`issue-work {issue}` run will validate freshness before using the plan. If the
+user's approval also authorized starting execution (e.g., replying "approved" to
+an offer to launch agents, or saying "approve and build"), proceed directly into
+`issue-work` in the same turn without asking again.
 
 **Complete when:** the approved note is readable, linked, synchronized as
 required, and conforms to the handoff contract.

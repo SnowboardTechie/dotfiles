@@ -19,8 +19,10 @@ from the PR title/body, push the default branch, and mark the Forgejo PR as
 manually merged. This is Bryan's sanctioned merge path for Forgejo/Codeberg,
 where server-side merging may re-sign or invalidate commit signatures.
 
-This is a significant, externally visible operation. Never treat implementation
-approval as merge approval.
+On shared or public repositories, this is a significant externally visible
+operation: never treat implementation approval as merge approval. On Bryan's
+private Forgejo repositories (`bryan/*`), independent review plus required
+checks carry standing merge authority unless Bryan explicitly held the PR.
 
 ## When to Use
 
@@ -104,15 +106,16 @@ Show:
 - planned repository-setting change (if needed), push, manual-merge API call,
   and branch cleanup.
 
-Obtain explicit approval immediately before changing the default branch. One
-approval may cover the complete listed sequence, including cleanup.
+On shared or public repositories, obtain explicit approval immediately before
+changing the default branch (one approval may cover the complete listed
+sequence, including cleanup).
 
-A recorded standing merge authority is that approval. Bryan sometimes grants
-"merge once cleared" for a batch in an approved plan, naming the gates that
-replace his review (for example, orchestrator acceptance, a green full test run and a
-fresh final review on the exact head). Under it, don't ask again. Verify each
-named gate on the exact head, cite the plan in your report, and proceed.
-Implementation approval alone is still not merge approval.
+On Bryan's private Forgejo repositories (`bryan/*`), or wherever a recorded
+standing merge authority exists, Bryan does not manually review agent-authored
+PRs: independent review plus the repository's required checks on the exact head
+satisfy this gate unless Bryan explicitly marked the PR held (e.g., a dated
+cut-over PR). Verify each gate on the exact head, cite the evidence in your
+report, and proceed without asking again.
 
 ### 4. Prepare the default-branch worktree
 

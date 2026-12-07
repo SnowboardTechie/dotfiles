@@ -55,6 +55,12 @@ dot-claude/*
 # Runtime log from the SessionStart hook script
 dot-claude/scripts/symlink-worktree-agents-md.log
 
+# Antigravity / Gemini - track global rules only, ignore local state and credentials
+dot-gemini/*
+!dot-gemini/config/
+dot-gemini/config/*
+!dot-gemini/config/AGENTS.md
+
 # Secrets - machine-specific, never committed
 .secrets/
 

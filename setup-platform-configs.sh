@@ -133,6 +133,38 @@ else
     fi
 fi
 
+# Antigravity global AGENTS.md (dot-gemini is excluded from stow so local runtime state stays out of Git)
+echo ""
+echo "Setting up Antigravity AGENTS.md..."
+if [[ "$PLATFORM" == "macos" || -d "$HOME/.gemini" ]]; then
+    GEMINI_AGENTS_SRC="$REPO_ROOT/dot-gemini/config/AGENTS.md"
+    GEMINI_AGENTS_DIR="$HOME/.gemini/config"
+    GEMINI_AGENTS_DEST="$GEMINI_AGENTS_DIR/AGENTS.md"
+
+    mkdir -p "$GEMINI_AGENTS_DIR"
+    if [[ -e "$GEMINI_AGENTS_DEST" ]] &&
+        [[ "$(resolve_path "$GEMINI_AGENTS_DEST")" == "$(resolve_path "$GEMINI_AGENTS_SRC")" ]]; then
+        echo "  $GEMINI_AGENTS_DEST already resolves to the repository source"
+    elif [[ -L "$GEMINI_AGENTS_DEST" ]]; then
+        echo "  WARNING: $GEMINI_AGENTS_DEST is a foreign or broken symlink, skipping"
+    elif [[ -f "$GEMINI_AGENTS_DEST" ]]; then
+        if cmp -s "$GEMINI_AGENTS_SRC" "$GEMINI_AGENTS_DEST"; then
+            rm "$GEMINI_AGENTS_DEST"
+            ln -s "$GEMINI_AGENTS_SRC" "$GEMINI_AGENTS_DEST"
+            echo "  Replaced identical regular file with link to $GEMINI_AGENTS_SRC"
+        else
+            echo "  WARNING: $GEMINI_AGENTS_DEST differs from the source, skipping"
+        fi
+    elif [[ -e "$GEMINI_AGENTS_DEST" ]]; then
+        echo "  WARNING: $GEMINI_AGENTS_DEST is not a regular file, skipping"
+    else
+        ln -s "$GEMINI_AGENTS_SRC" "$GEMINI_AGENTS_DEST"
+        echo "  Linked $GEMINI_AGENTS_DEST -> $GEMINI_AGENTS_SRC"
+    fi
+else
+    echo "  Skipped (no ~/.gemini directory on $PLATFORM)"
+fi
+
 # Agent skills — the skill pool in dot-agents/skills, curated per harness.
 # Curation arrays and ownership logic live in scripts/reconcile-agent-skills.sh.
 echo ""

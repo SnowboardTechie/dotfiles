@@ -10,6 +10,7 @@ AGENTS.md
 openchamber
 .claude
 dot-agents
+^dot-gemini$
 ^hermes$
 ^/scripts$
 ^/tests$
