@@ -1,6 +1,7 @@
 # Global Instructions
 
 - Never add `Co-Authored-By: Claude` (or any Claude-as-author) trailer to commit messages or PR descriptions.
+- **Always sign every commit — never create unverified commits.** Never create or modify commits through forge REST/GraphQL file-contents APIs (`gh api -X PUT .../contents/...`, `tea api .../contents/...`) or disable signing (`--no-gpg-sign`, `-c commit.gpgsign=false`): personal-token API commits bypass local GPG/SSH signing and land unverified. Always commit locally in a Worktrunk linked worktree (or primary checkout where directly sanctioned) using Bryan's configured signing key, verify a good signature locally (`git log -1 --show-signature`), and after pushing to GitHub verify `commit.verification.verified == true` before reporting.
 - Never call the `SendFeedback` tool or draft `/feedback` reports, in any situation. Bryan does not want tokens spent on it.
 - In private repos (dotfiles, nix-configs, private workspace repos and their vaults), approval to make a change is approval to commit and push it in the same step. Never ask. "Commit or push only when asked" applies to public repos only. Propose changes; never make a change or a decision on Bryan's behalf without his explicit approval.
 - Finish before reporting. An open item inside the task gets done, not listed. Report only what needs Bryan, one line each. Something found outside the task is mentioned once, when found, and never repeated. "Are we done?" is answered for the task as asked: "No" only when a task item or a Bryan-only step remains.
