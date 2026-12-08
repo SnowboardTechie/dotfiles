@@ -113,9 +113,9 @@ stow --ignore='dot-gnupg$' --ignore='dot-claude$' --ignore='opencode$' . --dotfi
 ./setup-platform-configs.sh
 ```
 
-`setup-platform-configs.sh` still links curated Claude/Hermes/Pi skills and retires
+`setup-platform-configs.sh` still links curated Shared/Claude/Pi skills and retires
 OpenCode links into the skill pool on Gnarbox; it does not deploy
-Studio's Mac-only Claude settings, start a second Hermes gateway, or copy
+Studio's Mac-only Claude settings or copy
 credentials. `update-system` and `upgrade-system` detect `gnarbox` and use
 `nixos-rebuild`.
 
@@ -150,7 +150,7 @@ Use the dedicated additive setup entry point instead:
 
 What it changes: per-tool symlinks for curated personal agent skills in
 `~/.claude/skills`, `~/.config/opencode/skills`, `~/.pi/agent/skills`, and
-`~/.hermes/skills/personal`, plus one marked `source` line appended to an
+`~/.agents/skills`, plus one marked `source` line appended to an
 existing `~/.bashrc` (Omarchy's designated personal-additions section) that
 loads the portable aliases from `dot-config/shell/aliases.sh`, a separate
 guarded Ble.sh source hook that becomes active when the `blesh` package is
@@ -198,7 +198,6 @@ dotfiles/
 │       └── plugins.zsh      # Cross-platform plugin loading
 ├── dot-gnupg/           # GPG configuration (~/.gnupg/)
 │   └── gpg-agent.conf   # GPG agent settings
-├── hermes/              # Curated Hermes skills, scripts, and scheduled job definitions
 ├── omarchy/              # Additive personal Omarchy shell plugins (never stowed)
 ├── scripts/              # Repo-internal deployment scripts (never stowed)
 │   ├── reconcile-agent-skills.sh  # Skill curation + per-harness linking
@@ -269,14 +268,6 @@ dotfiles/
 - The NixOS CLI feature installs `pi-coding-agent` from the pinned Nixpkgs source build rather than OpenCode. Shared Pi model definitions in `dot-pi/agent/models.json` expose Studio Ollama's current models over the tailnet. The `apiKey` value is a dummy because Ollama ignores authentication; no credential is committed.
 - Gnarbox's app-owned `~/.pi/agent/settings.json` selects its startup model. It is not stowed, so this shared model catalog does not change Pi defaults on other machines; use Pi's `/model` to change the selection.
 - Pi also supports the ChatGPT Codex subscription directly: run `/login` and choose ChatGPT Plus/Pro (Codex), then select an `openai-codex` model with `/model`. The OAuth credential is machine-local in `~/.pi/agent/auth.json` (mode 0600), not tracked or shared with Hermes; no standalone Codex CLI is required. Verify with `pi auth check --provider openai-codex --json` and one small real request through that provider.
-
-### AI / Hermes
-
-- `hermes/` preserves authored local skills, automation scripts, and declarative scheduled job definitions.
-- `~/.hermes` remains a real local runtime directory; it is intentionally not stowed because it contains credentials, databases, sessions, logs, caches, and Matrix encryption state.
-- `setup-platform-configs.sh` installs only manifest-listed assets on Studio, compiles native helpers locally, and reconciles named scheduled jobs through Hermes's cron API.
-- Built-in Hermes skills come from the Hermes installation rather than being copied into dotfiles.
-- See [`hermes/README.md`](hermes/README.md) for the managed boundary and restore process.
 
 ## Updating Configurations
 

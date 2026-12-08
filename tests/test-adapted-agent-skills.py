@@ -160,10 +160,6 @@ def active_markdown() -> list[Path]:
     paths += sorted(SKILL_POOL.glob("*/references/*.md"))
     paths += sorted((REPO_ROOT / "dot-config" / "opencode" / "agents").glob("*.md"))
     paths += sorted((REPO_ROOT / "dot-claude" / "agents").glob("*.md"))
-    # The Git-backed Hermes skills route too, and they are ours to change —
-    # including their background agent scripts, which select skills by name at launch.
-    paths += sorted((REPO_ROOT / "hermes" / "skills").glob("*/*/SKILL.md"))
-    paths += sorted((REPO_ROOT / "hermes" / "skills").glob("*/*/scripts/*.py"))
     paths.append(REPO_ROOT / "dot-agents" / "README.md")
     return [p for p in paths if p.is_file()]
 
@@ -257,7 +253,6 @@ class SessionHandoffPortabilityContractTest(unittest.TestCase):
         cls.shared_commit_discipline = read(
             REPO_ROOT / "dot-agents/skills/vault-pkm/references/commit-discipline.md"
         )
-        cls.hermes_vault = read(REPO_ROOT / "hermes/skills/note-taking/vault-pkm/SKILL.md")
 
     def test_handoff_dependencies_must_be_reachable_from_the_pushed_commit(self) -> None:
         normalized = " ".join(self.handoff.split())
@@ -270,7 +265,7 @@ class SessionHandoffPortabilityContractTest(unittest.TestCase):
                 self.assertIn(phrase, normalized)
 
     def test_required_drafts_are_versioned_without_becoming_canonical(self) -> None:
-        for body in (self.handoff, self.shared_commit_discipline, self.hermes_vault):
+        for body in (self.handoff, self.shared_commit_discipline):
             with self.subTest(surface=body[:40]):
                 normalized = " ".join(body.split())
                 self.assertIn("authority label, not a Git transport rule", normalized)
@@ -1034,78 +1029,6 @@ class PRDescriptionAuthorizationTest(_MatchMixin, unittest.TestCase):
         for excluded_action in ("comments", "issue edits", "review requests", "merges"):
             with self.subTest(excluded_action=excluded_action):
                 self.assertIn(excluded_action, self.body)
-
-
-class MonitorOutputTest(_MatchMixin, unittest.TestCase):
-    """A monitor that varies run-to-run alerts on nothing but itself."""
-
-    @classmethod
-    def setUpClass(cls) -> None:
-        cls.script = REPO_ROOT / "hermes" / "scripts" / "check-mattpocock-skill-updates.py"
-
-    def test_monitor_script_exists_and_is_executable(self) -> None:
-        self.assertTrue(self.script.is_file())
-        self.assertTrue(self.script.stat().st_mode & 0o111, "monitor script must be executable")
-
-    def test_monitor_emits_no_timestamp_or_local_path(self) -> None:
-        body = read(self.script)
-        self.assert_not_matches(
-            body,
-            r"datetime\.now|time\.time\(\)|utcnow",
-            "forbidden wording present: nondeterministic timestamp",
-        )
-        self.assertIn("sort_keys=True", body)
-
-    def test_monitor_supports_offline_fixtures(self) -> None:
-        body = read(self.script)
-        self.assert_matches(body, r"(?i)fixture", "missing required wording: fixture")
-
-    def test_prompt_is_mention_led_and_read_only(self) -> None:
-        prompt = REPO_ROOT / "hermes" / "automations" / "mattpocock-skill-update-watch" / "prompt.md"
-        self.assertTrue(prompt.is_file())
-        body = read(prompt)
-        self.assertIn("@bryan:snowboardtechie.com", body)
-        self.assertIn("[SILENT]", body)
-        self.assert_matches(
-            body,
-            r"(?i)never .*(edit|advance|install|activate)",
-            "missing required wording: never mutate upstream state",
-        )
-
-
-class ManifestTest(unittest.TestCase):
-    """The tracked manifest is the declarative source for the live job."""
-
-    @classmethod
-    def setUpClass(cls) -> None:
-        cls.manifest = json.loads(read(REPO_ROOT / "hermes" / "manifest.json"))
-
-    def watcher(self) -> dict:
-        for job in self.manifest["cronJobs"]:
-            if job["name"] == "Watch Matt Pocock skill updates":
-                return job
-        self.fail("manifest does not define the upstream watcher cron job")
-
-    def test_monitor_script_is_declared_and_shipped(self) -> None:
-        job = self.watcher()
-        self.assertEqual(job["monitorScript"], "check-mattpocock-skill-updates.py")
-        self.assertIn(job["monitorScript"], self.manifest["scripts"])
-        self.assertTrue((REPO_ROOT / "hermes" / "scripts" / job["monitorScript"]).is_file())
-
-    def test_watcher_runs_weekly_and_needs_no_continuation(self) -> None:
-        job = self.watcher()
-        self.assertRegex(job["schedule"], r"\A\d+ \d+ \* \* [0-6]\Z")
-        self.assertFalse(job["attachToSession"])
-        self.assertNotIn("continuation", job)
-
-    def test_watcher_prompt_file_resolves(self) -> None:
-        job = self.watcher()
-        self.assertTrue((REPO_ROOT / "hermes" / job["promptFile"]).is_file())
-
-    def test_watcher_carries_the_migration_skill_and_read_only_toolsets(self) -> None:
-        job = self.watcher()
-        self.assertIn("cross-agent-skill-migration", job["skills"])
-        self.assertNotIn("delegation", job["enabledToolsets"])
 
 
 if __name__ == "__main__":
