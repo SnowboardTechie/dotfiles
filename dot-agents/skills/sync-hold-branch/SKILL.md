@@ -42,11 +42,11 @@ Verify:
 - The working tree is clean (`git status --porcelain` is empty). **If dirty: STOP. Report the dirty files. Do not stash.**
 - `gh` is authenticated for the repo's origin (`gh auth status`).
 
-### 2. Fetch and check out the target
+### 2. Fetch and switch to the target via Worktrunk
 
 ```bash
 git fetch origin
-git checkout <target-branch>
+wt switch <target-branch>
 git pull --ff-only origin <target-branch>
 ```
 
@@ -87,9 +87,9 @@ Run the project's documented verification command. Common shapes:
 
 If the project's verification command isn't obvious: read its `README.md` / `CONTRIBUTING.md` / root `package.json` `scripts` field, **or ask the user**. Don't guess.
 
-Report which packages were exercised and whether they passed. **If verification fails: STOP. Do not push.** (This is the same prove-it-before-declaring-done rule that `superpowers:verification-before-completion` formalizes — the synced branch isn't "done" until the build/test actually runs green, badge or no badge.)
+Report which packages were exercised and whether they passed. **If verification fails: STOP. Do not push.**
 
-**Known false-positive class: gitignored files in the working tree.** Personal files like `AGENTS.md`, `.omc/state/*.json`, or anything in the user's global `~/.config/git/ignore` are invisible to CI but visible to local prettier / eslint / format-check. If verification fails *only* on such files, treat it as local-toolchain noise — not a sync regression — and proceed.
+**Known false-positive class: gitignored files in the working tree.** Personal files like `AGENTS.md` or anything in the user's global `~/.config/git/ignore` are invisible to CI but visible to local prettier / eslint / format-check. If verification fails *only* on such files, treat it as local-toolchain noise — not a sync regression — and proceed.
 
 Quick check before deciding:
 ```bash
@@ -181,5 +181,5 @@ Use `gh pr comment <number> --body "..."`. Categorize via conventional-commit pr
 - **Skipping verification because "main's CI already passed."** Main's CI ran on main, not on HOLD's combined state. A green main + green HOLD-pre-sync can still produce a broken HOLD-post-sync.
 - **Commenting on PRs before the push lands.** If the push fails (e.g. branch protection), the comments are now lying. Push first, comment after.
 - **Blanket-commenting on every open PR without relevance filter.** Sync notifications create signal only when the synced commits intersect with paths the PR cares about. Non-overlapping PRs get noise instead. Always do the touched-packages intersection in step 7 first.
-- **Treating a gitignored-file format-check failure as a sync regression.** Personal files in the user's global `~/.config/git/ignore` (e.g. `AGENTS.md`, `.omc/state/*.json`) are invisible to CI but visible to local tooling. Use `git check-ignore -v` to distinguish; bypass format-check locally when the only failures are globally-ignored files, and re-run lint/types/build/test to confirm the genuine checks pass.
+- **Treating a gitignored-file format-check failure as a sync regression.** Personal files in the user's global `~/.config/git/ignore` (e.g. `AGENTS.md`) are invisible to CI but visible to local tooling. Use `git check-ignore -v` to distinguish; bypass format-check locally when the only failures are globally-ignored files, and re-run lint/types/build/test to confirm the genuine checks pass.
 - **Telling PR authors to "just re-run CI" after the sync.** With `actions/checkout@v6` defaults, `pull_request` jobs run against a merge commit computed when the workflow was *originally triggered*. A re-run uses that same merge commit and won't see the updated base. Affected PRs need a rebase, an "Update branch" click, or a fresh push to regenerate the merge commit. Reflect this in the step-7 comment template.

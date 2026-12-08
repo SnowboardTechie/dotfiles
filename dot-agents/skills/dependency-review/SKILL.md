@@ -128,7 +128,7 @@ For every failing check, answer three questions:
 | `ERR_PNPM_BROKEN_LOCKFILE` | Dependabot generated a malformed lockfile | `gh pr checkout {n}`, then `rm pnpm-lock.yaml && pnpm install`, commit, push |
 | `ERR_PNPM_LOCKFILE_CONFIG_MISMATCH` | Lockfile version doesn't match pnpm version | `pnpm install` to regenerate |
 | Import or compile error after bump | Breaking API change in updated dependency | Read the dep's changelog (linked in PR body), search codebase for affected API, migrate |
-| `pnpm audit` failure | New transitive vulnerabilities | Follow the remedy ladder in `dependency-pr-readiness` (refresh, upgrade the parent, drop the dependency, then an approved override); never suppress. Flag any cross-major override written as a bare `pkg@<range>` key: it should be one `parent>pkg@<range>` entry per parent so future dependents stay visible to the audit |
+| `pnpm audit` failure | New transitive vulnerabilities | Follow the remedy ladder (refresh, upgrade the parent, drop the dependency, then an approved override); never suppress. Flag any cross-major override written as a bare `pkg@<range>` key: it should be one `parent>pkg@<range>` entry per parent so future dependents stay visible to the audit |
 | Missing secret (e.g., `FIDER_API_TOKEN`) | Dependabot PRs lack access to repo secrets | Add `&& env.SECRET_NAME != ''` guard to the workflow step condition |
 | Publish dry-run failure | Release metadata or packaging issue | Check the package's `files`/`exports` and version state; releases themselves are cut by release-please, not by anything in the PR |
 
@@ -273,7 +273,7 @@ Use these defaults:
 
 The recommendation is not authorization to edit or publish. Present the diagnosis, proposed scope, acceptance criteria, and required checks for its dependency update type, then ask whether to implement the fix.
 
-If the user approves and the current harness is a Pi orchestrator or a Codex-backed Hermes orchestrator:
+If the user approves and the current harness is a Pi or Antigravity orchestrator:
 
 1. Create or reuse an isolated worktree for the dependency PR; do not switch the primary checkout in place.
 2. Load `coding-agent-handoff-supervision`, reuse or create the governing project-workspace issue, and launch the normal visible Pi background agent handoff through Rex. An unavailable Rex route stops the handoff; do not silently choose a hidden background route instead.
@@ -281,8 +281,6 @@ If the user approves and the current harness is a Pi orchestrator or a Codex-bac
 4. The orchestrator inspects the actual diff and independently reruns the verification for its dependency update type. Return to Step 6 and recompute the recommendation from the final evidence.
 
 The background agent's local commit, push, and PR/issue permissions must each be stated explicitly; the normal route forbids all three and leaves local commit creation and the reviewed dependency-PR branch push orchestrator-owned. The user's approval to implement the fix authorizes the orchestrator to edit, verify, commit, and push that reviewed unit without a second prompt. Commenting, approving, closing, and merging each still require their own direct request under Hard Rules. In other harnesses, use the approved harness-native implementation workflow while preserving the same diagnosis, verification, and authorization contract.
-
-**Explicit background-only alternative.** Use `codex-claude-implementation-loop` only when Bryan explicitly requests a background wrapper for that same run. It is never an automatic substitute for the visible Rex handoff, and wrapper unavailability stops rather than switching to another background agent.
 
 ---
 
@@ -330,4 +328,3 @@ Use this format:
 - `dependency-triage` — queue-level classification and review routing.
 - `catalog-review` — stricter review for catalog-managed updates.
 - `coding-agent-handoff-supervision` — normal visible, issue-backed fix handoff.
-- `codex-claude-implementation-loop` — explicit background-only alternative.

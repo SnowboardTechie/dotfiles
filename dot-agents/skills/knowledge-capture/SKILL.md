@@ -23,12 +23,10 @@ mechanics.**
 | Knowledge is about… | Backend | Skill |
 |---|---|---|
 | Bryan's life: decisions, explorations, ideas, vehicles, home, tools, gifts, journal, learning | `~/second-brain` (Markdown, Forgejo Git) | `vault-pkm` + `~/second-brain/AGENTS.md` |
-| A project or workspace: code, plans, issues, handoffs, architecture, DX artifacts, reviews | that repo's Markdown vault (`vault/`, `~/code/notes/<project>/`) | `vault-pkm` |
-| Agent behaviour corrections, "remember to…" for the agent itself | the harness's native memory (e.g. Claude auto-memory, Hermes `MEMORY.md`/`USER.md`) | none — name it and let that native system catch it |
+| A project or workspace: code, plans, issues, handoffs, architecture, DX artifacts, reviews | that repo's Markdown vault (`vault/`, `~/code/archive/notes/<project>/`) | `vault-pkm` |
+| Agent behaviour corrections, "remember to…" for the agent itself | the harness's native instructions/memory (`AGENTS.md`, `CLAUDE.md`, or bot `memory/`) | none — route behavioral fixes via `skill-retrospective` or native memory |
 
-Apple Notes is not a knowledge store (the personal vault returned to
-`~/second-brain` on 2026-10-31 and the Notes folder was deleted). Never write
-personal knowledge there.
+Do not write personal knowledge to any store other than `~/second-brain`.
 
 ## Bryan's closeout authorization (overrides the slate gate below)
 
@@ -122,7 +120,7 @@ name it and get a yes first.
 
 - Writing before showing a slate (outside an authorized closeout).
 - Capturing an agent-proposed convention Bryan has not adopted.
-- Writing personal knowledge to Apple Notes or any store other than `~/second-brain`.
+- Writing personal knowledge to any store other than `~/second-brain`.
 - Creating a folder/MOC to fit a capture without asking.
 - Manufacturing a note because a blank answer feels unhelpful.
 

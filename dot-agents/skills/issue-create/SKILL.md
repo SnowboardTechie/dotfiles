@@ -9,8 +9,8 @@ Turn a rough idea into a well-structured, template-faithful GitHub or Forgejo is
 
 ## Harness mappings
 
-- Interactive choices: Hermes `clarify`; Claude/OpenCode `AskUserQuestion` or conversational equivalent; Pi a plain question in chat (it has no choice tool).
-- File discovery: Hermes `search_files`; Pi `rg`/`find` through `bash`; other harnesses `Glob` or equivalent.
+- Interactive choices: Claude/OpenCode `AskUserQuestion` or conversational equivalent; Pi a plain question in chat (it has no choice tool); Antigravity `ask_question`.
+- File discovery: Pi `rg`/`find` through `bash`; other harnesses `Glob` or equivalent.
 - Public mutation: always requires explicit user approval in the active run. Unattended execution may prepare a draft but must not post.
 
 Pairs with `issue-plan` and `issue-work`. After posting, use `issue-plan {url}` when implementation details or load-bearing decisions should be settled in the workspace's vault before work starts. Use `issue-work {url}` directly when the issue is already clear enough to pass its plan-readiness check.
@@ -46,7 +46,7 @@ Three cases:
 
 1. **No templates found** → propose the default structure (see 1.3). Skip template-field fidelity and GraphQL issue-type steps.
 2. **Exactly one template** → use it.
-3. **Multiple templates** → interactive clarification (Hermes: `clarify`) with each template's `name` field as the option label. Let the user pick.
+3. **Multiple templates** → interactive clarification with each template's `name` field as the option label. Let the user pick.
 
 ### 1.2.1 Calibrate against existing repository patterns
 
@@ -203,7 +203,7 @@ If the list is empty, silently skip.
 
 On the Forgejo path, after the user picks label names, map each back to its integer id for Stage 4.2's `labels` payload field. Milestones work the same way — Forgejo expects `milestone: {id}` (integer), so capture the milestone's `id` from the API response, not just the title.
 
-Use interactive clarification (Hermes: `clarify`) with `multiSelect: true`. Include a "none" option and a free-text "other" option.
+Use interactive clarification with `multiSelect: true`. Include a "none" option and a free-text "other" option.
 
 **Pre-check label suggestions based on the Stage 2 answers before presenting the question.** The template's `labels:` field (if any) always pre-checks. On top of that, infer from the draft's content using these signals — they apply to any repo's label set, so match by name substring (case-insensitive):
 
@@ -218,7 +218,7 @@ Use interactive clarification (Hermes: `clarify`) with `multiSelect: true`. Incl
 
 Do **not** pre-check `good first issue` from a "this is small" signal alone — that label has external discoverability semantics (newcomer search on GitHub) and should only be used when the issue is genuinely suitable for a first-time contributor to the repo. Leave it for the user to add manually.
 
-Pre-checked labels still go through interactive clarification (Hermes: `clarify`) — the user sees them as checked defaults and can uncheck any that miss.
+Pre-checked labels still go through interactive clarification — the user sees them as checked defaults and can uncheck any that miss.
 
 #### Milestone
 
@@ -232,7 +232,7 @@ tea api "/repos/{owner}/{repo}/milestones?state=open" | jq '[.[] | {id, title}]'
 
 If the list is empty, silently skip.
 
-Use interactive clarification (Hermes: `clarify`) single-select with "(none)" as a default option. On the Forgejo path, after the user picks a title, look up its `id` from the response above for Stage 4.2's `milestone` payload field.
+Use interactive clarification single-select with "(none)" as a default option. On the Forgejo path, after the user picks a title, look up its `id` from the response above for Stage 4.2's `milestone` payload field.
 
 #### Project (GitHub only)
 
@@ -259,7 +259,7 @@ Branch on a successful response:
 
 - **Zero open linked projects** → skip silently. No prompt, no flag.
 - **Exactly one open linked project** → attach it automatically. One linked project is unambiguous, so no prompt. Capture the title for Stage 4.2's `--project` flag.
-- **Two or more open linked projects** → interactive clarification (Hermes: `clarify`) single-select with each title plus `(none)`. Capture the selection (empty when `(none)`).
+- **Two or more open linked projects** → interactive clarification single-select with each title plus `(none)`. Capture the selection (empty when `(none)`).
 
 ### 2.3 Parent linkage (GitHub only)
 
@@ -367,7 +367,7 @@ Among candidates whose `n` is in `siblings[]` but **not** in `direct_parents[]`,
 
 #### 2.3.4 Ask the user
 
-Use interactive clarification (Hermes: `clarify`) single-select. Always include all of:
+Use interactive clarification single-select. Always include all of:
 
 - **Direct parents** (one option per `direct_parents[]` entry): `Link under #N — {title}`. Listed first — the user named these explicitly, so they should not have to retype them via `Specify`.
 - **Inferred parents** from 2.3.3 (up to 3): same option shape. **Drop any inferred-parent number that already appears in `direct_parents[]`** — convergence can land on a number the user named directly, and showing it twice as `Link under #N — {title}` would be visually duplicative without conveying anything new.
@@ -853,7 +853,7 @@ Archived draft: {archive path}
 | Template has required fields | Don't post with empty answers; re-ask |
 | `gh auth status` fails | Stop. Tell user to `gh auth login` |
 | Forgejo token missing | Stop. Tell user token source (tea config) |
-| No labels / no milestones in repo | Skip the interactive clarification (Hermes: `clarify`) prompts silently |
+| No labels / no milestones in repo | Skip the interactive clarification prompts silently |
 | User edits draft mid-Stage 3 | Re-render from user's edits; continue iteration |
 | User says "actually, let me think more" | Leave draft in `drafts/`; exit cleanly; re-invoke later picks up by listing drafts |
 | Dedup check finds identical title | Surface + ask — never auto-merge |

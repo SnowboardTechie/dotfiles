@@ -2,12 +2,8 @@
 name: coding-agent-handoff-supervision
 description: Use when Bryan says "hand off", "hand this off", "handoff" or "do a handoff", or otherwise gives work to a background agent; also for visible CLI or Matrix coding-agent handoffs. A handoff is a background agent this session starts, watches and reports on, never a prompt for Bryan to paste and never a session he drives (that is "launch", next-session).
 version: 3.0.0
-author: Bryan Thompson + Hermes Agent
+author: Bryan Thompson
 license: MIT
-metadata:
-  hermes:
-    tags: [coding-agents, handoff, supervision, pi, hermes, rex]
-    related_skills: [issue-work, pr-self-review, subscription-coding-worker-governance]
 ---
 
 # Coding Agent Handoff Supervision
@@ -21,13 +17,13 @@ it, and so this session would know when it finished (Bryan, 2026-11-18).
 
 ## Overview
 
-The orchestrator (a Pi or Hermes session) leads; a Pi background agent implements. Hand decision-complete
+The orchestrator (a Pi session) leads; a Pi background agent implements. Hand decision-complete
 implementation to a visible Pi background agent, including small changes, fixtures, harnesses, tooling,
 and repairs discovered during verification. Task size and background agent startup cost
 are not exceptions. Pi is the background agent for everything (Bryan, 2026-11-10):
 implementers, reviewers and requested read-only work alike; simple questions
 stay with the orchestrator unless Bryan asks for a background agent. Only Bryan's explicit
-selection changes the implementation role or harness (Claude or Hermes). The orchestrator owns scope,
+selection changes the implementation role or harness (Claude). The orchestrator owns scope,
 dependencies, handoffs, supervision, independent acceptance, authorized Git
 integration/publication, and live verification. A background agent produces changes,
 not an accepted deliverable.
@@ -40,12 +36,12 @@ procedure rather than improvising pane commands in chat.
 
 ## Select the execution surface first
 
-Visible background agents run from an interactive Pi or Hermes CLI session in a Rex pane, using
+Visible background agents run from an interactive Pi CLI session in a Rex pane, using
 the Rex procedure below. Select the transport before checking its environment.
 
 A gateway-only conversation (Matrix and similar) has no caller pane and no
 visible background-agent transport. Report that blocker and the way to unblock it
-(continue from a Pi or Hermes CLI session in a Rex pane in the project); do not offer
+(continue from a Pi CLI session in a Rex pane in the project); do not offer
 a background fallback. Do not fabricate context bindings, caller-pane variables
 or authorization to make a transport work.
 
@@ -229,8 +225,7 @@ Pi background agents are not approval-gated and not sandbox-confined: Pi runs ev
 call, so a background agent's limits rest on its assignment's prohibitions only. That fits
 work in Bryan's own repositories. When a task requires an approval gate or hard
 confinement, stop and ask Bryan; he may select a Claude background agent
-(`--permission-mode auto`) or a Hermes one (`approvals.mode: smart`, no
-`HERMES_YOLO_MODE`, no `--yolo`) for it. Stop when hard confinement is required
+(`--permission-mode auto`) for it. Stop when hard confinement is required
 but cannot be proved.
 
 Use `claude-code/claude-opus-5-5` at `medium` thinking for implementers and
@@ -256,29 +251,7 @@ Visible work has no silent Agent View, print-mode, tmux, or background fallback.
 
 Pi's tool shell carries `REX_SESSION`, `REX_BLOCK` and `REX_BIN_DIR` directly:
 on Pi, `echo $REX_SESSION $REX_BLOCK` settles it, and an empty result means the
-session is outside Rex. The process recovery below applies only to Hermes.
-
-Hermes usually passes the `REX_*` values straight into the tool shell
-(`terminal.client_env_passthrough`); check `echo $REX_SESSION $REX_BLOCK` first.
-On Hermes, an empty result there does not prove the session is outside Rex. Before
-reporting a transport blocker, find this session's own CLI process and read its
-`REX_*` values with `python3 ~/code/dotfiles/dot-agents/lib/terminal_host.py PID`
-(exact JSON; never hand-parse `ps eww`, which joins variables with spaces and
-breaks any value that contains one, such as Rex's `REX_BIN_DIR`), and export
-them. Never pick the process by matching cwd: several Hermes sessions often
-share a project cwd, and their panes belong to other conversations. An ancestry
-ending at `hermes gateway run` does NOT prove the session has no caller pane:
-with the Claude direct-SDK provider, a CLI session in a pane runs its tools
-under the gateway, so walking the tool shell's ancestry never reaches the CLI
-(Bryan corrected this repeatedly, 2026-10-28). Identify the session's own CLI
-process instead: find this conversation's session in `~/.hermes/state.db`
-(`select id, source, started_at from sessions where id in (select session_id from
-messages where content like '%<a unique phrase from this conversation>%')`); a
-`cli` source means a CLI session. Match its `started_at` to the one Hermes process
-with `REX_BLOCK` in its environment whose `ps -o lstart=` agrees within a
-second or two, and export that process's `REX_*` values. Only a gateway-sourced
-session (Matrix and similar) has no caller pane; see "Select the execution
-surface first". Check the transport before writing the assignment so the blocker
+session is outside Rex. Check the transport before writing the assignment so the blocker
 surfaces early; the worktree and assignment stay useful for the resumed session.
 
 The background agent opens in the orchestrator's "<tab label> Background Agents" tab (then
@@ -298,9 +271,8 @@ background agent whose approved installation auto mode misclassifies, pass a scr
 of only `{"autoMode":{"allow":[...]}}` as inline `--settings`, keep auto mode,
 change no deny rules, and record its hash in the identity record.)
 
-Start Claude or Hermes background agents only on Bryan's explicit selection, as the
-reference's "Other harnesses for background agents" describes; check a Hermes background agent's
-smart-approval prerequisites independently first.
+Start Claude background agents only on Bryan's explicit selection, as the
+reference's "Other harnesses for background agents" describes.
 
 After the start, the orchestrator computes Git identity and records, once:
 
@@ -404,8 +376,6 @@ that nothing will wake you or that you can't monitor it. How to arm it:
   prompted a background agent without one. Without the tool (an older Pi, the extension
   not linked), block in the foreground on `rex_wait.sh` with a `bash` timeout
   just above its cap; that is the only other way to stay attached.
-- **Hermes orchestrator:** run `rex_wait.sh` with
-  `terminal(background=true, notify=true)`.
 
 Complete when the original background agent settles and its identity still matches the
 record.
@@ -477,8 +447,7 @@ batch), follow this shape:
   `<workstream>-completion-report.md`, `<workstream>-background-agent-identity.json`), and make the assignment
   name that exact completion report path, because the background agent writes wherever the assignment
   says. Watch every workstream as "Wait on the completion report" in step 4 says (Pi:
-  `watch_background_agent`, one per workstream; Hermes: a background `rex_wait.sh` with
-  `notify=true`), so each settlement wakes the orchestrator.
+  `watch_background_agent`, one per workstream), so each settlement wakes the orchestrator.
 - **Integrate before the full test run.** Merge the current `origin/main` into the feature
   branch (a signed merge commit, never a rebase) before the full test run. The
   test run and final review then judge the integrated candidate.
@@ -574,8 +543,7 @@ batch), follow this shape:
   back-and-forth before Bryan ended it (2026-11-09, #21).
 - **Absolute scratch paths across calls.** Write PR bodies and comment drafts to
   an absolute path, never `$TMPDIR`: on Pi, with the `write` tool into the issue's
-  state directory (`<state directory>/<name>.md`); on Hermes, to
-  `~/.hermes/cache/scratch/<name>.md` with `write_file`. Tool
+  state directory (`<state directory>/<name>.md`). Tool
   calls can see different `TMPDIR` values, and a missing body file makes
   `tea pr create` publish an empty description silently. Read the body back
   after creating the PR.
@@ -638,7 +606,7 @@ resume a visible Rex background agent's identity.
 10. Leaving a settled pane open as a status marker.
 11. Confusing correction allowance with provider capacity.
 12. Reading "hand it off to a subagent" as a hidden background-agent mechanism
-    (Hermes's `delegate_task`, a background agent spawned by a scheduled job, or the like; Pi has
+    (a background agent spawned by a scheduled job or the like; Pi has
     none). Bryan means this skill's normal visible handoff. The one Pi
     exception is read-only fan-out that a skill names: parallel research,
     candidate drafts, or review dimensions returning findings only may run as

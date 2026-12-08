@@ -2,12 +2,8 @@
 name: issue-plan
 description: Plan an existing issue into a vault-backed handoff.
 version: 1.0.0
-author: Bryan Thompson + Hermes Agent
+author: Bryan Thompson
 license: MIT
-metadata:
-  hermes:
-    tags: [issues, planning, vaults, implementation]
-    related_skills: [issue-work, plan, vault-pkm, adr-and-spec-coach, dx-target, conforming-tech-specs, black-box-verification]
 ---
 
 # Issue Plan
@@ -148,18 +144,16 @@ are composable, not mutually exclusive:
 
 Harness mapping is explicit:
 
-| Capability | Pi | Hermes | Claude / OpenCode |
-|---|---|---|---|
-| Generic task-plan authoring | none — draft directly to the Phase 3 contract | installed `plan` | none — draft directly to the Phase 3 contract |
-| DX target exploration | installed `dx-target` | installed `dx-target` | use `dx-target` only when installed; otherwise stop and hand the session to Pi or Claude Code, which have it |
-| Decision coaching | Matt Pocock's `grilling` | none since the local `grilling` retired: hand the session to Pi, or use `adr-and-spec-coach` from the skill pool if Bryan asks | Matt Pocock's `grilling` |
-| Spec conformance | `conforming-tech-specs` from the skill pool through `~/.agents/skills` | installed `conforming-tech-specs` | installed `conforming-tech-specs` from the skill pool |
+| Capability | Pi | Antigravity / Claude / OpenCode |
+|---|---|---|
+| Generic task-plan authoring | draft directly to the Phase 3 contract | draft directly to the Phase 3 contract (or `/plan` in Antigravity) |
+| DX target exploration | installed `dx-target` | use `dx-target` when installed; otherwise hand the session to Pi or Claude Code |
+| Decision coaching | `adr-and-spec-coach` (or Antigravity `/grill-me`) | Antigravity `/grill-me` or `adr-and-spec-coach` |
+| Spec conformance | `conforming-tech-specs` from `~/.agents/skills` | `conforming-tech-specs` from `~/.agents/skills` |
 
 Do not silently replace a missing specialized workflow with generic drafting.
 
-**Decision coaching.** Use Matt Pocock's `grilling`: it works a decision tree
-frontier-first and researches facts itself. `adr-and-spec-coach` stays installed;
-use it instead only when Bryan asks for it, and do not run both on one effort.
+**Decision coaching.** Use `adr-and-spec-coach` (or `/grill-me` in Antigravity).
 Record which method was used in the plan's frontmatter.
 
 A skill's narrower applicability still governs. Do not force `dx-target` onto an
@@ -231,10 +225,8 @@ to the implementation plan. The implementation plan is the canonical handoff.
 
 ### 2. Draft the plan at the vault path
 
-After design decisions are settled, draft the plan at the chosen vault note path.
-On Hermes, load `plan` for its writing craft and override its workspace
-destination; elsewhere, write directly. Either way, follow the vault's
-frontmatter and linking conventions.
+After design decisions are settled, draft the plan at the chosen vault note path
+following the vault's frontmatter and linking conventions.
 The plan must include:
 
 - Goal and externally observable outcome.

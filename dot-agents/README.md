@@ -1,7 +1,7 @@
 # dot-agents
 
 Single source of truth for Bryan's **personal agent skills**, shared across the
-five coding agents he runs: **Claude Code**, **Pi**, **OpenCode**, **Hermes**, and **Codex**.
+four coding agents he runs: **Pi**, **Antigravity**, **Claude Code**, and **OpenCode**.
 
 ## How it works
 
@@ -10,11 +10,10 @@ gets a *curated subset* via per-skill symlinks created by
 [`../scripts/reconcile-agent-skills.sh`](../scripts/reconcile-agent-skills.sh):
 
 ```
-~/.agents/skills/<name>         -> dot-agents/skills/<name>  # Codex
+~/.agents/skills/<name>          -> dot-agents/skills/<name>  # Shared (Pi + Antigravity parity)
 ~/.claude/skills/<name>          -> dot-agents/skills/<name>
 ~/.config/opencode/skills/<name> -> dot-agents/skills/<name>
 ~/.pi/agent/skills/<name>        -> dot-agents/skills/<name>
-~/.hermes/skills/personal/<name> -> dot-agents/skills/<name>
 ```
 
 The reconciler is idempotent and has two modes: `--check` reports the plan
@@ -33,47 +32,33 @@ one-line change to a curation array.
 
 ## Curation
 
-Not every harness gets every skill. Pi gets the common core plus the workflows
-made to run from it, a set that grows as Pi becomes the primary harness
-(dotfiles-workspace#34); no skill shared with the interactive Pi needs a Hermes session. Pi also
-reads Codex's `~/.agents/skills`, so Codex-set skills reach Pi without a
-`PI_SKILLS` entry; Pi skips a second link to the same skill pool file. Hermes gets adapted personal workflows but keeps its
-bundled/local `obsidian` and `vault-pkm` implementations, so those names are
-intentionally excluded from its skill pool links. Personal knowledge lives in the
-personal vault, `~/second-brain` (Forgejo Git), written through `vault-pkm` like
-any other vault, with `knowledge-capture` routing resting-point captures between
-it and the workspaces' vaults. `apple-notes-pkm` (2026-10-31) and `vault-capture` are
-retired and removed; the reconciler prunes their stale links, as it does for the
-local `code-review` and the six skills adapted from Matt Pocock's (2026-11-16,
-see below). No skill in the skill pool takes a name one of his promoted skills holds.
+`~/.agents/skills` is the **Shared** pool for Pi + Antigravity parity (34 portable
+dev, SGG, VPS, and life-ops skills); Pi adds the 4 Pi/Rex-specific orchestration
+workflows in `~/.pi/agent/skills` (`next-session`, `draw-it`,
+`coding-agent-handoff-supervision`, `multiagent-pr-review`). Personal knowledge
+lives in `~/second-brain/` (Forgejo Git), written through `vault-pkm` like any
+other vault, with `knowledge-capture` routing resting-point captures between it
+and workspace vaults.
+
+Retired skills (`apple-notes-pkm`, `vault-capture`, `code-review`, `grilling`,
+`wayfinder`, `tdd`, `diagnosing-bugs`, `codebase-architecture`, `guided-learning`,
+`bot-planning`, `bot-reminders`, `rex`, `gamedev`, `obsidian`, `find-skills`,
+`superwhisper-meetings`, `weekly-planning`) are listed in
+`RETIRED_SKILL_POOL_TARGETS` so the reconciler prunes any stale symlinks.
 
 The **single authoritative curation source** is the set of `*_SKILLS` Bash arrays
 in [`../scripts/reconcile-agent-skills.sh`](../scripts/reconcile-agent-skills.sh):
-`COMMON_SKILLS` (the core shared by Claude, OpenCode, Pi, and Codex) plus per-harness
-additions, and Hermes's independent list. A skill existing in the skill pool does not
-mean every harness receives it. This README intentionally does not mirror the
-membership lists or counts — read the arrays.
-
-Codex receives the portable coding, issue delivery, review, knowledge, and
-planning workflows. Its user links use `~/.agents/skills`, the supported local
-[Codex discovery path](https://developers.openai.com/codex/skills); Codex follows
-symlinked skill folders. Existing `~/.codex/skills` contents (including bundled
-`.system` skills) stay untouched. These local links do not install skills into
-native/cloud catalogs or prove that a running desktop task has refreshed them.
-
-The Rex-supervised `coding-agent-handoff-supervision` and `multiagent-pr-review`
-run from a Pi or Hermes root and are excluded from Codex. Specialist `dx-target`, `dx-preview`, `gamedev`,
-`weekly-planning`, `sprint-deliverable-update`,
-`sync-hold-branch`, and `find-skills` remain outside its initial curation.
-Capability-dependent operations still require the tools and authorization
-specified by each skill; installing a skill does not grant those capabilities.
+`COMMON_SKILLS`, `SHARED_SKILLS` (`~/.agents/skills`), `PI_SKILLS`, `CLAUDE_SKILLS`,
+and `OPENCODE_SKILLS`. A skill existing in the skill pool does not mean every
+harness receives it. This README intentionally does not mirror the full
+membership lists — read the arrays.
 
 ## Adding or re-curating a skill
 
 1. Create `skills/<name>/SKILL.md` (plus optional `references/`, `templates/`).
 2. Add `<name>` to the relevant `*_SKILLS` array(s) in
-   `scripts/reconcile-agent-skills.sh` — or to `COMMON_SKILLS` to give it to
-   Claude, OpenCode, Pi, and Codex at once.
+   `scripts/reconcile-agent-skills.sh` (`COMMON_SKILLS`, `SHARED_SKILLS`,
+   `PI_SKILLS`, `CLAUDE_SKILLS`, or `OPENCODE_SKILLS`).
 3. Run `./scripts/reconcile-agent-skills.sh --check`, review the plan, then
    re-run with `--apply` to (re)build the symlinks.
 
@@ -106,16 +91,16 @@ the source's files worth watching. Each adapted `SKILL.md` carries a one-line
 pointer to its source record rather than repeating its own adaptation history.
 
 Matt Pocock's skills ([`skill-sources/mattpocock-skills.json`](skill-sources/mattpocock-skills.json))
-are not adapted: every harness loads them as written from one checkout.
+are not adapted: harnesses load a curated subset as written from one checkout.
 [`../scripts/reconcile-mattpocock-skills.sh`](../scripts/reconcile-mattpocock-skills.sh)
-keeps it at the source record's `commit` in `~/.local/share/mattpocock-skills`, lists
-its promoted `skills/engineering` and `skills/productivity` directories in Pi's
-settings, and links each promoted skill into `~/.claude/skills` and
-`~/.config/opencode/skills` under its own name. Those links are not skill pool links:
-the skill pool's reconciler never touches them, and his script owns only links into
-the checkout. In Pi his copy of a name wins once no copy of that name is in
-`~/.agents/skills` or `~/.pi/agent/skills` (started from `~`, a copy there
-wins), so the reconciler warns about one.
+keeps it at the source record's `commit` in `~/.local/share/mattpocock-skills`,
+removes legacy directory entries from Pi's settings, and links each curated
+skill into `~/.agents/skills` (Shared for Pi + Antigravity), `~/.claude/skills`,
+and `~/.config/opencode/skills` under its own name. Excluded upstream skills
+(`handoff`, `implement`, `implement-spec`, `pr`, `setup-matt-pocock-skills`,
+`ask-matt`, `grill-me`, `wait-what`) are omitted and pruned if present. Those
+links are not skill pool links: the skill pool's reconciler never touches them,
+and his script owns only links into the checkout.
 
 On 2026-11-16 the skill pool's adapted copies retired in favour of his: `grilling`,
 `wayfinder`, `tdd`, `diagnosing-bugs`, `codebase-architecture` (his
@@ -149,9 +134,9 @@ reason, adopts what is accepted with the smallest edit, and advances `commit`,
 
 ## Notes
 
-- Hermes's `personal/` entries are ordinary symlinks into this repository. A
-  foreground skill edit can therefore modify the skill pool; review diffs
-  before committing. Hermes's autonomous curator does not own these files.
+- All per-skill symlinks in `~/.agents/skills`, `~/.pi/agent/skills`,
+  `~/.claude/skills`, and `~/.config/opencode/skills` point into this repository,
+  so editing through a linked path mutates the tracked pool.
 - Some skills carry **local-only, gitignored** content (e.g. `voice-bryan`'s
   verbatim corpus under `references/`). It lives in the skill pool directory on each machine but
   is never committed; a fresh clone starts without it.

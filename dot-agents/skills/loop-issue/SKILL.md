@@ -4,10 +4,6 @@ description: "Use when working one queued ready-for-agent issue under bounded au
 version: 2.0.0
 author: Bryan Thompson
 license: MIT
-metadata:
-  hermes:
-    tags: [issues, automation, scheduled-job, draft-pr]
-    related_skills: [issue-work, ship]
 ---
 
 # Loop Issue
@@ -15,20 +11,20 @@ metadata:
 ## Overview
 
 Work exactly one `ready-for-agent` issue through `issue-work`, then stop. A
-successful supervised run may leave a draft PR for human review. This skill
-never merges and never recursively schedules itself.
+successful supervised run may leave a draft PR for human review (or merge
+directly in private `bryan/*` repos per standing global rules once checks and
+independent review pass). This skill never recursively schedules itself.
 
-The wake mechanism is separate: a user invocation, an external loop, or a
-scheduled job (run by Hermes's cron today, by the bot service later) can start a
-run, for example as a headless `pi -p` run. Keeping one issue per run bounds
-failures and makes every result attributable.
+The wake mechanism is separate: a user invocation, `pstack`, an external loop,
+or a scheduled Pi Durable / `pi -p` job can start a run. Keeping one issue per
+run bounds failures and makes every result attributable.
 
 ## When to Use
 
 - Work a named queued issue under the repository's autonomous-work policy.
 - Select the oldest open `ready-for-agent` issue in the current repository.
-- Use as a self-contained prompt for a scheduled job (one Hermes's cron runs, or a
-  headless `pi -p` run) after publication permissions are explicitly chosen.
+- Use as a self-contained prompt for a headless `pi -p` / `pstack` run after
+  publication permissions are explicitly chosen.
 
 Run inside the target repository so its context instructions and test suite are
 available.

@@ -4,10 +4,6 @@ description: Use when a branch is ready to push and open as a draft pull request
 version: 2.0.1
 author: Bryan Thompson
 license: MIT
-metadata:
-  hermes:
-    tags: [git, pull-request, github, forgejo, worktree]
-    related_skills: [worktrunk, update-pr-description, pr-self-review, issue-work]
 ---
 
 # Ship

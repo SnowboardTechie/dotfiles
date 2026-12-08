@@ -23,7 +23,7 @@ sandbox or another machine has no access.
 | Meeting date | Where |
 |---|---|
 | 2026-03-19 to 2026-10-22 | Hex, as Granola imports (ids end `-granola`, summary starts `Imported from Granola`) |
-| 2026-10-23 to 2026-10-29 | Superwhisper only (`superwhisper-meetings` skill) |
+| 2026-10-23 to 2026-10-29 | Superwhisper only (`~/sw-export` / Superwhisper local recordings; `superwhisper-meetings` skill retired — inspect `~/sw-export/` directly if a meeting falls in that single week) |
 | 2026-11-03 onward | Hex |
 
 The 2026-11-03 P&D Huddle exists only as `~/Documents/Hex Meetings/2026-11-03 1059 P&D Huddle (re-transcribed).md`,

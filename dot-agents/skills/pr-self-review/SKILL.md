@@ -2,12 +2,8 @@
 name: pr-self-review
 description: Use for bounded review of an authored candidate, or a simplicity review (the Ponytail pass) of one.
 version: 2.0.0
-author: Bryan Thompson + Hermes Agent
+author: Bryan Thompson
 license: MIT
-metadata:
-  hermes:
-    tags: [review, pull-request, acceptance, bounded-correction]
-    related_skills: [teammate-pr-review, issue-work, worktrunk]
 ---
 
 # PR Self-Review
@@ -58,8 +54,8 @@ cross-repository work.
 
 Independence is about authorship, not process count:
 
-- When a Pi/Claude/Hermes/Qwen background agent wrote the changes and the orchestrator (Pi or
-  Hermes) did not edit it, the orchestrator is the independent acceptance context and
+- When a Pi/Claude/Qwen background agent wrote the changes and the orchestrator
+  did not edit it, the orchestrator is the independent acceptance context and
   runs one integrated review directly.
 - When the active orchestrator wrote or changed candidate code, dispatch one fresh
   independent review context after the candidate is frozen. Use the harness's
@@ -293,7 +289,7 @@ counter to `1` before submitting accepted input, and preserve the increment if
 the turn fails after submission. On a delegated implementation route, return it
 to the original background agent:
 
-- visible Pi/Claude/Hermes uses the existing `background-agent-identity.json` with the
+- visible Pi/Claude uses the existing `background-agent-identity.json` with the
   correction steps in
   `coding-agent-handoff-supervision/references/rex-claude-handoff.md`;
 - Qwen uses its original session ID;

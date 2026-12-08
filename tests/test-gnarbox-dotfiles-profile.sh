@@ -26,9 +26,9 @@ test ! -L "$TEST_HOME/.config/opencode/skills/ship"
 test -L "$TEST_HOME/.config/opencode/skills/foreign"
 test "$(<"$TEST_HOME/.config/opencode/package.json")" = app-owned
 test -L "$TEST_HOME/.pi/agent/skills/ship"
-test -L "$TEST_HOME/.hermes/skills/personal/ship"
+test -L "$TEST_HOME/.agents/skills/ship"
 
-echo "ok   Gnarbox setup retires OpenCode links and keeps Pi/Hermes skills"
+echo "ok   Gnarbox setup retires OpenCode links and keeps Pi/Shared skills"
 
 WHOLE_HOME="$(mktemp -d "${TMPDIR:-/tmp}/gnarbox-whole-link-test-XXXXXX")"
 trap 'rm -rf "$TEST_HOME" "$WHOLE_HOME"' EXIT

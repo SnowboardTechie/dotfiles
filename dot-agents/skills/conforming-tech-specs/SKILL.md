@@ -109,8 +109,8 @@ artifact itself is unnecessary.
 
 **Scaling the gather (judgment call):** when the spec touches many shape
 categories across a large source tree, dispatch this gather via
-the harness's native delegation mechanism — in Hermes, `delegate_task`; on Pi,
-a headless `pi -p --no-session --tools read,grep,find,ls` process — one
+the harness's native delegation mechanism (Antigravity native subagents; on Pi,
+a headless `pi -p --no-session --tools read,grep,find,ls` process) — one
 independent task per shape-category (routes / models / fields / prior-ADRs),
 in batches of at most three, each returning only
 its prior-art-table rows. This isn't about speed so much as **context
@@ -163,7 +163,7 @@ Before drafting the selected shape, apply these checks learned from Billy's rela
 - Distinguish adopter requests, supplied examples, documented product behavior, and illustrative scenarios. Verify external analogies field by field. Custom values preserve flexibility without requiring a speculative standard taxonomy; overlapping subtype labels are not automatically defects.
 - Scope traversal claims to supplied entries. Uniform iteration does not guarantee complete graph discovery or containment when the selected relationship kinds include sponsorship.
 
-For source and example methods, load `review-feedback-management` and its `references/decision-document-review.md`. After detailed deliberation, implementation handoffs must pass `coding-agent-handoff-governance`'s independent decision-preservation gate; a design summary alone is not enough. Billy-feedback work uses explain-and-incorporate mode rather than an unsolicited recommendation loop.
+Billy-feedback work uses explain-and-incorporate mode rather than an unsolicited recommendation loop. Preserve every settled decision and explicit constraint intact when handing off to implementation.
 
 **Input:** the prior-art table from Phase 1.
 
@@ -253,7 +253,7 @@ prevented), not a generic "more flexible."
 
 This pass re-greps the same shape-categories as Phase 1; the same scaling
 judgment applies — for a draft touching many shapes, dispatch the checklist
-through the harness's native delegation mechanism (Hermes: `delegate_task`;
+through the harness's native delegation mechanism (Antigravity native subagents;
 Pi: a headless read-only `pi -p` process),
 one independent task per category in batches of at most three, each returning
 only its divergence flags, to keep the annotation pass out

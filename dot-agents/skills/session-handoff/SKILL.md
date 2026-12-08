@@ -181,7 +181,7 @@ why, and stop. That is the only time the prompt goes to Bryan, apart from his
 asking for the prompt itself.
 
 Write the prompt to **session scratch beside the identity record** — not the vault,
-not `.agent-work/` (or legacy `.hermes/`). It is a disposable pointer with no
+not `.agent-work/`. It is a disposable pointer with no
 independent content, so a vault copy would be exactly the second copy the
 pointer contract forbids.
 

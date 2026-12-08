@@ -21,9 +21,9 @@ conventions across his workspaces' vaults and his personal vault.
 ## When this applies
 
 - You're operating in a repo with a top-level `vault/` — a tracked directory
-  (project-owned vault, e.g. `~/code/cairn-os/vault/`; workspace repo, e.g.
+  (project-owned vault, e.g. `~/code/durable-pi-workspace/vault/`; workspace repo, e.g.
   `~/code/sgg/vault/`) or a legacy symlink
-- You're operating in `~/code/notes/<project>/` directly (retained
+- You're operating in `~/code/archive/notes/<project>/` directly (retained
   dormant/historical snapshots — check the vault's INDEX.md disposition before
   treating contents as current)
 - You're operating in `~/second-brain/`

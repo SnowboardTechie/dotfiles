@@ -4,10 +4,6 @@ description: Use when reviewing someone else's pull request (a teammate's or ano
 version: 1.0.0
 author: Bryan Thompson
 license: MIT
-metadata:
-  hermes:
-    tags: [review, pull-request, teammate]
-    related_skills: [code-review, pr-self-review, voice-bryan]
 ---
 
 # Teammate PR Review

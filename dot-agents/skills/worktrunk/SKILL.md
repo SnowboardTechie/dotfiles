@@ -96,7 +96,7 @@ The pattern is `{repo}.{branch}` as a sibling directory. All worktrees share the
 |------|---------|-------|
 | Switch to worktree | `wt switch <branch>` | Changes directory to the worktree |
 | Create + switch | `wt switch --create <branch>` | Creates from the local default branch: `git pull --ff-only` there first (or pass `--base origin/main` after `git fetch`); add `--base <ref>` when the base is explicit |
-| Create + run agent | `wt switch -c -x <agent-cli> <branch>` | Use `hermes`, `claude`, `opencode`, or `pi` as installed |
+| Create + run agent | `wt switch -c -x <agent-cli> <branch>` | Use `pi`, `claude`, or `opencode` as installed |
 | List all worktrees | `wt list` | Shows branch, status, ahead/behind, age |
 | Full list with summaries | `wt list --full` | Includes LLM-generated branch summaries |
 | Remove worktree | `wt remove` | Removes current worktree and its branch |
@@ -109,7 +109,7 @@ The pattern is `{repo}.{branch}` as a sibling directory. All worktrees share the
 
 - `--create` / `-c` — Create a new branch and worktree
 - `--base` / `-b <ref>` — Choose the base for `--create` (for example `origin/main`)
-- `--execute` / `-x <cmd>` — Run a command after switching (for example `-x hermes` or `-x claude`)
+- `--execute` / `-x <cmd>` — Run a command after switching (for example `-x pi` or `-x claude`)
 - `--no-verify` — exists, but agents must not use it; hooks remain mandatory
 - `--` — Pass arguments to the executed command when that CLI supports them
 
@@ -210,7 +210,7 @@ Trigger with `wt step commit` or `wt merge` (which commits automatically).
 
 ### DO
 
-- Use `wt switch` instead of `git checkout` or `git switch`; Hermes can also keep the session in place and target the worktree through each tool's `workdir`
+- Use `wt switch` instead of `git checkout` or `git switch`; or keep the current session in place and target the worktree by path
 - Use `wt list` to see what other worktrees/branches exist
 - Use `wt step commit` for committing (gets LLM-generated message)
 - Use `wt merge <target>` for local-only repos without a remote — for repos with a remote, push and open a PR instead (see "Wrapping Up")
@@ -248,8 +248,7 @@ approves the merge and project hooks pass.
 After a remote PR is merged and the forge state is verified, clean up with
 `wt remove`. Never remove a worktree merely because its PR exists. In the same
 cleanup, close out the PR's linked issues: verify and tick their acceptance
-criteria, and warn Bryan about any unmet box or any issue that will stay open
-(procedure: `review-feedback-management`, section 8.1).
+criteria, and warn Bryan about any unmet box or any issue that will stay open.
 
 ---
 

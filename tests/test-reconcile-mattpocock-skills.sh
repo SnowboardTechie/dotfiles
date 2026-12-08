@@ -27,8 +27,8 @@ yn() { "$@" && echo yes || echo no; }
 UP="$TMP/skill-source"
 git init --quiet "$UP"
 gitc() { git -C "$UP" -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false "$@"; }
-mkdir -p "$UP/skills/engineering/tdd" "$UP/skills/productivity/teach" "$UP/skills/misc/x"
-for s in engineering/tdd productivity/teach misc/x; do
+mkdir -p "$UP/skills/engineering/tdd" "$UP/skills/productivity/teach" "$UP/skills/productivity/grill-me" "$UP/skills/misc/x"
+for s in engineering/tdd productivity/teach productivity/grill-me misc/x; do
     printf -- '---\nname: %s\ndescription: d\n---\n' "${s#*/}" >"$UP/skills/$s/SKILL.md"
 done
 gitc add -A && gitc commit --quiet -m one
@@ -100,6 +100,7 @@ H="$TMP/home-fresh"
 CO="$H/.local/share/mattpocock-skills"
 ENG="$CO/skills/engineering"
 PROD="$CO/skills/productivity"
+SH="$H/.agents/skills"
 CL="$H/.claude/skills"
 OC="$H/.config/opencode/skills"
 mkdir -p "$H/.pi/agent"
@@ -111,8 +112,7 @@ out="$(run "$H" "$TMP/bin" --check)"; rc=$?
 check "check exits 0 with drift" "0" "$rc"
 check "check reports the pin" "yes" "$(yn grep -qF "pin: $C1" <<<"$out")"
 check "check reports the missing checkout" "yes" "$(yn grep -qF "checkout: missing ($CO)" <<<"$out")"
-check "check reports missing engineering entry" "yes" "$(yn grep -qF "MISSING Pi settings entry $ENG" <<<"$out")"
-check "check reports missing productivity entry" "yes" "$(yn grep -qF "MISSING Pi settings entry $PROD" <<<"$out")"
+check "check reports clean Pi settings" "yes" "$(yn grep -qF "ok: no Matt Pocock directory entries in Pi settings" <<<"$out")"
 check "check without a checkout says links wait for one" "yes" "$(yn grep -q 'promoted list is unknown' <<<"$out")"
 check "check changes nothing" "$before" "$(snapshot "$H")"
 
@@ -120,18 +120,22 @@ out="$(run "$H" "$TMP/bin" --apply)"; rc=$?
 check "apply exits 0" "0" "$rc"
 check "apply clones at the pin into ~/.local/share" "$C1" "$(git -C "$CO" rev-parse HEAD 2>/dev/null)"
 check "apply's checkout is clean" "" "$(git -C "$CO" status --porcelain 2>&1)"
-check "apply keeps other keys and skills entries, adds both" \
-    "{\"packages\": [\"npm:pi-web-access@0.48.0\"], \"skills\": [\"/opt/other-skills\", \"$ENG\", \"$PROD\"], \"theme\": \"dark\"}" \
+check "apply preserves unrelated Pi settings without adding Matt Pocock dirs" \
+    "{\"packages\": [\"npm:pi-web-access@0.48.0\"], \"skills\": [\"/opt/other-skills\"], \"theme\": \"dark\"}" \
     "$(settings "$H")"
 check "apply calls no pi command" "no" "$(yn test -f "$H/pi-calls")"
 check "no partial clone left behind" "" "$(ls "$H/.local/share" | grep partial)"
 check "nothing left under ~/.pi/agent/upstreams" "no" "$(yn test -e "$H/.pi/agent/upstreams")"
-check "fresh home: Claude Code gets a link per promoted skill" \
+check "fresh home: Shared gets a link per curated skill" \
+    "$(printf 'tdd -> %s\nteach -> %s' "$ENG/tdd" "$PROD/teach")" "$(links "$SH")"
+check "fresh home: Claude Code gets a link per curated skill" \
     "$(printf 'tdd -> %s\nteach -> %s' "$ENG/tdd" "$PROD/teach")" "$(links "$CL")"
-check "fresh home: OpenCode gets a link per promoted skill" \
+check "fresh home: OpenCode gets a link per curated skill" \
     "$(printf 'tdd -> %s\nteach -> %s' "$ENG/tdd" "$PROD/teach")" "$(links "$OC")"
-check "fresh home: links resolve to a SKILL.md" "yes yes" \
-    "$(yn test -f "$CL/tdd/SKILL.md") $(yn test -f "$OC/teach/SKILL.md")"
+check "fresh home: excluded upstream skill is not linked" "no no no" \
+    "$(yn test -e "$SH/grill-me") $(yn test -e "$CL/grill-me") $(yn test -e "$OC/grill-me")"
+check "fresh home: links resolve to a SKILL.md" "yes yes yes" \
+    "$(yn test -f "$SH/tdd/SKILL.md") $(yn test -f "$CL/tdd/SKILL.md") $(yn test -f "$OC/teach/SKILL.md")"
 check "fresh home: the unpromoted skill gets no link" "no no" "$(yn test -e "$CL/x") $(yn test -e "$OC/x")"
 
 before="$(snapshot "$H")"
@@ -139,11 +143,11 @@ out="$(run "$H" "$TMP/bin" --apply)"; rc=$?
 check "second apply exits 0" "0" "$rc"
 check "second apply changes nothing" "$before" "$(snapshot "$H")"
 check "second apply reports ok" "yes" "$(yn grep -q 'ok: checkout at the pin' <<<"$out")"
-check "second apply creates, repoints and removes nothing" "2" \
+check "second apply creates, repoints and removes nothing" "3" \
     "$(grep -c 'summary: 0 create, 0 repoint, 2 ok, 0 remove, 0 kept' <<<"$out")"
 
 out="$(run "$H" "$TMP/bin" --check)"
-check "check after apply: both entries ok" "2" "$(grep -c 'ok: Pi settings entry' <<<"$out")"
+check "check after apply: Pi settings clean" "yes" "$(yn grep -qF "ok: no Matt Pocock directory entries in Pi settings" <<<"$out")"
 check "check after apply: no link to change" "0" "$(grep -c 'would ' <<<"$out")"
 
 # A moved pin moves the checkout; --check reports it first without moving it.
@@ -154,8 +158,8 @@ check "check does not move the checkout" "$C1" "$(git -C "$CO" rev-parse HEAD)"
 out="$(run "$H" "$TMP/bin" --apply)"; rc=$?
 check "moved pin: apply exits 0" "0" "$rc"
 check "moved pin: checkout follows" "$C2" "$(git -C "$CO" rev-parse HEAD)"
-check "moved pin: entries not duplicated" "2" \
-    "$(python3 -c 'import json,sys; s=json.load(open(sys.argv[1]))["skills"]; print(len([x for x in s if "mattpocock" in x]))' "$H/.pi/agent/settings.json")"
+check "moved pin: no Matt Pocock dirs in Pi settings" "0" \
+    "$(python3 -c 'import json,sys; s=json.load(open(sys.argv[1])).get("skills") or []; print(len([x for x in s if "mattpocock" in x]))' "$H/.pi/agent/settings.json")"
 
 # A pin the checkout has never seen is fetched from the skill source.
 pin "$C3"
@@ -235,15 +239,15 @@ pin "$C1"
 before="$(snapshot "$H")"
 out="$(run "$H" "$TMP/bin" --check)"
 check "migrate: check plans the move" "yes" "$(yn grep -qF "would move $OLD to $NEW" <<<"$out")"
-check "migrate: check names the old entries" "2" "$(grep -c 'OLD Pi settings entry' <<<"$out")"
+check "migrate: check names the stale entries to remove" "2" "$(grep -c 'STALE Pi settings entry' <<<"$out")"
 check "migrate: check plans the repoint" "yes" "$(yn grep -qF "would repoint: Claude Code/tdd -> $NEW/skills/engineering/tdd" <<<"$out")"
 check "migrate: check changes nothing" "$before" "$(snapshot "$H")"
 out="$(run "$H" "$TMP/bin" --apply)"; rc=$?
 check "migrate: apply exits 0" "0" "$rc"
 check "migrate: checkout moved, not recloned" "$C1 no" "$(git -C "$NEW" rev-parse HEAD) $(yn test -e "$OLD")"
 check "migrate: empty upstreams directory removed" "no" "$(yn test -e "$H/.pi/agent/upstreams")"
-check "migrate: Pi has only the new entries, in place of the old" \
-    "{\"skills\": [\"/opt/a\", \"$NEW/skills/engineering\", \"/opt/b\", \"$NEW/skills/productivity\"], \"theme\": \"dark\"}" \
+check "migrate: Pi removes stale Matt Pocock entries while keeping others" \
+    "{\"skills\": [\"/opt/a\", \"/opt/b\"], \"theme\": \"dark\"}" \
     "$(settings "$H")"
 check "migrate: own link repointed" "$NEW/skills/engineering/tdd" "$(readlink "$H/.claude/skills/tdd")"
 before="$(snapshot "$H")"
@@ -326,7 +330,8 @@ echo keep >"$H/.local/share/mattpocock-skills/file"
 out="$(run "$H" "$TMP/bin" --apply 2>&1)"; rc=$?
 check "plain directory: apply stops, keeps file" "1 keep" "$rc $(cat "$H/.local/share/mattpocock-skills/file")"
 
-# A local copy of one of his promoted names is warned about, never removed.
+# A colliding real dir in Shared (~/.agents/skills) or a copy in ~/.pi/agent/skills
+# is warned about and never removed.
 H="$TMP/home-shadow"
 mkdir -p "$H"
 pin "$C1"
@@ -334,6 +339,7 @@ out="$(run "$H" "$TMP/bin" --apply)"
 check "no colliding copy: apply prints no warning" "no" "$(yn grep -q WARNING <<<"$out")"
 out="$(run "$H" "$TMP/bin" --check)"
 check "no colliding copy: check prints no warning" "no" "$(yn grep -q WARNING <<<"$out")"
+rm -f "$H/.agents/skills/tdd"
 mkdir -p "$H/.agents/skills/tdd" "$H/.pi/agent/skills" "$H/skill-pool/teach" "$H/.agents/skills/misc-x"
 echo local >"$H/.agents/skills/tdd/SKILL.md"
 ln -s "$H/skill-pool/teach" "$H/.pi/agent/skills/teach"
@@ -341,7 +347,7 @@ ln -s "$H/skill-pool/x" "$H/.agents/skills/x"   # a name he does not promote, an
 out="$(run "$H" "$TMP/bin" --check)"; rc=$?
 check "colliding copy: check exits 0" "0" "$rc"
 check "colliding copy: check warns about ~/.agents/skills" "yes" \
-    "$(yn grep -qF "WARNING: $H/.agents/skills/tdd shares a name with his tdd" <<<"$out")"
+    "$(yn grep -qF "WARNING: $H/.agents/skills/tdd exists and is not a link; kept, not linked to his tdd" <<<"$out")"
 check "colliding copy: check warns about ~/.pi/agent/skills" "yes" \
     "$(yn grep -qF "WARNING: $H/.pi/agent/skills/teach shares a name with his teach" <<<"$out")"
 check "colliding copy: exactly those two warnings" "2" "$(grep -c WARNING <<<"$out")"
@@ -355,9 +361,7 @@ H="$TMP/home-empty"
 mkdir -p "$H"
 pin "$C1"
 run "$H" "$TMP/bin" --apply >/dev/null
-check "empty home: settings created with both entries" \
-    "{\"skills\": [\"$H/.local/share/mattpocock-skills/skills/engineering\", \"$H/.local/share/mattpocock-skills/skills/productivity\"]}" \
-    "$(settings "$H")"
+check "empty home: settings.json is not created unnecessarily" "no" "$(yn test -e "$H/.pi/agent/settings.json")"
 
 # Without pi, Pi's settings are left alone; Claude Code and OpenCode still get links.
 H="$TMP/home-nopi"

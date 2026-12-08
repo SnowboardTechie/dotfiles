@@ -73,51 +73,43 @@ link_resolves_to() { # <link> <expected-target>
     [[ -L "$1" && "$(readlink -f "$1")" == "$(readlink -f "$2")" ]]
 }
 
-# --- Test 1: expected curated links are created for all five harnesses -------
+# --- Test 1: expected curated links are created for all four harnesses -------
 H="$(new_home)"
 TMP_HOMES+=("$H")
 out="$(HOME="$H" "$RECONCILER" --apply 2>&1)"; rc=$?
 check "t1: apply exits 0 on a fresh home" test "$rc" -eq 0
-check "t1: Codex receives 27 skill pool links" test "$(links_into_skill_pool "$H/.agents/skills")" -eq 27
-check "t1: no harness gets a retired adapted skill" bash -c 'for d in "$1/.agents/skills" "$1/.claude/skills" "$1/.config/opencode/skills" "$1/.pi/agent/skills" "$1/.hermes/skills/personal"; do for n in grilling wayfinder tdd diagnosing-bugs codebase-architecture guided-learning; do [[ ! -e "$d/$n" && ! -L "$d/$n" ]] || exit 1; done; done' _ "$H"
-check "t1: Codex gets ADR coaching" link_resolves_to "$H/.agents/skills/adr-and-spec-coach" "$SKILL_POOL/adr-and-spec-coach"
-check "t1: Codex gets conforming specs" link_resolves_to "$H/.agents/skills/conforming-tech-specs" "$SKILL_POOL/conforming-tech-specs"
-check "t1: Codex gets shared handoff" link_resolves_to "$H/.agents/skills/session-handoff" "$SKILL_POOL/session-handoff"
-check "t1: Codex gets teammate PR review" link_resolves_to "$H/.agents/skills/teammate-pr-review" "$SKILL_POOL/teammate-pr-review"
-check "t1: Codex excludes Hermes orchestration" test ! -e "$H/.agents/skills/coding-agent-handoff-supervision"
-check "t1: Claude receives 27 skill pool links"   test "$(links_into_skill_pool "$H/.claude/skills")" -eq 27
-check "t1: OpenCode receives 21 skill pool links" test "$(links_into_skill_pool "$H/.config/opencode/skills")" -eq 21
-check "t1: Pi receives 33 skill pool links"       test "$(links_into_skill_pool "$H/.pi/agent/skills")" -eq 33
-check "t1: Hermes receives 37 skill pool links"   test "$(links_into_skill_pool "$H/.hermes/skills/personal")" -eq 37
-check "t1: Claude-only skill is linked"     link_resolves_to "$H/.claude/skills/dx-target" "$SKILL_POOL/dx-target"
-check "t1: Claude excludes non-Claude common" test ! -e "$H/.claude/skills/obsidian"
-check "t1: Pi keeps non-Claude common"      link_resolves_to "$H/.pi/agent/skills/obsidian" "$SKILL_POOL/obsidian"
+check "t1: Shared receives 34 skill pool links" test "$(links_into_skill_pool "$H/.agents/skills")" -eq 34
+check "t1: no harness gets a retired adapted or retired pool skill" bash -c 'for d in "$1/.agents/skills" "$1/.claude/skills" "$1/.config/opencode/skills" "$1/.pi/agent/skills"; do for n in grilling wayfinder tdd diagnosing-bugs codebase-architecture guided-learning bot-planning bot-reminders rex gamedev obsidian find-skills superwhisper-meetings weekly-planning; do [[ ! -e "$d/$n" && ! -L "$d/$n" ]] || exit 1; done; done' _ "$H"
+check "t1: Shared gets ADR coaching" link_resolves_to "$H/.agents/skills/adr-and-spec-coach" "$SKILL_POOL/adr-and-spec-coach"
+check "t1: Shared gets conforming specs" link_resolves_to "$H/.agents/skills/conforming-tech-specs" "$SKILL_POOL/conforming-tech-specs"
+check "t1: Shared gets shared handoff" link_resolves_to "$H/.agents/skills/session-handoff" "$SKILL_POOL/session-handoff"
+check "t1: Shared gets teammate PR review" link_resolves_to "$H/.agents/skills/teammate-pr-review" "$SKILL_POOL/teammate-pr-review"
+check "t1: Shared excludes Pi/Rex orchestration" test ! -e "$H/.agents/skills/coding-agent-handoff-supervision"
+check "t1: Claude receives 34 skill pool links"   test "$(links_into_skill_pool "$H/.claude/skills")" -eq 34
+check "t1: OpenCode receives 19 skill pool links" test "$(links_into_skill_pool "$H/.config/opencode/skills")" -eq 19
+check "t1: Pi receives 38 skill pool links"       test "$(links_into_skill_pool "$H/.pi/agent/skills")" -eq 38
+check "t1: Claude gets dx-target"            link_resolves_to "$H/.claude/skills/dx-target" "$SKILL_POOL/dx-target"
+check "t1: Claude gets skill-retrospective"  link_resolves_to "$H/.claude/skills/skill-retrospective" "$SKILL_POOL/skill-retrospective"
 check "t1: Claude gets Ponytail workflow"     link_resolves_to "$H/.claude/skills/pr-self-review" "$SKILL_POOL/pr-self-review"
 check "t1: Claude gets teammate PR review" link_resolves_to "$H/.claude/skills/teammate-pr-review" "$SKILL_POOL/teammate-pr-review"
 check "t1: OpenCode gets Ponytail workflow"   link_resolves_to "$H/.config/opencode/skills/pr-self-review" "$SKILL_POOL/pr-self-review"
 check "t1: OpenCode gets teammate PR review" link_resolves_to "$H/.config/opencode/skills/teammate-pr-review" "$SKILL_POOL/teammate-pr-review"
 check "t1: Pi gets teammate PR review"      link_resolves_to "$H/.pi/agent/skills/teammate-pr-review" "$SKILL_POOL/teammate-pr-review"
-check "t1: Hermes gets Ponytail workflow"     link_resolves_to "$H/.hermes/skills/personal/pr-self-review" "$SKILL_POOL/pr-self-review"
-check "t1: Hermes gets teammate PR review" link_resolves_to "$H/.hermes/skills/personal/teammate-pr-review" "$SKILL_POOL/teammate-pr-review"
-check "t1: Hermes gets multiagent PR review" link_resolves_to "$H/.hermes/skills/personal/multiagent-pr-review" "$SKILL_POOL/multiagent-pr-review"
 check "t1: Claude excludes multiagent PR review" test ! -e "$H/.claude/skills/multiagent-pr-review"
 check "t1: OpenCode excludes multiagent PR review" test ! -e "$H/.config/opencode/skills/multiagent-pr-review"
 check "t1: Pi gets multiagent PR review"  link_resolves_to "$H/.pi/agent/skills/multiagent-pr-review" "$SKILL_POOL/multiagent-pr-review"
-check "t1: Hermes gets handoff supervision" link_resolves_to "$H/.hermes/skills/personal/coding-agent-handoff-supervision" "$SKILL_POOL/coding-agent-handoff-supervision"
-check "t1: OpenCode gets gamedev"           link_resolves_to "$H/.config/opencode/skills/gamedev" "$SKILL_POOL/gamedev"
 check "t1: Pi gets issue-work"              link_resolves_to "$H/.pi/agent/skills/issue-work" "$SKILL_POOL/issue-work"
 check "t1: Pi gets handoff supervision"     link_resolves_to "$H/.pi/agent/skills/coding-agent-handoff-supervision" "$SKILL_POOL/coding-agent-handoff-supervision"
 check "t1: Pi gets manual-merge"            link_resolves_to "$H/.pi/agent/skills/manual-merge" "$SKILL_POOL/manual-merge"
 check "t1: Pi gets pre-review cleanup"     link_resolves_to "$H/.pi/agent/skills/pre-review-cleanup" "$SKILL_POOL/pre-review-cleanup"
 check "t1: Claude gets pre-review cleanup" link_resolves_to "$H/.claude/skills/pre-review-cleanup" "$SKILL_POOL/pre-review-cleanup"
-check "t1: pre-review cleanup only for Pi and Claude" bash -c 'for d in "$1/.agents/skills" "$1/.config/opencode/skills" "$1/.hermes/skills/personal"; do [[ ! -e "$d/pre-review-cleanup" ]] || exit 1; done' _ "$H"
-check "t1: Hermes excludes obsidian"        test ! -e "$H/.hermes/skills/personal/obsidian"
-check "t1: Hermes excludes vault-pkm"       test ! -e "$H/.hermes/skills/personal/vault-pkm"
-check "t1: every harness gets knowledge-capture" bash -c 'for d in "$1/.agents/skills" "$1/.claude/skills" "$1/.config/opencode/skills" "$1/.pi/agent/skills" "$1/.hermes/skills/personal"; do [[ -L "$d/knowledge-capture" ]] || exit 1; done' _ "$H"
-check "t1: no harness gets retired apple-notes-pkm" bash -c 'for d in "$1/.agents/skills" "$1/.claude/skills" "$1/.config/opencode/skills" "$1/.pi/agent/skills" "$1/.hermes/skills/personal"; do [[ ! -e "$d/apple-notes-pkm" ]] || exit 1; done' _ "$H"
-check "t1: every harness gets black-box-verification" bash -c 'for d in "$1/.agents/skills" "$1/.claude/skills" "$1/.config/opencode/skills" "$1/.pi/agent/skills" "$1/.hermes/skills/personal"; do [[ -L "$d/black-box-verification" ]] || exit 1; done' _ "$H"
-check "t1: no harness gets retired local code-review" bash -c 'for d in "$1/.agents/skills" "$1/.claude/skills" "$1/.config/opencode/skills" "$1/.pi/agent/skills" "$1/.hermes/skills/personal"; do [[ ! -e "$d/code-review" ]] || exit 1; done' _ "$H"
-check "t1: no harness gets retired vault-capture" bash -c 'for d in "$1/.agents/skills" "$1/.claude/skills" "$1/.config/opencode/skills" "$1/.pi/agent/skills" "$1/.hermes/skills/personal"; do [[ ! -e "$d/vault-capture" ]] || exit 1; done' _ "$H"
+check "t1: Shared gets pre-review cleanup" link_resolves_to "$H/.agents/skills/pre-review-cleanup" "$SKILL_POOL/pre-review-cleanup"
+check "t1: OpenCode excludes pre-review cleanup" test ! -e "$H/.config/opencode/skills/pre-review-cleanup"
+check "t1: every harness gets knowledge-capture" bash -c 'for d in "$1/.agents/skills" "$1/.claude/skills" "$1/.config/opencode/skills" "$1/.pi/agent/skills"; do [[ -L "$d/knowledge-capture" ]] || exit 1; done' _ "$H"
+check "t1: no harness gets retired apple-notes-pkm" bash -c 'for d in "$1/.agents/skills" "$1/.claude/skills" "$1/.config/opencode/skills" "$1/.pi/agent/skills"; do [[ ! -e "$d/apple-notes-pkm" ]] || exit 1; done' _ "$H"
+check "t1: every harness gets black-box-verification" bash -c 'for d in "$1/.agents/skills" "$1/.claude/skills" "$1/.config/opencode/skills" "$1/.pi/agent/skills"; do [[ -L "$d/black-box-verification" ]] || exit 1; done' _ "$H"
+check "t1: no harness gets retired local code-review" bash -c 'for d in "$1/.agents/skills" "$1/.claude/skills" "$1/.config/opencode/skills" "$1/.pi/agent/skills"; do [[ ! -e "$d/code-review" ]] || exit 1; done' _ "$H"
+check "t1: no harness gets retired vault-capture" bash -c 'for d in "$1/.agents/skills" "$1/.claude/skills" "$1/.config/opencode/skills" "$1/.pi/agent/skills"; do [[ ! -e "$d/vault-capture" ]] || exit 1; done' _ "$H"
 
 # --- Test 8: re-running --apply is idempotent --------------------------------
 before="$(snapshot "$H")"
@@ -153,39 +145,39 @@ check "t3: collision is warned about"           bash -c 'grep -q "Claude/ship ex
 check "t4: colliding regular file is preserved" test -f "$H2/.claude/skills/worktrunk" -a ! -L "$H2/.claude/skills/worktrunk"
 check "t4: non-colliding regular file is preserved" test -f "$H2/.pi/agent/skills/notes.txt"
 
-# Codex preserves its existing user skills and bundled system directory.
+# Shared preserves existing user skills and Codex's bundled system directory.
 # Remove only fixture-owned links before constructing collisions.
 rm "$H2/.agents/skills/adr-and-spec-coach" "$H2/.agents/skills/conforming-tech-specs"
 mkdir -p "$H2/.agents/skills/adr-and-spec-coach" "$H2/.codex/skills/.system"
 printf 'local ADR skill\n' > "$H2/.agents/skills/adr-and-spec-coach/marker"
 printf 'bundled\n' > "$H2/.codex/skills/.system/marker"
 ln -s "$H2/missing-foreign" "$H2/.agents/skills/conforming-tech-specs"
-ln -s "$SKILL_POOL/gamedev" "$H2/.agents/skills/gamedev"
-before_codex="$(snapshot "$H2")"
+ln -s "$SKILL_POOL/next-session" "$H2/.agents/skills/next-session"
+before_shared="$(snapshot "$H2")"
 out="$(HOME="$H2" "$RECONCILER" --check 2>&1)"
-check "Codex: dry run preserves all entries" test "$before_codex" = "$(snapshot "$H2")"
+check "Shared: dry run preserves all entries" test "$before_shared" = "$(snapshot "$H2")"
 out="$(HOME="$H2" "$RECONCILER" --apply 2>&1)"
-check "Codex: real skill conflict preserved" test -f "$H2/.agents/skills/adr-and-spec-coach/marker"
-check "Codex: broken foreign conflict preserved" test "$(readlink "$H2/.agents/skills/conforming-tech-specs")" = "$H2/missing-foreign"
-check "Codex: conflict warning emitted" bash -c 'grep -q "Codex/conforming-tech-specs is a foreign symlink" <<<"$1"' _ "$out"
-check "Codex: stale skill pool link pruned" test ! -L "$H2/.agents/skills/gamedev"
-check "Codex: bundled skills untouched" test -f "$H2/.codex/skills/.system/marker"
+check "Shared: real skill conflict preserved" test -f "$H2/.agents/skills/adr-and-spec-coach/marker"
+check "Shared: broken foreign conflict preserved" test "$(readlink "$H2/.agents/skills/conforming-tech-specs")" = "$H2/missing-foreign"
+check "Shared: conflict warning emitted" bash -c 'grep -q "Shared/conforming-tech-specs is a foreign symlink" <<<"$1"' _ "$out"
+check "Shared: stale skill pool link pruned" test ! -L "$H2/.agents/skills/next-session"
+check "Shared: bundled Codex skills untouched" test -f "$H2/.codex/skills/.system/marker"
 
 # Links an older curation left for the six skills adapted from Matt Pocock's,
 # now retired and gone from the skill pool: reported under check, pruned under apply,
 # in every harness. A same-named link to his checkout is not the skill pool's and stays.
 RETIRED_ADAPTED="grilling wayfinder tdd diagnosing-bugs codebase-architecture guided-learning"
-mkdir -p "$H2/his/tdd" "$H2/.config/opencode/skills" "$H2/.hermes/skills/personal"
-for d in "$H2/.agents/skills" "$H2/.claude/skills" "$H2/.config/opencode/skills" "$H2/.pi/agent/skills" "$H2/.hermes/skills/personal"; do
+mkdir -p "$H2/his/tdd" "$H2/.config/opencode/skills"
+for d in "$H2/.agents/skills" "$H2/.claude/skills" "$H2/.config/opencode/skills" "$H2/.pi/agent/skills"; do
     for n in $RETIRED_ADAPTED; do [[ -e "$d/$n" || -L "$d/$n" ]] || ln -s "$SKILL_POOL/$n" "$d/$n"; done
 done
 rm "$H2/.claude/skills/tdd"; ln -s "$H2/his/tdd" "$H2/.claude/skills/tdd"
 before_retired="$(snapshot "$H2")"
 out="$(HOME="$H2" "$RECONCILER" --check 2>&1)"
-check "retired adapted: check reports every stale link" test "$(grep -cE "would prune (stale|retired) skill pool link: (${RETIRED_ADAPTED// /|})$" <<<"$out")" -eq 29
+check "retired adapted: check reports every stale link" test "$(grep -cE "would prune (stale|retired) skill pool link: (${RETIRED_ADAPTED// /|})$" <<<"$out")" -eq 23
 check "retired adapted: check changes nothing" test "$before_retired" = "$(snapshot "$H2")"
 out="$(HOME="$H2" "$RECONCILER" --apply 2>&1)"
-check "retired adapted: apply prunes them in every harness" bash -c 'for d in "$1/.agents/skills" "$1/.claude/skills" "$1/.config/opencode/skills" "$1/.pi/agent/skills" "$1/.hermes/skills/personal"; do for n in $2; do [[ "$d/$n" == "$1/.claude/skills/tdd" ]] && continue; [[ ! -L "$d/$n" ]] || exit 1; done; done' _ "$H2" "$RETIRED_ADAPTED"
+check "retired adapted: apply prunes them in every harness" bash -c 'for d in "$1/.agents/skills" "$1/.claude/skills" "$1/.config/opencode/skills" "$1/.pi/agent/skills"; do for n in $2; do [[ "$d/$n" == "$1/.claude/skills/tdd" ]] && continue; [[ ! -L "$d/$n" ]] || exit 1; done; done' _ "$H2" "$RETIRED_ADAPTED"
 check "retired adapted: a same-named link elsewhere survives" link_resolves_to "$H2/.claude/skills/tdd" "$H2/his/tdd"
 
 # Links into Matt Pocock's checkout belong to scripts/reconcile-mattpocock-skills.sh:
@@ -197,19 +189,19 @@ check "his links: kept" test -L "$H2/.claude/skills/zoom-out"
 check "his links: counted, not listed as foreign" bash -c 'grep -q "1 links to Matt Pocock'"'"'s skills left to scripts/reconcile-mattpocock-skills.sh" <<<"$1" && ! grep -q "preserved (foreign symlink): zoom-out" <<<"$1"' _ "$out"
 
 # --- Tests 5/6/7: stale skill pool links prune under apply, not check ---------------
-# gamedev is in the skill pool but not curated for Pi, so a Pi link to it is stale.
-ln -s "$SKILL_POOL/gamedev" "$H2/.pi/agent/skills/gamedev"
+# draw-it is in the skill pool but not curated for OpenCode, so a link there is stale.
+ln -s "$SKILL_POOL/draw-it" "$H2/.config/opencode/skills/draw-it"
 before="$(snapshot "$H2")"
 out="$(HOME="$H2" "$RECONCILER" --check 2>&1)"; rc=$?
 after="$(snapshot "$H2")"
 check "t6: check exits 0"                        test "$rc" -eq 0
-check "t6: check reports the stale link"         bash -c 'grep -q "would prune stale skill pool link: gamedev" <<<"$1"' _ "$out"
+check "t6: check reports the stale link"         bash -c 'grep -q "would prune stale skill pool link: draw-it" <<<"$1"' _ "$out"
 check "t6: check does not mutate the filesystem" test "$before" = "$after"
-check "t6: stale link still present after check" test -L "$H2/.pi/agent/skills/gamedev"
+check "t6: stale link still present after check" test -L "$H2/.config/opencode/skills/draw-it"
 
 out="$(HOME="$H2" "$RECONCILER" --apply 2>&1)"; rc=$?
 check "t5: apply exits 0"                        test "$rc" -eq 0
-check "t5: stale skill pool link is pruned by apply"   test ! -e "$H2/.pi/agent/skills/gamedev" -a ! -L "$H2/.pi/agent/skills/gamedev"
+check "t5: stale skill pool link is pruned by apply"   test ! -e "$H2/.config/opencode/skills/draw-it" -a ! -L "$H2/.config/opencode/skills/draw-it"
 check "t7: foreign symlink survives apply"       test -L "$H2/.claude/skills/omarchy"
 check "t7: broken foreign symlink survives apply" test -L "$H2/.claude/skills/diagnose-crash"
 
@@ -297,20 +289,7 @@ out="$(HOME="$H12" RECONCILE_OPENCODE_SKILLS=0 "$RECONCILER" --apply 2>&1)"; rc=
 check "t12: disabled OpenCode apply exits 0" test "$rc" -eq 0
 check "t12: OpenCode skill pool links are removed" test "$(links_into_skill_pool "$H12/.config/opencode/skills")" -eq 0
 check "t12: foreign OpenCode link survives" test -L "$H12/.config/opencode/skills/foreign"
-check "t12: Pi links are retained" test "$(links_into_skill_pool "$H12/.pi/agent/skills")" -eq 33
-
-# --- Test 13: RECONCILE_HERMES_SKILLS=0 leaves Hermes untouched ----------------
-H13="$(new_home)"
-TMP_HOMES+=("$H13")
-out="$(HOME="$H13" RECONCILE_HERMES_SKILLS=0 "$RECONCILER" --apply 2>&1)"; rc=$?
-check "t13: Hermes-skipped apply exits 0" test "$rc" -eq 0
-check "t13: Hermes skip is reported" bash -c 'grep -q "Hermes: skipped" <<<"$1"' _ "$out"
-check "t13: no Hermes links are created" test ! -e "$H13/.hermes/skills/personal"
-check "t13: Pi links are still created" test "$(links_into_skill_pool "$H13/.pi/agent/skills")" -eq 33
-HOME="$H13" "$RECONCILER" --apply >/dev/null 2>&1
-n13="$(links_into_skill_pool "$H13/.hermes/skills/personal")"
-HOME="$H13" RECONCILE_HERMES_SKILLS=0 "$RECONCILER" --apply >/dev/null 2>&1
-check "t13: existing Hermes links are not pruned" test "$(links_into_skill_pool "$H13/.hermes/skills/personal")" -eq "$n13"
+check "t12: Pi links are retained" test "$(links_into_skill_pool "$H12/.pi/agent/skills")" -eq 38
 
 echo ""
 echo "$TESTS tests, $FAILURES failures"

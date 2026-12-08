@@ -26,7 +26,7 @@ UPSTREAMS = REPO_ROOT / "dot-agents" / "skill-sources"
 SOURCE_RECORD_PATH = UPSTREAMS / "pstack-claude.json"
 PINNED_COMMIT = "66181d3c70fb605a670578a1b46c23ff0f3caebb"
 RECONCILER = REPO_ROOT / "scripts" / "reconcile-agent-skills.sh"
-CURATED_FOR = ("CLAUDE_SKILLS", "CODEX_SKILLS", "PI_SKILLS", "OPENCODE_SKILLS", "HERMES_SKILLS")
+CURATED_FOR = ("CLAUDE_SKILLS", "SHARED_SKILLS", "PI_SKILLS", "OPENCODE_SKILLS")
 
 FRONTMATTER = re.compile(r"\A---\n(.*?)\n---\n", re.DOTALL)
 LINK = re.compile(r"\[[^\]]*\]\(([^)]+)\)")

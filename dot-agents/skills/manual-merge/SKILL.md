@@ -4,10 +4,6 @@ description: Use when an approved, CI-green Forgejo or Codeberg PR must be squas
 version: 2.1.0
 author: Bryan Thompson
 license: MIT
-metadata:
-  hermes:
-    tags: [git, forgejo, codeberg, squash-merge, signed-commits]
-    related_skills: [ship, worktrunk, pr-self-review]
 ---
 
 # Manual Local Squash Merge
@@ -261,10 +257,7 @@ state, and any retained worktree/branch.
    effects). Read main's run every time.
 7. **Chaining the push with the merge record.** Run `git push` as its own
    command, then the `tea api` call as another, in every harness: a separate push
-   keeps the rollback point clear. On Hermes it also avoids a refusal: its
-   approval gate flags `git push` as a force push when any `-f` follows it on
-   the same command line (`\bgit\s+push\b.*-f\b`), and
-   `tea api -X POST -f Do=manually-merged` has one.
+   keeps the rollback point clear.
 8. **Parallel base-branch merges.** Serialize them; concurrent pushes can leave
    a false forge merge record.
 

@@ -6,10 +6,6 @@ description: >
 version: 2.6.0
 author: Bryan Thompson
 license: MIT
-metadata:
-  hermes:
-    tags: [sprint, github, google-docs, status-update]
-    related_skills: [voice-bryan]
 ---
 
 # Sprint Deliverable Update
@@ -122,9 +118,7 @@ The doc link lives in the private SGG vault, not here: read the **Sprint plannin
 section of `~/code/sgg/vault/technical/epic-and-deliverable-reporting.md`. If that section
 is missing, stop and ask Bryan for the link rather than guessing or searching Drive.
 
-Fetch it through the active agent's authenticated Google Workspace integration. In
-Hermes, load `google-workspace` and use its Docs read command. Elsewhere, Pi included,
-export it as Markdown with the `gws` CLI, from inside an empty temporary directory
+Export it as Markdown with the `gws` CLI from inside an empty temporary directory
 (`gws` refuses an `--output` path outside the current directory):
 
 ```sh
@@ -133,11 +127,11 @@ GOOGLE_WORKSPACE_CLI_KEYRING_BACKEND=file gws drive files export \
   --params '{"fileId":"<id>","mimeType":"text/markdown"}' --output sprint-doc.md
 ```
 
-Either way, save the response to a temporary file rather than returning the whole
-document into context. **It is over 100k chars. Do not read it whole.** Extract only
-the current sprint's block — from its `## Sprint X.Y (dates)` heading (bold in some
-exports) to the next non-empty `## ` or `# ` heading — with a small script, or on
-Hermes delegate the saved file to a read-only background agent that returns only that block.
+Save the response to a temporary file rather than returning the whole document into
+context. **It is over 100k chars. Do not read it whole.** Extract only the current
+sprint's block — from its `## Sprint X.Y (dates)` heading (bold in some exports) to
+the next non-empty `## ` or `# ` heading — with a small script or read-only subagent
+that returns only that block.
 The Markdown export escapes hyphens in the dates (`\-`).
 
 From the sprint block, pull (these OVERRIDE guesses — do not compute the sprint window

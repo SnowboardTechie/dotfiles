@@ -2,12 +2,8 @@
 name: skill-retrospective
 description: Use for a user-corrected mistake that needs durable prevention, or an audit of recurring workflow friction.
 version: 1.2.0
-author: Bryan Thompson + Hermes Agent
+author: Bryan Thompson
 license: MIT
-metadata:
-  hermes:
-    tags: [Skills, Retrospective, Workflows, Learning]
-    related_skills: [knowledge-capture]
 ---
 
 # Skill Retrospective
@@ -72,18 +68,6 @@ Do not use the full audit when:
 - A loaded skill is already known to be stale or wrong and harness policy requires
   an immediate patch. Fix it during the task instead of postponing it.
 
-## Relationship to Hermes Learning
-
-This skill complements rather than replaces Hermes's native learning features:
-
-- `/learn` packages one already-understood workflow into a new user-local skill.
-- The background self-improvement review periodically considers skills and
-  memory with a restricted tool set.
-- The curator manages lifecycle and optional consolidation of agent-created
-  skills.
-- This skill performs a user-invoked, transcript-grounded audit, checks project
-  sources and existing skills, and presents a candidate slate before writing.
-
 ## Promotion Tests
 
 Default to no action. Every candidate must have transcript-backed evidence,
@@ -115,8 +99,7 @@ Use the current visible conversation by default, including user corrections,
 tool failures, successful results, and verification.
 
 When the user provides a transcript, URL, or session reference, inspect that
-direct source first. In Hermes, resolve `@session:<profile>/<id>` with
-`session_search`; use discovery search only for broad cross-session questions or
+direct source first; use discovery search only for broad cross-session questions or
 to corroborate a borderline candidate. In Pi, sessions are JSONL files under
 `~/.pi/agent/sessions/`; this one is `$PI_SESSION_FILE`. A search hit is not evidence until its
 actual messages are read in context.
@@ -281,12 +264,6 @@ push, or write memory from a slate. A broad "capture anything useful" is not
 item-level selection. If the user explicitly overrides the slate gate for a
 named change, follow that instruction and harness safety policy.
 
-Hermes's optional `skills.write_approval` staging is useful defense-in-depth,
-but it is off by default and does not replace this slate-and-approval boundary.
-Guaranteeing no independent background skill or memory writes requires staging
-or disabling those harness features separately; never change those settings as a
-side effect of this retrospective.
-
 If nothing qualifies, say so directly. A zero-candidate slate is a successful
 outcome.
 
@@ -297,10 +274,8 @@ For each approved ID:
 1. Re-read the target and its supporting files to avoid a stale patch. If the
    target drifted after approval, show the revised delta and ask again rather
    than adapting silently.
-2. Load the harness's authoring workflow. In Hermes, use
-   `hermes-agent-skill-authoring` and treat current Hermes documentation as the
-   source of truth. In Pi, read Pi's `docs/skills.md`. A skill in the skill pool follows
-   `dot-agents/README.md` either way.
+2. Follow the harness's authoring conventions. In Pi, read Pi's `docs/skills.md`.
+   A skill in the shared pool follows `dot-agents/README.md`.
 3. Use harness-native equivalents for session retrieval, skill discovery,
    mutation, and approval. If a harness lacks durable memory or prior-session
    retrieval, report that route as unsupported rather than inventing storage.

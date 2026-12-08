@@ -125,8 +125,7 @@ does not cover comments, issue edits, review requests, merges, or new claims
 outside the approved work.
 
 Otherwise, present the complete generated description inline and ask for explicit
-approval using interactive clarification (Hermes: `clarify`; Pi and others: a
-plain question in chat). Iterate on requested edits and re-present. **Do not call
+approval via a plain question in chat. Iterate on requested edits and re-present. **Do not call
 `gh pr edit`, `tea api`, or the Forgejo REST API until the user approves the exact
 body.** Silence and ambiguity are not approval. In unattended runs without the
 standing authorization above, write/report the proposed body and stop without
@@ -219,8 +218,6 @@ tea CLI not authenticated. Run: tea login add
 
 Three skills touch a PR; they don't overlap:
 
-- `ship` — fills the description **at creation** (and refuses if a PR already exists). Create-time only.
+- `ship` — fills the description **at creation** (or checks for an existing PR before creating one). Create-time focused.
 - `update-pr-description` (this skill) — re-syncs an **existing** PR's body to its current diff + template, on demand. The only tool for updating a PR body after it's opened.
 - `pr-self-review` — reviews a PR and writes `summary.md`; it pushes fix commits but never edits the PR body.
-
-No superpowers/GSD delegation — this is a forge-API utility, not a dev-lifecycle skill.

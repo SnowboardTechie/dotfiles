@@ -4,10 +4,6 @@ description: Use for short technical demos, sprint reviews, and release walkthro
 version: 1.1.0
 author: Bryan Thompson
 license: MIT
-metadata:
-  hermes:
-    tags: [demo, presentation, rehearsal, developer-experience, verification]
-    related_skills: [voice-bryan, vault-pkm, sprint-deliverable-update]
 ---
 
 # Technical Demo Preparation

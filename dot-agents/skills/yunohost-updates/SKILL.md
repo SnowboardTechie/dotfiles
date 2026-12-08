@@ -1,26 +1,22 @@
 ---
 name: yunohost-updates
 description: Use when checking, reviewing, running, or monitoring YunoHost server upgrades. Approval-gated per app.
-version: 1.2.0
+version: 1.3.0
 author: Bryan Thompson
 license: MIT
-metadata:
-  hermes:
-    tags: [yunohost, vps, upgrades, release-notes, forgejo, synapse]
-    related_skills: [private-service-operations, remote-service-readiness]
 ---
 
 # YunoHost Server Updates
 
 Bryan's YunoHost server (`snowboardtechie`, Debian 12 bookworm, Hostinger VPS
 at the public IP behind `snowboardtechie.com`) hosts Forgejo, Synapse, Element,
-Cinny, Prosody, Coturn, mail, and the static snowboardtechie.com homepage
+Cinny, Prosody, Coturn, mail, and the static `snowboardtechie.com` homepage
 (My Webapp, app id `my_webapp`, web root `/var/www/my_webapp/www`; source and
 deploy script in `~/code/snowboardtechie-site`). GoToSocial and Phanpy were
 removed on 2026-11-06 when Bryan left the Fediverse. It is deliberately NOT on
-the home tailnet and its config is not in nix-configs. This skill covers:
+the home tailnet and its config is not in `nix-configs`. This skill covers:
 listing pending updates, reviewing release notes for breaking changes, getting
-Bryan's approval, and monitoring the upgrade he runs.
+Bryan's approval, and monitoring the upgrade he approves.
 
 ## Access model (do not widen it)
 
@@ -37,8 +33,7 @@ Bryan's approval, and monitoring the upgrade he runs.
 - `agent` has passwordless sudo, from `/etc/sudoers.d/zz-agent`, for exactly:
   - read-only: `/usr/bin/yunohost tools update`, `/usr/bin/yunohost app list`,
     `/usr/bin/yunohost tools versions`, `/usr/bin/yunohost log list`, and
-    `/usr/bin/yunohost tools update --output-as json` (used by the nightly
-    report's scripts);
+    `/usr/bin/yunohost tools update --output-as json`;
   - upgrades, one exact command per target with no extra flags:
     `/usr/bin/yunohost tools upgrade system` and
     `/usr/bin/yunohost app upgrade <app>` for element, synapse, forgejo,
@@ -67,31 +62,6 @@ Bryan's approval, and monitoring the upgrade he runs.
   overrides any NOPASSWD file rule. Keep `agent` out of the `admins` group.
 - Never allow `yunohost log show` via sudo: its `--share` flag uploads logs to
   YunoHost's public paste service. Read the log files directly instead.
-
-## Nightly report and Matrix approvals
-
-The Hermes scheduled job "YunoHost update report" (tracked in dotfiles
-`hermes/manifest.json`, prompt at
-`hermes/automations/yunohost-update-report/prompt.md`) runs at 20:00 Pacific.
-Its monitor `check-yunohost-updates.py` prints a stable pending snapshot, and
-the agent only runs when that snapshot changes, so a held item is reported once,
-not nightly. A changed snapshot runs `collect-yunohost-updates.py`, which adds
-bounded upstream release-note excerpts and recent issue titles, and a
-**zero-tool** assessor posts a threaded report to the private
-"Server Updates" Matrix room. The scheduled run cannot upgrade anything: it has no
-tools.
-
-When Bryan replies in that thread asking for upgrades, his reply is the
-approval for exactly the items he names. Then:
-
-1. Restate the items and versions you'll upgrade, and run them one at a time
-   (section 3). Don't add items he didn't name, even "safe" ones.
-2. If an item he names is marked hold or needs a check, say so in one line
-   and ask before running it.
-3. Synapse is the Matrix homeserver, so this room goes offline while it
-   upgrades. Say so before starting it, run it last, then post the result once
-   Matrix is back.
-4. Report each upgrade's result and verification in the thread (sections 4–5).
 
 ## 1. Check what is pending (read-only)
 
@@ -200,11 +170,11 @@ ynh 'cat /var/log/yunohost/operations/<id>.yml'  # success / error / ended_at
 
 Poll at a sensible interval (30–60 s). Report the phase you can see: safety
 backup, source download, install, migrations, service restart. Then report the
-final `success`/`error` field from the `.yml`. Respect app warnings, e.g.
-GoToSocial's post-upgrade DB migrations: tell Bryan to wait and never suggest a
-restart mid-migration. On failure, quote the error lines from the log and note
-that YunoHost restores the safety backup automatically on a failed app
-upgrade. Confirm the restore from the log rather than assuming it happened.
+final `success`/`error` field from the `.yml`. Respect app warnings (wait for
+post-upgrade DB migrations rather than restarting mid-migration). On failure,
+quote the error lines from the log and note that YunoHost restores the safety
+backup automatically on a failed app upgrade. Confirm the restore from the log
+rather than assuming it happened.
 
 ## 5. Verify afterwards
 
@@ -226,19 +196,8 @@ email) for a whole-server health readback. Report only what you verified.
 
 ## Pitfalls
 
-- The Server Updates room only stays decryptable for Bryan because its ID is
-  in `AUTHORIZED_ROOMS` in dotfiles `hermes/plugins/matrix-key-recovery/`.
-  Without that, Hermes shares room keys over stale Olm sessions and every post
-  shows "Unable to decrypt". A replacement room needs the same entry, then
-  `install.py` and a gateway restart, which Bryan runs outside Hermes. Messages
-  sent before the fix can't be recovered; repost them.
-- Expected run times seen so far: Element ~20 s; Phanpy ~3.5 min (Node
-  build); GoToSocial ~30 s plus a ~1.3 GB safety backup. GoToSocial's backup
-  logs `could not change directory to "/home/yunohost.backup/tmp/..."` and
-  `Permission denied`. This appears to be the database dump's user not being
-  able to enter the backup dir, so it's harmless while the backup still reports
-  `SUCCESS Backup created`. Treat it as a failure if that SUCCESS line is
-  missing.
+- Expected app upgrade run times seen so far: Element ~20 s; Synapse varies
+  with release jump and dependency builds.
 - Synapse's package builds LiveKit/lk-jwt with goenv. A stale
   `/opt/goenv/shims/.goenv-shim` lock (e.g. left by an interrupted rehash)
   makes `goenv` exit non-zero, so the upgrade fails during resource

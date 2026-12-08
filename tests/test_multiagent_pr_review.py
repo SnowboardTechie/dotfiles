@@ -345,19 +345,17 @@ class MultiagentPrReviewContractTest(unittest.TestCase):
                 with self.subTest(source=source.name, target=target):
                     self.assertTrue(resolved.exists(), f"broken link {source}: {target}")
 
-    def test_root_skill_is_curated_for_pi_and_hermes_only(self) -> None:
+    def test_root_skill_is_curated_for_pi_only(self) -> None:
         reconciler = read(RECONCILER)
         arrays = {}
-        for name in ("COMMON_SKILLS", "ADAPTED_CORES", "PI_SKILLS", "CLAUDE_SKILLS", "OPENCODE_SKILLS", "HERMES_SKILLS"):
+        for name in ("COMMON_SKILLS", "SHARED_SKILLS", "PI_SKILLS", "CLAUDE_SKILLS", "OPENCODE_SKILLS"):
             match = re.search(
                 rf"^{name}=\((.*?)\)\s*$", reconciler, re.DOTALL | re.MULTILINE
             )
             arrays[name] = match.group(1) if match else ""
-        # Pi became a root in W34.7 (dotfiles-workspace#34).
-        for name in ("PI_SKILLS", "HERMES_SKILLS"):
-            with self.subTest(array=name):
-                self.assertIn("multiagent-pr-review", arrays[name])
-        for name in ("COMMON_SKILLS", "ADAPTED_CORES", "CLAUDE_SKILLS", "OPENCODE_SKILLS"):
+        # Pi became the root in W34.7 (dotfiles-workspace#34).
+        self.assertIn("multiagent-pr-review", arrays["PI_SKILLS"])
+        for name in ("COMMON_SKILLS", "SHARED_SKILLS", "CLAUDE_SKILLS", "OPENCODE_SKILLS"):
             with self.subTest(array=name):
                 self.assertNotIn("multiagent-pr-review", arrays[name])
 

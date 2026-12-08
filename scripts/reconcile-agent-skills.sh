@@ -30,8 +30,6 @@ Usage: reconcile-agent-skills.sh (--check | --apply)
 
   RECONCILE_OPENCODE_SKILLS=0 retires only OpenCode links into the skill pool
             on machines that no longer run OpenCode; other harnesses are unchanged.
-  RECONCILE_HERMES_SKILLS=0 skips Hermes entirely: no links are created or
-            pruned in ~/.hermes/skills/personal.
 EOF
 }
 
@@ -74,14 +72,15 @@ resolve_path() {
 # scripts/reconcile-mattpocock-skills.sh links them into Claude Code and
 # OpenCode and lists them in Pi's settings.
 RETIRED_SKILL_POOL_TARGETS=(agent-workspace git-master vault-capture apple-notes-pkm code-review
-    grilling wayfinder tdd diagnosing-bugs codebase-architecture guided-learning)
+    grilling wayfinder tdd diagnosing-bugs codebase-architecture guided-learning
+    bot-planning bot-reminders rex gamedev obsidian find-skills superwhisper-meetings weekly-planning)
 
 is_retired_skill_pool_link() { # <link-path> -> 0 when it names a skill retired from the skill pool
     local raw legacy
     raw="$(readlink "$1" 2>/dev/null || true)"
     [[ -n "$raw" ]] || return 1
     for legacy in "${RETIRED_SKILL_POOL_TARGETS[@]}"; do
-        if [[ "$raw" == "$SKILLS_SRC/$legacy" ]]; then
+        if [[ "$raw" == "$SKILLS_SRC/$legacy" || "$raw" == "$HOME/code/dotfiles/dot-agents/skills/$legacy" ]]; then
             return 0
         fi
     done
@@ -100,103 +99,40 @@ if [[ -z "$SKILLS_SRC" || ! -d "$SKILLS_SRC" ]]; then
     exit 1
 fi
 
-# Common core shared by Claude, OpenCode, Pi, and Codex: dev/PR and PKM.
+# Common core shared by Shared (~/.agents/skills), Claude, OpenCode, and Pi: dev/PR and PKM.
 # PKM: vault-pkm (every Markdown vault, including the personal ~/second-brain)
 # and knowledge-capture (the router that decides between the personal vault and a workspace's vault).
-# apple-notes-pkm was removed 2026-10-31.
-# black-box-verification is a shared verification method (see
-# dot-agents/skill-sources/pstack-claude.json), so every harness, Pi included, receives it.
+# black-box-verification is a shared verification method, so every harness receives it.
 COMMON_SKILLS=(ship worktrunk update-pr-description pr-self-review teammate-pr-review
-    vault-pkm knowledge-capture session-handoff
+    vault-pkm knowledge-capture session-handoff skill-retrospective
     black-box-verification watch-video)
 
-# Claude dropped these on 2026-09-28 (no recorded use); OpenCode, Pi, and Codex keep them.
-NON_CLAUDE_COMMON=(skill-retrospective obsidian)
-
-# Matt Pocock's promoted skills (his `grilling`, `wayfinder`, `tdd`,
-# `code-review` and the rest) are not in these lists: one checkout of his
-# repository serves every harness through scripts/reconcile-mattpocock-skills.sh.
+# Matt Pocock's curated skills are not in these lists: one checkout of his
+# repository serves Shared (~/.agents/skills), Claude Code, and OpenCode through
+# scripts/reconcile-mattpocock-skills.sh.
 # No skill in the skill pool may share a name with one of his. Reviewing other people's PRs
 # is `teammate-pr-review` (in COMMON_SKILLS), which loads his `code-review`.
 
-# Pi is becoming the primary harness (dotfiles-workspace#34), so it grows past
-# the common core as each workflow is made to run from Pi.
-# next-session: Pi launches the next Pi in a Rex pane.
-# draw-it: Pi draws a picture into a Rex pane beside the conversation.
-# Delivery skills: a Pi orchestrator runs the issue workflows, the visible
-# handoff they delegate through, and the DX planning step issue-plan loads,
-# then reviews, publishes and merges (manual-merge).
-# Skills for the interactive Pi that were Hermes-only, so no workflow it shares needs a Hermes
-# session: dual-model teammate review, DX preview, proven cores, sprint updates,
-# and demo prep (technical-demo-preparation, moved from a
-# Hermes-local copy on 2026-11-12).
-# pre-review-cleanup (Pi and Claude, 2026-11-17): Bryan turns the SGG pre-review
-# service's draft into his posted review and records the feedback in the sgg vault. Hermes's own bots and scheduled jobs (bot-planning, bot-reminders,
-# yunohost-updates) stay with Hermes until the bot service replaces them.
-# server-update-checks (Pi, 2026-11-19): Bryan asks Pi to settle what Steve's
-# YunoHost report marked "needs a check"; it reaches the server through
-# yunohost-updates' access model, so Pi gets that skill too.
-# hex-meeting-notes (2026-11-19): Hex is Bryan's meeting recorder; agents kept
-# missing it because its only guide was a Hermes-profile skill. Every harness
-# that reads meetings gets it beside superwhisper-meetings.
-# personal-calendar (2026-11-20): Bryan's personal schedule is in iCloud
-# Calendar; an agent searched his work Google Calendar for his flights. Every
-# harness that answers personal questions gets it.
-# mt-bachelor-conditions (2026-12-03): the resort's own agent-friendly snow
-# report API; an agent answered from a SNOTEL gauge instead. Same harnesses as
-# personal-calendar.
-PI_SKILLS=("${COMMON_SKILLS[@]}" "${NON_CLAUDE_COMMON[@]}" next-session
-    manual-merge issue-create issue-plan issue-work loop-issue
-    coding-agent-handoff-supervision dx-target
-    multiagent-pr-review dx-preview proven-cores sprint-deliverable-update
-    technical-demo-preparation draw-it pre-review-cleanup
+# Shared (~/.agents/skills) serves both Pi and Antigravity parity (34 portable
+# dev, SGG, VPS, and life-ops skills); Pi adds the 4 Pi/Rex-specific workflows
+# below (38 total).
+SHARED_SKILLS=("${COMMON_SKILLS[@]}"
+    manual-merge issue-create issue-plan issue-work loop-issue sync-hold-branch
+    adr-and-spec-coach dx-target dx-preview conforming-tech-specs proven-cores
+    catalog-review dependency-review dependency-triage sprint-deliverable-update
+    pre-review-cleanup technical-demo-preparation voice-bryan
     server-update-checks yunohost-updates
-    hex-meeting-notes superwhisper-meetings personal-calendar
-    mt-bachelor-conditions)
+    hex-meeting-notes personal-calendar mt-bachelor-conditions)
 
-# Codex uses the supported user scope (~/.agents/skills), not its bundled
-# ~/.codex/skills/.system directory. Share the portable coding/planning core;
-# leave Hermes-specific orchestration and specialist workflows opt-in.
-# Pi reads ~/.agents/skills too, and from `~` a copy there beats Matt Pocock's
-# skill of the same name, which is one more reason no skill in the skill pool takes one of
-# his names.
-CODEX_SKILLS=("${COMMON_SKILLS[@]}" "${NON_CLAUDE_COMMON[@]}"
-    manual-merge issue-create issue-plan issue-work loop-issue
-    adr-and-spec-coach conforming-tech-specs voice-bryan
-    catalog-review dependency-review dependency-triage
-    hex-meeting-notes superwhisper-meetings personal-calendar
-    mt-bachelor-conditions)
+PI_SKILLS=("${SHARED_SKILLS[@]}"
+    next-session draw-it coding-agent-handoff-supervision multiagent-pr-review)
 
-CLAUDE_SKILLS=("${COMMON_SKILLS[@]}"
-    manual-merge issue-create issue-plan issue-work
-    adr-and-spec-coach dx-target conforming-tech-specs proven-cores
-    catalog-review dependency-review dependency-triage
-    voice-bryan hex-meeting-notes superwhisper-meetings pre-review-cleanup
-    personal-calendar mt-bachelor-conditions)
+CLAUDE_SKILLS=("${SHARED_SKILLS[@]}")
 
-OPENCODE_SKILLS=("${COMMON_SKILLS[@]}" "${NON_CLAUDE_COMMON[@]}"
+OPENCODE_SKILLS=("${COMMON_SKILLS[@]}"
     manual-merge issue-create issue-plan issue-work loop-issue
     adr-and-spec-coach conforming-tech-specs
-    voice-bryan gamedev)
-
-# Hermes keeps its bundled/local obsidian and vault-pkm implementations. Personal
-# skills live in a dedicated category so the skill pool remains canonical while
-# Hermes's curator and bundled-skill lifecycle stay separate. Personal knowledge
-# is ~/second-brain, reached through Hermes's own vault-pkm.
-# `rex` is Hermes-only: Rex's own `rex skill setup` already covers Claude, Codex,
-# OpenCode, and Pi (its skill dir lives in ~/.agents/skills/rex), but not Hermes.
-HERMES_SKILLS=(
-    ship worktrunk update-pr-description pr-self-review teammate-pr-review multiagent-pr-review
-    manual-merge issue-create issue-plan issue-work loop-issue
-    coding-agent-handoff-supervision
-    knowledge-capture skill-retrospective adr-and-spec-coach voice-bryan
-    session-handoff next-session black-box-verification
-    dx-target dx-preview conforming-tech-specs proven-cores
-    catalog-review dependency-review dependency-triage sprint-deliverable-update
-    technical-demo-preparation
-    yunohost-updates hex-meeting-notes superwhisper-meetings bot-planning bot-reminders
-    rex watch-video personal-calendar mt-bachelor-conditions
-)
+    voice-bryan)
 
 # Print an operation line. Operations mutate only under --apply; check mode
 # reports the identical plan with a "would" prefix.
@@ -314,9 +250,16 @@ reconcile_tool() {
             continue
         fi
         if [[ -L "$dest/$name" ]]; then
+            raw="$(readlink "$dest/$name" 2>/dev/null || true)"
             tgt="$(resolve_path "$dest/$name")"
-            if [[ "$tgt" == "$SKILLS_SRC/$name" ]]; then
+            if [[ "$raw" == "$SKILLS_SRC/$name" ]]; then
                 n_ok=$((n_ok + 1))
+            elif [[ "$tgt" == "$SKILLS_SRC/$name" ]]; then
+                op "refresh skill pool link" "$name"
+                if [[ "$MODE" == "apply" ]]; then
+                    ln -sfn "$SKILLS_SRC/$name" "$dest/$name"
+                fi
+                n_refresh=$((n_refresh + 1))
             else
                 case "$tgt" in
                     "$SKILLS_SRC"/*)
@@ -361,14 +304,8 @@ if [[ "${RECONCILE_OPENCODE_SKILLS:-1}" == "0" ]]; then
 else
     reconcile_tool "OpenCode" "$HOME/.config/opencode/skills" "$REPO_ROOT/dot-config/opencode/skills" "${OPENCODE_SKILLS[@]}"
 fi
-reconcile_tool "Codex"    "$HOME/.agents/skills"          ""                                      "${CODEX_SKILLS[@]}"
+reconcile_tool "Shared"   "$HOME/.agents/skills"          ""                                      "${SHARED_SKILLS[@]}"
 reconcile_tool "Pi"       "$HOME/.pi/agent/skills"        ""                                      "${PI_SKILLS[@]}"
-if [[ "${RECONCILE_HERMES_SKILLS:-1}" == "0" ]]; then
-    echo ""
-    echo "Hermes: skipped (RECONCILE_HERMES_SKILLS=0)"
-else
-    reconcile_tool "Hermes"   "$HOME/.hermes/skills/personal" ""                                      "${HERMES_SKILLS[@]}"
-fi
 
 echo ""
 if [[ "$MODE" == "check" ]]; then

@@ -176,7 +176,7 @@ else
     "$REPO_ROOT/scripts/reconcile-agent-skills.sh" --apply
 fi
 
-# Rex agent sessions: resume Claude/Hermes/Pi in their panes after a Rex server restart.
+# Rex agent sessions: resume Claude/Pi in their panes after a Rex server restart.
 echo ""
 echo "Setting up Rex agent-session restore..."
 "$REPO_ROOT/scripts/reconcile-rex-agent-sessions.sh" --apply || \
@@ -205,8 +205,8 @@ echo ""
 "$REPO_ROOT/scripts/reconcile-pi-pstack.sh" --apply || \
     echo "  (Pi pstack directory incomplete; resolve the reported problem and re-run)"
 
-# Matt Pocock's skills, from one checkout at its source record's pin: listed in Pi's
-# settings, linked into Claude Code and OpenCode (not OpenCode on Gnarbox).
+# Matt Pocock's curated skills, from one checkout at its source record's pin:
+# linked into Shared (~/.agents/skills), Claude Code, and OpenCode (not OpenCode on Gnarbox).
 echo ""
 if [[ "$GNARBOX_PROFILE" == true ]]; then
     RECONCILE_OPENCODE_SKILLS=0 "$REPO_ROOT/scripts/reconcile-mattpocock-skills.sh" --apply || \
@@ -237,22 +237,6 @@ echo ""
 echo "Removing retired agent-memory wiring..."
 python3 "$REPO_ROOT/scripts/retire-agent-memory.py" --apply || \
     echo "  (retired agent-memory cleanup incomplete; resolve the reported file and re-run)"
-
-# Git-backed Hermes-local assets are installed explicitly rather than stowing
-# ~/.hermes, which also contains credentials, databases, logs, and live state.
-echo ""
-echo "Setting up Hermes managed assets..."
-
-HERMES_INSTALLER="$REPO_ROOT/hermes/install.py"
-if [[ "$PLATFORM" != "macos" ]]; then
-    echo "  Skipped (the managed Hermes install is on Studio)"
-elif [[ ! -f "$HERMES_INSTALLER" ]]; then
-    echo "  ERROR: Hermes installer not found at $HERMES_INSTALLER"
-elif [[ "$(scutil --get LocalHostName 2>/dev/null || hostname -s)" != "Bryans-Mac-Studio" ]]; then
-    echo "  Skipped (Studio-only assets)"
-else
-    python3 "$HERMES_INSTALLER" --adopt-identical
-fi
 
 echo ""
 echo "Platform-specific configuration complete!"

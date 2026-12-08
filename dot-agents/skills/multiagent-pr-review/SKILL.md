@@ -4,7 +4,7 @@ description: Use for dual-model reviews of teammates' GitHub PRs.
 argument-hint: <github-pr-url>
 disable-model-invocation: true
 version: 1.0.2
-author: Bryan Thompson + Hermes Agent
+author: Bryan Thompson
 license: MIT
 ---
 
@@ -16,9 +16,8 @@ Run this workflow by explicit invocation only:
 multiagent-pr-review <github-pr-url>
 ```
 
-Run it from a Pi or Hermes root. Pi honours the invocation-disabling
-frontmatter; Hermes does not, so never start this expensive workflow from a
-broad review request.
+Run it from a Pi root (which honours `disable-model-invocation: true`, so never
+start this expensive workflow from a broad review request).
 It reviews a teammate-authored GitHub PR through independent visible Claude Opus
 and GPT reviewer-orchestrators. The instigating root remains the authority.
 
@@ -68,11 +67,8 @@ vault of the target workspace.
 6. Require non-empty injected `REX_SESSION` and `REX_BLOCK`, a runnable `rex`
    binary, and `rex whoami --json` naming that same session and pane. Do this
    before starting either reviewer.
-7. Fix the GPT route. From a Hermes root, capture the instigating session's
-   active GPT model, provider, base URL, and high-reasoning route, and reject any
-   fallback chain or conflicting `delegation.model`, `delegation.provider`, or
-   `delegation.base_url` override. A Pi root usually runs on Claude, so the route
-   is named instead: `openai-codex/gpt-6.1-sol` at `--thinking high`, unless
+7. Fix the GPT route. Use the named
+   Pi root GPT route `openai-codex/gpt-6.1-sol` at `--thinking high`, unless
    Bryan names another `openai-codex` model. Confirm it is listed by
    `pi --list-models openai-codex` and that a one-turn
    `pi -p --mode json --no-session --no-tools --model <route> --thinking high "Reply OK"`
@@ -151,12 +147,11 @@ Pass both reviewers the same candidate and manifest identity plus the same
 [reviewer-orchestrator contract](references/reviewer-orchestrator-contract.md).
 Pass distinct worktrees, state directories, and output paths. Claude uses Opus 5.5/medium
 effort in auto permission mode and Opus 5.5 leaves. GPT uses the route fixed in
-Phase 0 at high reasoning: from a Hermes root, a Hermes background agent with smart
-approvals, no yolo, and leaves that inherit or exactly match that route; from a
-Pi root, a Pi background agent whose leaves are headless `pi -p` runs pinned to the same
-route (see the layout). Pi has no approval gate, so a Pi reviewer is held only by
-the contract's prohibitions; the clean-worktree and dirty-bundle checks in Phase 3
-are what catch a breach. There is no fallback or background substitution.
+Phase 0 at high reasoning: a Pi background agent whose leaves are headless `pi -p`
+runs pinned to the same route (see the layout). Pi has no approval gate, so a Pi
+reviewer is held only by the contract's prohibitions; the clean-worktree and
+dirty-bundle checks in Phase 3 are what catch a breach. There is no fallback or
+background substitution.
 
 Each reviewer's first turn is its review prompt; write and verify both prompt
 files before the first start. Arm

@@ -501,7 +501,7 @@ class CurationTest(unittest.TestCase):
                     self.assertIn("teammate-pr-review", members)
 
     def test_adr_and_spec_coach_stays_available_on_request(self) -> None:
-        for tool in ("CLAUDE_SKILLS", "OPENCODE_SKILLS", "HERMES_SKILLS"):
+        for tool in ("SHARED_SKILLS", "CLAUDE_SKILLS", "OPENCODE_SKILLS", "PI_SKILLS"):
             with self.subTest(tool=tool):
                 self.assertIn("adr-and-spec-coach", self.arrays.get(tool, []))
 
@@ -748,7 +748,7 @@ class CodingAgentHandoffContractTest(_MatchMixin, unittest.TestCase):
                 self.assertIn(token.lower(), self.body.lower())
         self.assert_matches(
             self.body,
-            r"(?is)The orchestrator \(a Pi or Hermes session\) leads; a Pi background agent implements",
+            r"(?is)The orchestrator \(a Pi session\) leads; a Pi background agent implements",
             "the orchestrator/background agent roles must be explicit",
         )
         self.assert_matches(
@@ -784,8 +784,6 @@ class CodingAgentHandoffContractTest(_MatchMixin, unittest.TestCase):
     def test_visible_authority_and_identity_remain_fail_closed(self) -> None:
         for token in (
             "--permission-mode auto",
-            "approvals.mode: smart",
-            "HERMES_YOLO_MODE",
             "not sandbox-confined",
         ):
             with self.subTest(token=token):

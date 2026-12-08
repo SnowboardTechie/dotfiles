@@ -2,12 +2,8 @@
 name: issue-work
 description: Use when delivering a tracked issue to a reviewable PR.
 version: 2.0.0
-author: Bryan Thompson + Hermes Agent
+author: Bryan Thompson
 license: MIT
-metadata:
-  hermes:
-    tags: [issues, implementation, review, delivery]
-    related_skills: [issue-plan, worktrunk, coding-agent-handoff-supervision, pr-self-review, ship, black-box-verification]
 ---
 
 # Issue Work
@@ -332,9 +328,9 @@ recorded task shape, and selects Pi unless Bryan explicitly chose otherwise.
 
 ### 2. Execute the selected route
 
-For the visible Pi route, or an explicit Claude or Hermes route, load
+For the visible Pi route, or an explicit Claude route, load
 `coding-agent-handoff-supervision` and reuse this existing governing issue; do
-not call `issue-create`. The orchestrator may be a Pi or Hermes session; either starts a Pi background agent. Require this session's Rex pane and
+not call `issue-create`. The orchestrator starts a Pi background agent. Require this session's Rex pane and
 follow that skill's Rex procedure (`references/rex-claude-handoff.md`). Agent View and
 background wrappers are not fallbacks for visible work.
 
@@ -401,7 +397,7 @@ If targeted checks find blockers that prevent a candidate commit, write one
 consolidated correction and resume the same background agent. This consumes the
 workflow's normal correction: require the global `correction_passes` counter to
 be `0`, increment it to `1` before submission, and preserve that value even when
-the turn fails after input is accepted. For visible Pi/Claude/Hermes, follow the
+the turn fails after input is accepted. For visible Pi/Claude, follow the
 Rex reference's correction steps, checking capacity, single-flight, and identity
 before the send.
 After the turn, inspect the real diff and rerun affected targeted checks.

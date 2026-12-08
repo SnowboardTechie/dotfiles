@@ -74,8 +74,14 @@ CHECKOUT="$HOME/.local/share/mattpocock-skills"
 OLD_CHECKOUT="$HOME/.pi/agent/upstreams/mattpocock-skills"
 SKILL_DIRS=("$CHECKOUT/skills/engineering" "$CHECKOUT/skills/productivity")
 OLD_SKILL_DIRS=("$OLD_CHECKOUT/skills/engineering" "$OLD_CHECKOUT/skills/productivity")
+SHARED_DEST="$HOME/.agents/skills"
 CLAUDE_DEST="$HOME/.claude/skills"
 OPENCODE_DEST="$HOME/.config/opencode/skills"
+
+# Skills excluded from Matt Pocock's repository (superfluous or handled natively).
+EXCLUDED_MATTPOCOCK_SKILLS=(
+    handoff implement implement-spec pr setup-matt-pocock-skills ask-matt grill-me wait-what
+)
 
 echo "Matt Pocock's skills ($MODE)"
 
@@ -157,7 +163,8 @@ fi
 
 # --- Pi settings -------------------------------------------------------------
 
-# Print "missing <dir>" for absent new entries and "old <dir>" for present old ones.
+# Print "remove <dir>" for any legacy Matt Pocock skills entry still present in Pi settings.
+# Curated skills are now symlinked into ~/.agents/skills instead.
 settings_drift() {
     python3 - "$SETTINGS" "${SKILL_DIRS[@]}" "${OLD_SKILL_DIRS[@]}" <<'PY'
 import json, sys
@@ -166,36 +173,26 @@ try:
     skills = json.load(open(path)).get("skills") or []
 except FileNotFoundError:
     skills = []
-for w in (new_eng, new_prod):
-    if w not in skills:
-        print("missing", w)
-for o in (old_eng, old_prod):
-    if o in skills:
-        print("old", o)
+for d in (new_eng, new_prod, old_eng, old_prod):
+    if d in skills:
+        print("remove", d)
 PY
 }
 
-# Replace the old entries in place with the new ones, add any still missing,
-# and leave every other key and entry as found.
+# Remove Matt Pocock checkout entries from Pi settings while keeping every other key intact.
 write_settings() {
     python3 - "$SETTINGS" "${SKILL_DIRS[@]}" "${OLD_SKILL_DIRS[@]}" <<'PY'
 import json, os, sys
 path, new_eng, new_prod, old_eng, old_prod = sys.argv[1:]
-os.makedirs(os.path.dirname(path), exist_ok=True)
-try:
-    settings = json.load(open(path))
-except FileNotFoundError:
-    settings = {}
-replace = {old_eng: new_eng, old_prod: new_prod}
-out = []
-for entry in settings.get("skills") or []:
-    entry = replace.get(entry, entry)
-    if entry not in out:
-        out.append(entry)
-for w in (new_eng, new_prod):
-    if w not in out:
-        out.append(w)
-settings["skills"] = out
+if not os.path.exists(path):
+    sys.exit(0)
+settings = json.load(open(path))
+remove = {new_eng, new_prod, old_eng, old_prod}
+out = [entry for entry in (settings.get("skills") or []) if entry not in remove]
+if out:
+    settings["skills"] = out
+else:
+    settings.pop("skills", None)
 tmp = path + ".tmp"
 with open(tmp, "w") as f:
     json.dump(settings, f, indent=2)
@@ -211,27 +208,27 @@ report_settings() {
         return 0
     fi
     drift="$(settings_drift)"
-    for dir in "${SKILL_DIRS[@]}"; do
-        if grep -qxF "missing $dir" <<<"$drift"; then
-            echo "  MISSING Pi settings entry $dir"
-        else
-            echo "  ok: Pi settings entry $dir"
-        fi
-    done
-    while IFS= read -r line; do
-        [[ "$line" == old\ * ]] && echo "  OLD Pi settings entry ${line#old } (would be replaced)"
-    done <<<"$drift"
+    if [[ -z "$drift" ]]; then
+        echo "  ok: no Matt Pocock directory entries in Pi settings"
+    else
+        while IFS= read -r line; do
+            [[ "$line" == remove\ * ]] && echo "  STALE Pi settings entry ${line#remove } (would remove)"
+        done <<<"$drift"
+    fi
     return 0
 }
 
-# --- Claude Code and OpenCode links -----------------------------------------
+# --- Shared, Claude Code, and OpenCode links ---------------------------------
 
-# Print "<group>/<name>" for every promoted skill at the pin in <repo>, or
+# Print "<group>/<name>" for every curated skill at the pin in <repo>, or
 # nothing when that repository lacks the pinned commit.
 promoted_at_pin() { # <repo>
+    local excluded_re
     git -C "$1" cat-file -e "$PIN^{commit}" 2>/dev/null || return 0
+    excluded_re="$(IFS='|'; echo "${EXCLUDED_MATTPOCOCK_SKILLS[*]}")"
     git -C "$1" ls-tree -r --name-only "$PIN" -- skills/engineering skills/productivity |
-        sed -nE 's#^skills/(engineering|productivity)/([^/]+)/SKILL\.md$#\1/\2#p'
+        sed -nE 's#^skills/(engineering|productivity)/([^/]+)/SKILL\.md$#\1/\2#p' |
+        grep -vE "^(engineering|productivity)/(${excluded_re})\$" || true
 }
 
 # A link is this script's when its raw target lies in the checkout, at the
@@ -314,7 +311,8 @@ reconcile_links() { # <label> <dest> <promoted>
 }
 
 reconcile_all_links() { # <promoted>
-    reconcile_links "Claude Code" "$CLAUDE_DEST" "$1"
+    reconcile_links "Shared"      "$SHARED_DEST"   "$1"
+    reconcile_links "Claude Code" "$CLAUDE_DEST"   "$1"
     if [[ "${RECONCILE_OPENCODE_SKILLS:-1}" == "0" ]]; then
         reconcile_links "OpenCode" "$OPENCODE_DEST" ""
     else
@@ -322,18 +320,17 @@ reconcile_all_links() { # <promoted>
     fi
 }
 
-# Warn about a local copy of one of his promoted names, which can win over his
+# Warn about a local copy of one of his curated names, which can win over his
 # in Pi. Names come from the checkout; without one there is nothing to compare.
 warn_shadowing() { # <promoted>
     local entry name dest
     while IFS= read -r entry; do
         [[ -n "$entry" ]] || continue
         name="${entry#*/}"
-        for dest in "$HOME/.agents/skills" "$HOME/.pi/agent/skills"; do
-            if [[ -e "$dest/$name" || -L "$dest/$name" ]]; then
-                echo "  WARNING: $dest/$name shares a name with his $name and can win over it in Pi"
-            fi
-        done
+        dest="$HOME/.pi/agent/skills"
+        if [[ -e "$dest/$name" || -L "$dest/$name" ]]; then
+            echo "  WARNING: $dest/$name shares a name with his $name and can win over it in Pi"
+        fi
     done <<<"$1"
 }
 
@@ -425,9 +422,9 @@ if [[ $HAVE_PI -eq 0 ]]; then
     echo "  Pi: skipped (pi is not installed)"
 elif [[ -n "$(settings_drift)" ]]; then
     write_settings
-    echo "  Set Pi settings entries for skills/engineering and skills/productivity"
+    echo "  Removed Matt Pocock directory entries from Pi settings"
 else
-    echo "  ok: Pi settings entries present"
+    echo "  ok: no Matt Pocock directory entries in Pi settings"
 fi
 
 promoted="$(promoted_at_pin "$CHECKOUT")"

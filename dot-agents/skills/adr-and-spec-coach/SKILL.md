@@ -43,7 +43,7 @@ decision record into the appropriate drafting or conformance workflow.
 - The decision is already made and you only need to make a draft conform to
   repo conventions → `conforming-tech-specs`.
 - Every load-bearing decision is already settled and the user only needs an
-  executable task sequence → use the installed `plan` skill.
+  executable task sequence → route to `issue-plan`.
 - Pure Q&A about an existing ADR ("what does ADR-0011 say?") → answer directly.
 - A trivial change with no real decision → recommend a regular issue and stop.
 
@@ -63,8 +63,9 @@ Establish what is actually being decided, and which downstream artifact fits:
 - **Tech spec** — describes *a design* with many sub-decisions. Use when the
   request is "how should this whole feature work."
 - **Implementation plan / fresh-agent handoff** — describes *how to execute an
-  already chosen design*. If architecture is still open, use this skill to
-  settle it first, then route the decision record to `plan` in Phase 5.
+  already chosen design*. If architecture is still open, use this skill (or
+  Matt Pocock's `grilling` / `grill-with-docs`) to settle it first, then route
+  to `issue-plan` in Phase 5.
 
 Also name the **audiences** for the decisions. For an API contract that usually
 means consumers (clients calling the API) and implementers (servers providing
@@ -147,10 +148,10 @@ Top of the agenda first. For **each** decision, in its own turn:
 4. Give a **recommendation with your reasoning.** Do not withhold an opinion;
    the author learns judgment from seeing *why* you'd lean a way. Make clear
    it's their call.
-5. Ask the author to choose through a tool-neutral interactive clarification.
-   In Hermes, use the native `clarify` tool when available; Pi has no choice
-   tool. Otherwise ask one focused question in plain prose. Keep discrete options selectable and leave
-   an open-ended path when the listed options are incomplete.
+5. Ask the author to choose in plain prose (or the harness's structured choice
+   tool if available) with one focused question. Keep discrete options
+   selectable and leave an open-ended path when the listed options are
+   incomplete.
 
    **Visibility rule:** put the decision context, options, trade-offs, and
    recommendation in the normal user-visible answer before opening a form. Do
@@ -214,8 +215,7 @@ Populate the right anatomy from the settled decisions:
 - **Tech spec:** Goals/Non-Goals → Proposed Design → Alternatives Considered →
   Risks → Rollout/Testing. (`references/spec-anatomy.md`)
 - **Implementation-plan input:** Goal/Non-Goals → Accepted Decisions → Rejected
-  Alternatives → Constraints → Rollout/Rollback → Verification → explicit
-  `execution_authorized: false` unless the author separately authorizes work.
+  Alternatives → Constraints → Rollout/Rollback → Verification.
 
 The Options Considered / Alternatives section is not optional padding — it is
 the record of the Phase 3 deliberation. Each rejected option gets a line on
@@ -223,8 +223,8 @@ why it lost. Name what each section is *for* if the author is learning.
 
 ### Phase 5 — Route or finalize
 
-- **Implementation plan or fresh-agent handoff** → invoke the installed `plan`
-  skill only after the decision-completeness check passes. Supply the accepted
+- **Implementation plan or fresh-agent handoff** → invoke `issue-plan`
+  only after the decision-completeness check passes. Supply the accepted
   decisions, rejected alternatives, constraints, and verification/rollback
   requirements as its design authority.
 - **Repo has a conventions index** → invoke `conforming-tech-specs`, handing it
