@@ -174,15 +174,15 @@ past the head that was posted (`status` takes the same forms).
 In the same message as the final review, propose a rating for the draft you worked from with one line of reasoning,
 from the meanings in `RATINGS` (`workspaces/sgg/src/ratings.ts`): 👍 `successful` (Bryan likes the results overall),
 ➖ `not_needed` (he didn't need this review; not a quality rating) or 👎 `unsatisfactory` (he had to change it
-drastically). His go covers the post and the rating.
+drastically).
 
 Rate the draft's quality, not whether anything gets posted. A draft that is right but arrives when Bryan has nothing
 to add (his earlier approval stands, the new head only applies his suggestion) is 👍 `successful` when it makes sense;
 posting nothing doesn't make it ➖ (Bryan, 2026-11-17, PR 1401 at `8d592c59`).
 
-After the post, set the rating on the review's web page
-(`https://bryans-mac-studio.tail5ba690.ts.net:8790/#/list/all`), which sets the notification's reaction too;
-`evidence.js rate` is retired. With no draft there is nothing to rate: say so.
+Bryan sets the rating himself in `sgg-tui` (which mirrors the reaction to the notification); `evidence.js rate` and the
+old `:8790` web UI are retired (`:8790` serves only `sgg-tui`'s API). After posting, ask Bryan to record the rating in
+`sgg-tui` and capture it in the vault note once he confirms. With no draft there is nothing to rate: say so.
 
 ## 8. Record the feedback
 
