@@ -145,6 +145,9 @@ gh pr edit {number} --body "$(cat <<'EOF'
 {generated description}
 EOF
 )"
+
+# Verify no unintended closing keywords (e.g. prose "closed #N") linked extra issues
+gh api graphql -f query='query { repository(owner: "{org}", name: "{repo}") { pullRequest(number: {number}) { closingIssuesReferences(first: 10) { nodes { number title } } } } }'
 ```
 
 **Forgejo:**

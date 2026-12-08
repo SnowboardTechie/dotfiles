@@ -241,6 +241,9 @@ fetch the PR again and verify:
 - title, base, head, and body match the approved proposal;
 - labels match only when label mutation was authorized, and otherwise are
   unchanged;
+- on GitHub, `closingIssuesReferences` (`gh api graphql` on the PR) lists only
+  the issues this PR is meant to close — no accidental matches from prose like
+  `closed #N` or `fixed #N`;
 - the returned URL is on the expected forge and repository.
 
 Report the PR as a Markdown link.

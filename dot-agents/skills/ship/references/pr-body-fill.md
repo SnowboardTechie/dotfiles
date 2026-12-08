@@ -18,7 +18,7 @@ Shared fill discipline used by **both** `ship` (Step 6, at PR creation) and `upd
    Remove every style — don't assume only one is present.
 4. **Fill every section** from the source material. **Never leave a section empty** — write `N/A` (or a one-line reason) if it genuinely doesn't apply.
 5. **Checkboxes.** Check `[x]` the ones that apply; for the rest, leave unchecked or annotate `_N/A — reason_` per the template's intent.
-6. **Link issues.** If the branch name, commits, or original body reference issue numbers, link them in the appropriate section (e.g. `Closes #N`).
+6. **Link issues — and guard against accidental closing keywords.** Link intended issues in the appropriate section (e.g. `Closes #N` or `Fixes #N`). In prose referencing *other* issues (examples, prior art, dry-run output, already-closed issues), never place any GitHub closing keyword (`close`, `closes`, `closed`, `fix`, `fixes`, `fixed`, `resolve`, `resolves`, `resolved`) directly before `#N` or an issue URL — GitHub parses phrases like `closed #334` or `fixed #123` as closing links, mutating `closingIssuesReferences` and firing Project v2 "PR linked to issue" automations. Break the match by wrapping the reference in backticks (`` `#334` ``) or putting the state after the link (`#334 (closed)`).
 7. **Be specific and factual.** Drive every claim from the source material, never from boilerplate.
 
 ## No template
