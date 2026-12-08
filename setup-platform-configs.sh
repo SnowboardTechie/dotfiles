@@ -136,7 +136,7 @@ fi
 # Antigravity global AGENTS.md (dot-gemini is excluded from stow so local runtime state stays out of Git)
 echo ""
 echo "Setting up Antigravity AGENTS.md..."
-if [[ "$PLATFORM" == "macos" || -d "$HOME/.gemini" ]]; then
+if [[ "$PLATFORM" == "macos" || -d "$HOME/.gemini/antigravity" || -f "$HOME/.gemini/config/config.json" ]]; then
     GEMINI_AGENTS_SRC="$REPO_ROOT/dot-gemini/config/AGENTS.md"
     GEMINI_AGENTS_DIR="$HOME/.gemini/config"
     GEMINI_AGENTS_DEST="$GEMINI_AGENTS_DIR/AGENTS.md"

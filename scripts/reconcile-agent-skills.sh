@@ -134,6 +134,10 @@ OPENCODE_SKILLS=("${COMMON_SKILLS[@]}"
     adr-and-spec-coach conforming-tech-specs
     voice-bryan)
 
+# Antigravity-only add-ons (~/.gemini/config/skills), layered beside Shared (~/.agents/skills).
+# Temporary Antigravity bridge workflows live here so Pi, Claude Code, and OpenCode never load them.
+ANTIGRAVITY_SKILLS=(dual-pr-review)
+
 # Print an operation line. Operations mutate only under --apply; check mode
 # reports the identical plan with a "would" prefix.
 op() {
@@ -304,8 +308,9 @@ if [[ "${RECONCILE_OPENCODE_SKILLS:-1}" == "0" ]]; then
 else
     reconcile_tool "OpenCode" "$HOME/.config/opencode/skills" "$REPO_ROOT/dot-config/opencode/skills" "${OPENCODE_SKILLS[@]}"
 fi
-reconcile_tool "Shared"   "$HOME/.agents/skills"          ""                                      "${SHARED_SKILLS[@]}"
-reconcile_tool "Pi"       "$HOME/.pi/agent/skills"        ""                                      "${PI_SKILLS[@]}"
+reconcile_tool "Shared"      "$HOME/.agents/skills"          ""                                      "${SHARED_SKILLS[@]}"
+reconcile_tool "Pi"          "$HOME/.pi/agent/skills"        ""                                      "${PI_SKILLS[@]}"
+reconcile_tool "Antigravity" "$HOME/.gemini/config/skills"   ""                                      "${ANTIGRAVITY_SKILLS[@]}"
 
 echo ""
 if [[ "$MODE" == "check" ]]; then

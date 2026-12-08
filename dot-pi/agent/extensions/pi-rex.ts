@@ -330,6 +330,7 @@ export default function (
 	// pi-claude-code, pushed requests past Anthropic's four cache breakpoints ("Found 5").
 	let section: string | undefined;
 	let namingStarted = false;
+	const autoRename = env.PI_REX_NO_RENAME !== "1";
 	/** The naming of the first request, exposed so tests can wait for it. */
 	let naming: Promise<void> = Promise.resolve();
 
@@ -337,7 +338,7 @@ export default function (
 	// its pane without asking a model.
 	const labelPaneFromSessionName = async () => {
 		const name = pi.getSessionName();
-		if (interactive && name) await applyNames(run, sessionRef, blockId, { pane: name }, claims).catch(() => {});
+		if (autoRename && interactive && name) await applyNames(run, sessionRef, blockId, { pane: name }, claims).catch(() => {});
 	};
 
 	pi.on("session_start", async (_event, ctx) => {
@@ -378,7 +379,7 @@ export default function (
 
 	pi.on("before_agent_start", async (event: any) => {
 		if (!interactive) return;
-		if (!namingStarted && event.messageType !== "custom" && typeof event.prompt === "string" && event.prompt.trim()) {
+		if (autoRename && !namingStarted && event.messageType !== "custom" && typeof event.prompt === "string" && event.prompt.trim()) {
 			namingStarted = true;
 			// Not awaited: a cold model takes about 20 s, and the run must not wait for it.
 			naming = nameFromFirstRequest(event.prompt).catch(() => {});

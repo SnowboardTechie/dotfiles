@@ -429,3 +429,21 @@ test("the Ollama namer is shown the reference and the formats", async () => {
 	assert.match(namerPrompt, /PR 1520 Search Filter Feedback/);
 	assert.match(namerPrompt, /not 'Review Feedback'/);
 });
+
+test("PI_REX_NO_RENAME=1 keeps a shared placeholder-shaped session label intact", async () => {
+	const fake = fakePi("sgg-1483-opus-review");
+	const rex = fakeRex(view("agy-reviews", "sgg-pr-1483", "sgg-1483-opus-review"));
+	let namerCalled = false;
+	const ctl = init(
+		fake.pi,
+		rex.run,
+		memoryClaims(),
+		{ REX_SESSION: S, REX_BLOCK: B, PI_REX_NO_RENAME: "1" },
+		async () => ((namerCalled = true), { pane: "x", tab: "Y", session: "Z" }),
+	);
+	await fake.handlers.session_start({}, { mode: "tui", cwd: "/tmp/sgg" });
+	await fake.handlers.before_agent_start({ prompt: "Review PR 1483", systemPromptOptions: { sections: {} } }, {});
+	await ctl?.naming();
+	assert.equal(namerCalled, false);
+	assert.deepEqual(rex.renames(), []);
+});

@@ -73,13 +73,13 @@ link_resolves_to() { # <link> <expected-target>
     [[ -L "$1" && "$(readlink -f "$1")" == "$(readlink -f "$2")" ]]
 }
 
-# --- Test 1: expected curated links are created for all four harnesses -------
+# --- Test 1: expected curated links are created for all five harnesses -------
 H="$(new_home)"
 TMP_HOMES+=("$H")
 out="$(HOME="$H" "$RECONCILER" --apply 2>&1)"; rc=$?
 check "t1: apply exits 0 on a fresh home" test "$rc" -eq 0
 check "t1: Shared receives 34 skill pool links" test "$(links_into_skill_pool "$H/.agents/skills")" -eq 34
-check "t1: no harness gets a retired adapted or retired pool skill" bash -c 'for d in "$1/.agents/skills" "$1/.claude/skills" "$1/.config/opencode/skills" "$1/.pi/agent/skills"; do for n in grilling wayfinder tdd diagnosing-bugs codebase-architecture guided-learning bot-planning bot-reminders rex gamedev obsidian find-skills superwhisper-meetings weekly-planning; do [[ ! -e "$d/$n" && ! -L "$d/$n" ]] || exit 1; done; done' _ "$H"
+check "t1: no harness gets a retired adapted or retired pool skill" bash -c 'for d in "$1/.agents/skills" "$1/.claude/skills" "$1/.config/opencode/skills" "$1/.pi/agent/skills" "$1/.gemini/config/skills"; do for n in grilling wayfinder tdd diagnosing-bugs codebase-architecture guided-learning bot-planning bot-reminders rex gamedev obsidian find-skills superwhisper-meetings weekly-planning; do [[ ! -e "$d/$n" && ! -L "$d/$n" ]] || exit 1; done; done' _ "$H"
 check "t1: Shared gets ADR coaching" link_resolves_to "$H/.agents/skills/adr-and-spec-coach" "$SKILL_POOL/adr-and-spec-coach"
 check "t1: Shared gets conforming specs" link_resolves_to "$H/.agents/skills/conforming-tech-specs" "$SKILL_POOL/conforming-tech-specs"
 check "t1: Shared gets shared handoff" link_resolves_to "$H/.agents/skills/session-handoff" "$SKILL_POOL/session-handoff"
@@ -88,6 +88,9 @@ check "t1: Shared excludes Pi/Rex orchestration" test ! -e "$H/.agents/skills/co
 check "t1: Claude receives 34 skill pool links"   test "$(links_into_skill_pool "$H/.claude/skills")" -eq 34
 check "t1: OpenCode receives 19 skill pool links" test "$(links_into_skill_pool "$H/.config/opencode/skills")" -eq 19
 check "t1: Pi receives 38 skill pool links"       test "$(links_into_skill_pool "$H/.pi/agent/skills")" -eq 38
+check "t1: Antigravity receives 1 skill pool link" test "$(links_into_skill_pool "$H/.gemini/config/skills")" -eq 1
+check "t1: Antigravity gets dual-pr-review"   link_resolves_to "$H/.gemini/config/skills/dual-pr-review" "$SKILL_POOL/dual-pr-review"
+check "t1: other harnesses exclude dual-pr-review" bash -c 'for d in "$1/.agents/skills" "$1/.claude/skills" "$1/.config/opencode/skills" "$1/.pi/agent/skills"; do [[ ! -e "$d/dual-pr-review" && ! -L "$d/dual-pr-review" ]] || exit 1; done' _ "$H"
 check "t1: Claude gets dx-target"            link_resolves_to "$H/.claude/skills/dx-target" "$SKILL_POOL/dx-target"
 check "t1: Claude gets skill-retrospective"  link_resolves_to "$H/.claude/skills/skill-retrospective" "$SKILL_POOL/skill-retrospective"
 check "t1: Claude gets Ponytail workflow"     link_resolves_to "$H/.claude/skills/pr-self-review" "$SKILL_POOL/pr-self-review"
@@ -189,8 +192,9 @@ check "his links: kept" test -L "$H2/.claude/skills/zoom-out"
 check "his links: counted, not listed as foreign" bash -c 'grep -q "1 links to Matt Pocock'"'"'s skills left to scripts/reconcile-mattpocock-skills.sh" <<<"$1" && ! grep -q "preserved (foreign symlink): zoom-out" <<<"$1"' _ "$out"
 
 # --- Tests 5/6/7: stale skill pool links prune under apply, not check ---------------
-# draw-it is in the skill pool but not curated for OpenCode, so a link there is stale.
+# draw-it is in the skill pool but not curated for OpenCode or Antigravity, so links there are stale.
 ln -s "$SKILL_POOL/draw-it" "$H2/.config/opencode/skills/draw-it"
+ln -s "$SKILL_POOL/draw-it" "$H2/.gemini/config/skills/draw-it"
 before="$(snapshot "$H2")"
 out="$(HOME="$H2" "$RECONCILER" --check 2>&1)"; rc=$?
 after="$(snapshot "$H2")"
@@ -198,10 +202,12 @@ check "t6: check exits 0"                        test "$rc" -eq 0
 check "t6: check reports the stale link"         bash -c 'grep -q "would prune stale skill pool link: draw-it" <<<"$1"' _ "$out"
 check "t6: check does not mutate the filesystem" test "$before" = "$after"
 check "t6: stale link still present after check" test -L "$H2/.config/opencode/skills/draw-it"
+check "t6: Antigravity stale link still present after check" test -L "$H2/.gemini/config/skills/draw-it"
 
 out="$(HOME="$H2" "$RECONCILER" --apply 2>&1)"; rc=$?
 check "t5: apply exits 0"                        test "$rc" -eq 0
 check "t5: stale skill pool link is pruned by apply"   test ! -e "$H2/.config/opencode/skills/draw-it" -a ! -L "$H2/.config/opencode/skills/draw-it"
+check "t5: Antigravity stale link is pruned by apply"  test ! -e "$H2/.gemini/config/skills/draw-it" -a ! -L "$H2/.gemini/config/skills/draw-it"
 check "t7: foreign symlink survives apply"       test -L "$H2/.claude/skills/omarchy"
 check "t7: broken foreign symlink survives apply" test -L "$H2/.claude/skills/diagnose-crash"
 

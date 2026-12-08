@@ -96,7 +96,8 @@ cat <<'EOF'
 
 Ownership summary:
   This setup is additive. It links curated personal agent skills into
-  ~/.claude/skills, ~/.config/opencode/skills, ~/.agents/skills, and ~/.pi/agent/skills,
+  ~/.claude/skills, ~/.config/opencode/skills, ~/.agents/skills, ~/.pi/agent/skills,
+  and ~/.gemini/config/skills,
   and appends one marked source line to an
   existing ~/.bashrc (Omarchy's designated personal-additions section)
   loading portable aliases from dot-config/shell/aliases.sh plus an optional,

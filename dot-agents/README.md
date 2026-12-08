@@ -14,6 +14,7 @@ gets a *curated subset* via per-skill symlinks created by
 ~/.claude/skills/<name>          -> dot-agents/skills/<name>
 ~/.config/opencode/skills/<name> -> dot-agents/skills/<name>
 ~/.pi/agent/skills/<name>        -> dot-agents/skills/<name>
+~/.gemini/config/skills/<name>   -> dot-agents/skills/<name>  # Antigravity-only add-ons
 ```
 
 The reconciler is idempotent and has two modes: `--check` reports the plan
@@ -35,7 +36,9 @@ one-line change to a curation array.
 `~/.agents/skills` is the **Shared** pool for Pi + Antigravity parity (34 portable
 dev, SGG, VPS, and life-ops skills); Pi adds the 4 Pi/Rex-specific orchestration
 workflows in `~/.pi/agent/skills` (`next-session`, `draw-it`,
-`coding-agent-handoff-supervision`, `multiagent-pr-review`). Personal knowledge
+`coding-agent-handoff-supervision`, `multiagent-pr-review`), and Antigravity
+adds temporary Antigravity-only workflows in `~/.gemini/config/skills`
+(`dual-pr-review`). Personal knowledge
 lives in `~/second-brain/` (Forgejo Git), written through `vault-pkm` like any
 other vault, with `knowledge-capture` routing resting-point captures between it
 and workspace vaults.
@@ -49,7 +52,7 @@ Retired skills (`apple-notes-pkm`, `vault-capture`, `code-review`, `grilling`,
 The **single authoritative curation source** is the set of `*_SKILLS` Bash arrays
 in [`../scripts/reconcile-agent-skills.sh`](../scripts/reconcile-agent-skills.sh):
 `COMMON_SKILLS`, `SHARED_SKILLS` (`~/.agents/skills`), `PI_SKILLS`, `CLAUDE_SKILLS`,
-and `OPENCODE_SKILLS`. A skill existing in the skill pool does not mean every
+`OPENCODE_SKILLS`, and `ANTIGRAVITY_SKILLS` (`~/.gemini/config/skills`). A skill existing in the skill pool does not mean every
 harness receives it. This README intentionally does not mirror the full
 membership lists — read the arrays.
 
@@ -58,7 +61,7 @@ membership lists — read the arrays.
 1. Create `skills/<name>/SKILL.md` (plus optional `references/`, `templates/`).
 2. Add `<name>` to the relevant `*_SKILLS` array(s) in
    `scripts/reconcile-agent-skills.sh` (`COMMON_SKILLS`, `SHARED_SKILLS`,
-   `PI_SKILLS`, `CLAUDE_SKILLS`, or `OPENCODE_SKILLS`).
+   `PI_SKILLS`, `CLAUDE_SKILLS`, `OPENCODE_SKILLS`, or `ANTIGRAVITY_SKILLS`).
 3. Run `./scripts/reconcile-agent-skills.sh --check`, review the plan, then
    re-run with `--apply` to (re)build the symlinks.
 
@@ -135,7 +138,7 @@ reason, adopts what is accepted with the smallest edit, and advances `commit`,
 ## Notes
 
 - All per-skill symlinks in `~/.agents/skills`, `~/.pi/agent/skills`,
-  `~/.claude/skills`, and `~/.config/opencode/skills` point into this repository,
+  `~/.claude/skills`, `~/.config/opencode/skills`, and `~/.gemini/config/skills` point into this repository,
   so editing through a linked path mutates the tracked pool.
 - Some skills carry **local-only, gitignored** content (e.g. `voice-bryan`'s
   verbatim corpus under `references/`). It lives in the skill pool directory on each machine but
