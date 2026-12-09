@@ -45,16 +45,16 @@ mkdir -p "$NOPERS/code/other"
 
 for sh in bash zsh; do
     command -v "$sh" >/dev/null 2>&1 || { echo "skip $sh (not installed)"; continue; }
-    check "$sh: outside sgg uses personal plan" \
-        "subscription=$H/.claude-personal args=-p hello" "$(run "$sh" "$H" "$H/code/other")"
-    check "$sh: home dir uses personal plan" \
-        "subscription=$H/.claude-personal args=-p hello" "$(run "$sh" "$H" "$H")"
+    check "$sh: outside sgg uses work subscription" \
+        "subscription=unset args=-p hello" "$(run "$sh" "$H" "$H/code/other")"
+    check "$sh: home dir uses work subscription" \
+        "subscription=unset args=-p hello" "$(run "$sh" "$H" "$H")"
     check "$sh: under sgg uses work subscription" \
         "subscription=unset args=-p hello" "$(run "$sh" "$H" "$H/code/sgg/HHS/repo")"
     check "$sh: sgg root uses work subscription" \
         "subscription=unset args=-p hello" "$(run "$sh" "$H" "$H/code/sgg")"
-    check "$sh: sibling of sgg is not sgg" \
-        "subscription=$H/.claude-personal args=-p hello" "$(run "$sh" "$H" "$H/code/sgg-not")"
+    check "$sh: sibling of sgg uses work subscription" \
+        "subscription=unset args=-p hello" "$(run "$sh" "$H" "$H/code/sgg-not")"
     check "$sh: explicit subscription wins" \
         "subscription=/x args=-p hello" "$(run "$sh" "$H" "$H/code/other" PI_CLAUDE_CODE_CONFIG_DIR=/x)"
     check "$sh: explicit CLAUDE_CONFIG_DIR is left alone" \

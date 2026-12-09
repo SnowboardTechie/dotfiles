@@ -39,20 +39,6 @@ else
 fi
 if [[ "$_local_hostname" == "Bryans-Mac-Studio" ]] && command -v claude >/dev/null 2>&1; then
   alias hermes-claude='CLAUDE_CONFIG_DIR="$HOME/.hermes/claude-code-worker" claude agents'
-  # Claude Code on Bryan's personal Max subscription, from any directory.
-  alias claude-personal='CLAUDE_CONFIG_DIR="$HOME/.claude-personal" claude'
-  # Same split as hermes below: under ~/code/sgg plain `claude` uses the default login
-  # (the Agile Six work subscription); everywhere else it uses the personal subscription. An
-  # explicit CLAUDE_CONFIG_DIR always wins; `command claude` reaches the work subscription anywhere.
-  claude() {
-    if [[ -z "$CLAUDE_CONFIG_DIR" ]]; then
-      case "$PWD/" in
-        "$HOME/code/sgg/"*) ;;
-        *) CLAUDE_CONFIG_DIR="$HOME/.claude-personal" command claude "$@"; return ;;
-      esac
-    fi
-    command claude "$@"
-  }
 fi
 if [[ "$_local_hostname" == "Bryans-Mac-Studio" ]] && command -v hermes >/dev/null 2>&1; then
   # Work sessions under ~/code/sgg open the sgg profile (work subscription); everywhere
@@ -82,25 +68,6 @@ if [[ "$_local_hostname" == "Bryans-Mac-Studio" ]] && command -v hermes >/dev/nu
   }
 fi
 unset _local_hostname
-# Pi follows the claude rule above: under ~/code/sgg plain `pi` uses the default Claude
-# login (the work subscription); everywhere else the personal plan. pi-claude-code passes
-# PI_CLAUDE_CODE_CONFIG_DIR on as CLAUDE_CONFIG_DIR; the work subscription means leaving it
-# unset. An explicit PI_CLAUDE_CODE_CONFIG_DIR or CLAUDE_CONFIG_DIR wins, and
-# `command pi` reaches the work subscription anywhere. `/subscription` inside Pi shows the
-# subscription in use.
-# Only defined where the personal login exists.
-if [[ -d "$HOME/.claude-personal" ]] && command -v pi >/dev/null 2>&1; then
-  pi() {
-    if [[ -z "$PI_CLAUDE_CODE_CONFIG_DIR" && -z "$CLAUDE_CONFIG_DIR" ]]; then
-      case "$PWD/" in
-        "$HOME/code/sgg/"*) ;;
-        *) PI_CLAUDE_CODE_CONFIG_DIR="$HOME/.claude-personal" command pi "$@"; return ;;
-      esac
-    fi
-    command pi "$@"
-  }
-fi
-
 # `pi-update` updates Pi and its installed packages (`pi update --all`, which is
 # `pi update` and `pi update --extensions` in one), then restarts every running
 # pi-bots bot so it loads the new install. A Pi left running across an update still
