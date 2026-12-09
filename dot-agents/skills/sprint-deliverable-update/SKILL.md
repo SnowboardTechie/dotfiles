@@ -190,9 +190,9 @@ Enumerate the deliverable's sub-issues and filter to the sprint window from step
 
 ### 4. The team's meeting notes (the team's judgement)
 
-Read the sprint's meetings in Hex with the `hex-meeting-notes` skill: at least the
+Read the sprint's meetings in Superwhisper with the `meeting-notes` skill: at least the
 sprint planning at its start, the huddles, and the sprint review and retro at its end.
-List them by date with `meetings list --since <sprint start>`, then search for the
+List them by date with `superwhisper meetings --since <sprint start>`, then search for the
 deliverable's name, "on track", "risk", "rollover", "next sprint", and the
 acceptance-criteria names. Read short windows around each hit.
 
@@ -206,7 +206,7 @@ Pull out:
 - Any risk the team itself raised
 
 These settle status, risks and rollover. Follow the transcript privacy rules in
-`hex-meeting-notes`: search passages and short windows only.
+`meeting-notes`: summaries, search results and short windows only.
 
 ## Sprint update template
 

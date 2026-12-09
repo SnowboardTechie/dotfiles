@@ -79,7 +79,7 @@ TMP_HOMES+=("$H")
 out="$(HOME="$H" "$RECONCILER" --apply 2>&1)"; rc=$?
 check "t1: apply exits 0 on a fresh home" test "$rc" -eq 0
 check "t1: Shared receives 34 skill pool links" test "$(links_into_skill_pool "$H/.agents/skills")" -eq 34
-check "t1: no harness gets a retired adapted or retired pool skill" bash -c 'for d in "$1/.agents/skills" "$1/.claude/skills" "$1/.config/opencode/skills" "$1/.pi/agent/skills" "$1/.gemini/config/skills"; do for n in grilling wayfinder tdd diagnosing-bugs codebase-architecture guided-learning bot-planning bot-reminders rex gamedev obsidian find-skills superwhisper-meetings weekly-planning; do [[ ! -e "$d/$n" && ! -L "$d/$n" ]] || exit 1; done; done' _ "$H"
+check "t1: no harness gets a retired adapted or retired pool skill" bash -c 'for d in "$1/.agents/skills" "$1/.claude/skills" "$1/.config/opencode/skills" "$1/.pi/agent/skills" "$1/.gemini/config/skills"; do for n in grilling wayfinder tdd diagnosing-bugs codebase-architecture guided-learning bot-planning bot-reminders rex gamedev obsidian find-skills superwhisper-meetings weekly-planning hex-meeting-notes; do [[ ! -e "$d/$n" && ! -L "$d/$n" ]] || exit 1; done; done' _ "$H"
 check "t1: Shared gets ADR coaching" link_resolves_to "$H/.agents/skills/adr-and-spec-coach" "$SKILL_POOL/adr-and-spec-coach"
 check "t1: Shared gets conforming specs" link_resolves_to "$H/.agents/skills/conforming-tech-specs" "$SKILL_POOL/conforming-tech-specs"
 check "t1: Shared gets shared handoff" link_resolves_to "$H/.agents/skills/session-handoff" "$SKILL_POOL/session-handoff"

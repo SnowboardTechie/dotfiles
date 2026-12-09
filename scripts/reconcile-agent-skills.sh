@@ -73,7 +73,8 @@ resolve_path() {
 # OpenCode and lists them in Pi's settings.
 RETIRED_SKILL_POOL_TARGETS=(agent-workspace git-master vault-capture apple-notes-pkm code-review
     grilling wayfinder tdd diagnosing-bugs codebase-architecture guided-learning
-    bot-planning bot-reminders rex gamedev obsidian find-skills superwhisper-meetings weekly-planning)
+    bot-planning bot-reminders rex gamedev obsidian find-skills superwhisper-meetings weekly-planning
+    hex-meeting-notes)
 
 is_retired_skill_pool_link() { # <link-path> -> 0 when it names a skill retired from the skill pool
     local raw legacy
@@ -122,7 +123,7 @@ SHARED_SKILLS=("${COMMON_SKILLS[@]}"
     catalog-review dependency-review dependency-triage sprint-deliverable-update
     pre-review-cleanup technical-demo-preparation voice-bryan
     server-update-checks yunohost-updates
-    hex-meeting-notes personal-calendar mt-bachelor-conditions)
+    meeting-notes personal-calendar mt-bachelor-conditions)
 
 PI_SKILLS=("${SHARED_SKILLS[@]}"
     next-session draw-it coding-agent-handoff-supervision multiagent-pr-review)
