@@ -34,6 +34,7 @@ SUMMARY_KEYS = {
     "merge_base_sha": "merge_base_sha",
     "diff_sha256": "diff_sha256",
 }
+ARTIFACT_KEYS = ("base_sha", "head_sha", "merge_base_sha", "diff_sha256", "expected_head_branch")
 CHECKLIST_KEYS = ("base_sha", "head_sha", "merge_base_sha", "diff_sha256")
 BLOCKING_VERDICTS = ("unswept", "unmet")
 
@@ -63,6 +64,12 @@ def candidate_identity(worktree: Path, base: str) -> dict:
     }
 
 
+def changed_paths(worktree: Path, base_sha: str, head_sha: str) -> list[str]:
+    """Paths touched in `{base_sha}...{head_sha}` via NUL-delimited name-only diff."""
+    raw = git(worktree, "diff", "--name-only", "-z", "-M", "-C", "--find-copies-harder", f"{base_sha}...{head_sha}", "--")
+    return sorted({p.lstrip("./") for p in raw.decode("utf-8", "replace").split("\0") if p})
+
+
 def frontmatter(text: str) -> dict[str, str]:
     """Flat `key: value` pairs between the leading `---` fences."""
     lines = text.splitlines()
@@ -80,6 +87,34 @@ def frontmatter(text: str) -> dict[str, str]:
 
 def listed(value: str) -> list[str]:
     return [item.strip().strip("'\"") for item in value.strip().strip("[]").split(",") if item.strip()]
+
+
+def frontmatter_list(text: str, key: str) -> list[str]:
+    """Parse a YAML list under `key` (supports inline `[a, b]` and block `- item` forms)."""
+    lines = text.splitlines()
+    if not lines or lines[0].strip() != "---":
+        return []
+    in_key = False
+    items: list[str] = []
+    for line in lines[1:]:
+        if line.strip() == "---":
+            break
+        if not line.startswith((" ", "\t")):
+            in_key = False
+            k, sep, v = line.partition(":")
+            if sep and k.strip() == key:
+                val = v.strip()
+                if val:
+                    return [p.strip("'\"").lstrip("./") for p in listed(val) if p.strip("'\"")]
+                in_key = True
+            continue
+        if in_key:
+            stripped = line.strip()
+            if stripped.startswith("-"):
+                item = stripped[1:].strip().strip("'\"").lstrip("./")
+                if item:
+                    items.append(item)
+    return items
 
 
 def readiness_line(text: str) -> str | None:
@@ -137,12 +172,37 @@ def check(state_dir: Path, worktree: Path, base: str) -> dict:
         elif not readiness.startswith(READY):
             problems.append(f"Ship Readiness is {readiness!r}, not `{READY}`.")
 
+    expected_paths: list[str] = []
+    if identity is not None:
+        try:
+            expected_paths = changed_paths(worktree, identity["base_sha"], identity["head_sha"])
+        except (RuntimeError, OSError) as error:
+            problems.append(f"Could not list changed paths for {worktree}: {error}.")
+
     artifacts = list(REQUIRED_ARTIFACTS)
     if "risk" in listed(summary.get("dimensions", "")):
         artifacts.append("review-risk.md")
     for name in artifacts:
-        if not (state_dir / name).is_file():
+        artifact_path = state_dir / name
+        try:
+            art_text = artifact_path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
             problems.append(f"{name} is missing.")
+            continue
+        art_fm = frontmatter(art_text)
+        if not art_fm:
+            problems.append(f"{name} has no frontmatter.")
+            continue
+        if identity is not None:
+            for key in ARTIFACT_KEYS:
+                if art_fm.get(key) != identity[key]:
+                    problems.append(
+                        f"{name} {key} is {art_fm.get(key)!r}, but the current candidate's is {identity[key]!r}."
+                    )
+        covered = set(frontmatter_list(art_text, "reviewed_paths"))
+        missing_paths = [p for p in expected_paths if p not in covered]
+        if missing_paths:
+            problems.append(f"{name} reviewed_paths is missing changed paths: {', '.join(missing_paths)}.")
 
     checklist_path = state_dir / "intent-checklist.json"
     try:

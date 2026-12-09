@@ -37,7 +37,8 @@
         "A review pass inside one integrated review (Standards, Spec, conditional Risk, then Ponytail last), not a plugin command or an always-on mode.",
         "Findings use the review contract's artifact (`review-ponytail.md`), severity scale and finding bar, not the skill source's own output format.",
         "Reads the spec for outcomes, not form: a spec line that names a form Ponytail would cut is reported as over-specified.",
-        "Reports over-engineering only; correctness, security, spec conformance, coverage, naming, formatting and generic maintainability belong to the other passes.",
+        "Reports over-engineering only (including unnecessary what-narrating comments, duplicated docs/checklists, avoidable config overrides, unreferenced scripts/helpers, and tangled/bloated prose); correctness, security, spec conformance, coverage and formatting belong to the other passes.",
+        "Requires accounting for every changed path in `git diff --name-only` before concluding `Lean already. Ship.`",
         "`teammate-pr-review` runs the same pass on other people's pull requests."
       ],
       "acceptedUpstreamRules": [
@@ -45,6 +46,7 @@
         "Never invent deletions to look useful; a clean pass says `Lean already. Ship.`",
         "Before reporting a cut, confirm it: the code really is unused, the helper named by `reuse` really exists.",
         "Never propose cutting validation at a trust boundary, error handling that prevents data loss, security measures or accessibility.",
+        "Cut what-narrating comments (comment only why, not what obvious code does), duplicated docs/checklists already owned by a linked canonical doc, unreferenced scripts/helpers, avoidable config overrides, and tangled or run-on comments/prose.",
         "The one small test or assert-based self-check that non-trivial logic needs is not bloat.",
         "A shortcut marked with a `shortcut:` (or older `ponytail:`) comment that names its limit is a decision, not a finding, unless the expected load already crosses it."
       ],
@@ -52,7 +54,7 @@
         "Ponytail 5's full quality review (bug, risk, scale, missing test, speed, then lean): correctness and risk are separate passes here, so Ponytail stays narrow.",
         "The skill source's output format (plain-English four-part findings in Must/Should/Nice groups, numbered for \"fix 2 and 5\", `Verdict:` and `Lean: -N lines possible.` lines): the review contract's artifacts, severity and Bryan's drafting rules own the shape.",
         "The always-on authoring persona (`/ponytail lite|full|ultra|off`, triggering on any coding task, ending each reply with what was skipped): only the review pass is adopted.",
-        "Writing code to the ladder, comprehension-first bug fixing and leaving `shortcut:` comments in new code: rules for authoring, not review.",
+        "Authoring-only parts of the ladder (`ponytail:` / `shortcut:` authoring, comprehension-first bug fixing): the review side of \"comment only the why\" is accepted under Ponytail's cut/shrink rules.",
         "`merge:` and `split:` findings: duplicated code and functions mixing jobs belong to Standards.",
         "\"Never cut anything the user asked for\": here a spec that names a form Ponytail would cut is reported as over-specified.",
         "Plugin, marketplace, hook, status-line and per-harness installs: the pass needs none."
@@ -152,7 +154,7 @@
           "file": "skills/ponytail/SKILL.md",
           "change": "Ponytail 5 rules: the smallest complete change, keep the codebase's structure, comment only the why, one small check for non-trivial logic, and never cut validation at trust boundaries, data-loss error handling, security, accessibility, hardware calibration or anything the user asked for.",
           "decision": "accepted",
-          "reason": "Accepted for review: never propose cutting validation, data-loss error handling, security or accessibility, and the one small check for non-trivial logic is not bloat. Rejected: the authoring rules, and \"anything the user asked for\", which the local over-specified-spec rule overrides."
+          "reason": "Accepted for review: never propose cutting validation, data-loss error handling, security or accessibility; the one small check for non-trivial logic is not bloat; and comments/docs in the diff are audited under \"comment only the why\" plus cut/shrink rules. Rejected: authoring-time persona rules, and \"anything the user asked for\", which the local over-specified-spec rule overrides."
         },
         {
           "upstream": "2a1fe84",

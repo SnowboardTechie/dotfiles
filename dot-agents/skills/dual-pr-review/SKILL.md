@@ -32,10 +32,9 @@ adopting them.
 - **Read-only during review:** Neither reviewer edits candidate code, commits,
   pushes, comments on, approves, or edits the PR during review. In self-review
   mode, fixes happen only after consolidation under `pr-self-review` §5–§8.
-- **Blind independence:** Write Antigravity's own findings to
-  `{state_dir}/agy-review.md` before reading `{state_dir}/opus-review.md`. Do
-  not inspect Opus's pane or transcript while reviewing unless `wait` exits
-  non-zero.
+- **Blind independence:**
+  - In `self-review` mode when the active session planned the work, authored an implementation prompt, or edited/committed the candidate, delegate Antigravity's blind review to a fresh `self` subagent (`invoke_subagent` with `TypeName: "self"`, read-only on the candidate worktree, writing only `{state_dir}/agy-review.md`). Never write `agy-review.md` from the warm planner context or leak implementation recipes or prior findings into it.
+  - Write `{state_dir}/agy-review.md` before reading `{state_dir}/opus-review.md`. Do not inspect Opus's pane or transcript while reviewing unless `wait` exits non-zero.
 - **No silent downgrade:** If Rex, Pi, or the Claude capacity check fails, stop
   and report the blocker rather than silently falling back to a single-agent
   review or switching providers.
@@ -82,15 +81,18 @@ adopting them.
      checkout in place.
 
 **Done when:** mode, frozen five-field candidate identity, dimension selection,
-governing authorities (linked issue/plan/spec/PR body), state directory, and
-both clean worktrees at `head_sha` are recorded.
+outcome-only governing authorities (issue/PR description, repo rules, outcome
+acceptance criteria — never task-by-task implementation recipes), state
+directory, and both clean worktrees at `head_sha` are recorded.
 
 ## Step 1 — Launch Opus in Rex and arm the background wait
 
 1. **Write the blind prompt:** Render
    [`references/opus-review-prompt.md`](references/opus-review-prompt.md) to
    `{state_dir}/opus-review-prompt.md` with the exact candidate identity, mode,
-   selected dimensions, governing authorities (fetched text or paths — never
+   selected dimensions, **outcome-only** governing authorities (issue or PR
+   description, repository instructions, and outcome-level acceptance criteria —
+   never task-by-task implementation recipes, `impl-prompt.md`, or
    Antigravity's opinions), Opus worktree path, and output path
    `{state_dir}/opus-review.md`.
 2. **Launch Opus via the helper script:**
@@ -127,23 +129,22 @@ and `wait` is running in the background.
 
 ## Step 2 — Run Antigravity's independent review in parallel
 
-While Opus reviews in Rex, run Antigravity's complete independent review in its
-own worktree without reading Opus's report or pane:
+While Opus reviews in Rex, run Antigravity's blind independent review in parallel without reading `{state_dir}/opus-review.md` or Opus's pane:
 
-- **Self-review mode:** Follow `pr-self-review` §3–§4 (build
-  `intent-checklist.json` from all governing authorities; evaluate Standards,
-  Spec, conditional Risk, and mandatory-last Ponytail per
-  `pr-self-review/references/review-contract.md`; run focused verification).
-- **Teammate PR mode:** Follow `teammate-pr-review` §2–§3 (Standards and Spec
-  via Matt Pocock's `code-review` against `merge_base_sha`, conditional Risk,
-  and mandatory-last Ponytail per `pr-self-review/references/review-contract.md`;
-  run focused verification).
+- **Self-review mode:**
+  - When this session planned, prompted, edited, or committed the candidate, invoke a fresh `self` subagent (`invoke_subagent`, `TypeName: "self"`, `Role: "Blind PR Reviewer"`) with the exact same outcome-only governing authorities, frozen candidate identity, and read-only boundary as Opus, operating on `{CANDIDATE_WORKTREE}` and writing ONLY `{state_dir}/agy-review.md` plus `{state_dir}/intent-checklist.json`.
+  - When this session is already genuinely independent of both planner and author, run `pr-self-review` §3–§4 directly.
+- **Teammate PR mode:** Follow `teammate-pr-review` §2–§3 (Standards and Spec via Matt Pocock's `code-review` against `merge_base_sha`, conditional Risk, and mandatory-last Ponytail per `review-contract.md`; run focused verification against `head_sha`).
 
-Write Antigravity's complete findings and evidence to
-`{state_dir}/agy-review.md` before touching `{state_dir}/opus-review.md`.
+Both Antigravity's review and Opus's review must:
 
-**Done when:** `{state_dir}/agy-review.md` records Antigravity's independent
-verdict, per-dimension findings, commands run, and acceptance-criteria sweep.
+- Read the **complete** three-dot diff without skipping truncated chunks, and record `git diff --stat` plus total diff line count.
+- Run targeted checks against frozen `head_sha` (never cite pre-commit runs).
+- Inspect **every path** from `git diff --name-only` (code, config, workflows, scripts, comments, and docs) in Ponytail and list every changed path in YAML frontmatter `reviewed_paths`.
+
+Once `{state_dir}/agy-review.md` is written, verify its `head_sha`, `diff_sha256`, and `reviewed_paths` match the frozen candidate and confirm the candidate worktree is clean (`git status --porcelain --untracked-files=all` empty).
+
+**Done when:** `{state_dir}/agy-review.md` records Antigravity's independent verdict, per-dimension findings covering all changed paths, `head_sha` commands run, and acceptance-criteria sweep on a still-clean worktree.
 
 ## Step 3 — Settle Opus and close its Rex pane
 
@@ -224,7 +225,9 @@ criteria are swept, and the candidate head is still current.
 - [ ] Mode (`self-review` or `teammate-pr-review`) and five-field candidate frozen
 - [ ] Same deterministic dimensions given to both reviewers
 - [ ] Opus launched in `agy-reviews` at `claude-opus-5-5` / `high` thinking under the right subscription and capacity threshold
-- [ ] Antigravity wrote `agy-review.md` blind before opening `opus-review.md`
+- [ ] Both reviewers received outcome-only governing authorities (no task-by-task implementation recipes)
+- [ ] In `self-review` when the orchestrator planned/authored/committed the work, Antigravity ran in a fresh `self` subagent (`agy-review.md` written blind before opening `opus-review.md`)
+- [ ] Both reports read the complete diff, ran checks on `head_sha`, and list every changed path in `reviewed_paths`
 - [ ] Opus worktree verified clean and its Rex pane closed promptly via `close`
 - [ ] Every contested or unique lead independently verified before classification
 - [ ] Mode-specific handoff followed (`pr-self-review` / `teammate-pr-review` + `voice-bryan`) with zero provenance leaked into external drafts

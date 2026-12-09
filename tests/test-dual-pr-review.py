@@ -221,6 +221,29 @@ class SkillContractTest(unittest.TestCase):
             with self.subTest(array=name):
                 self.assertNotIn("dual-pr-review", arrays.get(name, []))
 
+    def test_blind_isolation_and_exhaustive_ponytail_contract(self) -> None:
+        skill = SKILL_MD.read_text(encoding="utf-8")
+        for token in (
+            "outcome-only",
+            "self` subagent",
+            "reviewed_paths",
+            "complete",
+        ):
+            with self.subTest(file="SKILL.md", token=token):
+                self.assertIn(token, skill)
+        prompt = PROMPT_REF.read_text(encoding="utf-8")
+        for token in (
+            "outcome-only",
+            "Do NOT paste or link task-by-task implementation plans",
+            "reviewed_paths",
+            "what-narrating comments",
+            "duplicated docs/checklists",
+            "unreferenced scripts",
+            "avoidable config overrides",
+        ):
+            with self.subTest(file="opus-review-prompt.md", token=token):
+                self.assertIn(token, prompt)
+
 
 class RexOpusReviewHelperTest(unittest.TestCase):
     def setUp(self) -> None:

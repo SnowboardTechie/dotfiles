@@ -72,8 +72,28 @@ class CheckSelfReviewTests(unittest.TestCase):
             "expected_head_branch": "feature",
         }
 
+    def artifact_frontmatter(self, paths: list[str] | None = None, *, inline: bool = False,
+                             overrides: dict[str, str] | None = None) -> str:
+        i = {**self.identity, **(overrides or {})}
+        paths = ["a.txt"] if paths is None else paths
+        if inline:
+            paths_block = f"reviewed_paths: [{', '.join(paths)}]\n"
+        else:
+            paths_block = "reviewed_paths:\n" + "".join(f"  - {p}\n" for p in paths)
+        return (
+            "---\n"
+            f"base_sha: {i['base_sha']}\n"
+            f"head_sha: {i['head_sha']}\n"
+            f"merge_base_sha: {i['merge_base_sha']}\n"
+            f"diff_sha256: {i['diff_sha256']}\n"
+            f"expected_head_branch: {i['expected_head_branch']}\n"
+            "confidence: high\n"
+            f"{paths_block}"
+            "---\n\n"
+        )
+
     def write_review(self, *, dimensions: str = "[standards, spec]", readiness: str = "Ready to publish",
-                     verdict: str = "met") -> None:
+                     verdict: str = "met", reviewed_paths: list[str] | None = None, inline: bool = False) -> None:
         i = self.identity
         (self.state / "summary.md").write_text(
             "---\n"
@@ -92,8 +112,9 @@ class CheckSelfReviewTests(unittest.TestCase):
             "## Ship Readiness\n\n"
             f"{readiness}\n"
         )
+        fm = self.artifact_frontmatter(reviewed_paths, inline=inline)
         for name in ("standards", "spec", "ponytail"):
-            (self.state / f"review-{name}.md").write_text(f"# {name}\n")
+            (self.state / f"review-{name}.md").write_text(f"{fm}# {name}\n")
         (self.state / "intent-checklist.json").write_text(json.dumps({
             "candidate_identity": {k: i[k] for k in ("base_sha", "head_sha", "merge_base_sha", "diff_sha256")},
             "sources": [{"kind": "plan", "ref": "plan.md", "available": True, "criteria": 1}],
@@ -151,7 +172,30 @@ class CheckSelfReviewTests(unittest.TestCase):
     def test_missing_risk_artifact_fails_when_risk_was_selected(self) -> None:
         self.write_review(dimensions="[standards, spec, risk]")
         self.assert_fails("review-risk.md")
-        (self.state / "review-risk.md").write_text("# risk\n")
+        (self.state / "review-risk.md").write_text(f"{self.artifact_frontmatter()}# risk\n")
+        code, report = self.run_verifier()
+        self.assertEqual(code, 0, report)
+
+    def test_artifact_missing_frontmatter_fails(self) -> None:
+        (self.state / "review-ponytail.md").write_text("# ponytail\n")
+        self.assert_fails("review-ponytail.md has no frontmatter")
+
+    def test_stale_artifact_identity_fails(self) -> None:
+        fm = self.artifact_frontmatter(overrides={"head_sha": "0" * 40, "diff_sha256": "f" * 64})
+        (self.state / "review-ponytail.md").write_text(f"{fm}# ponytail\n")
+        self.assert_fails("review-ponytail.md head_sha")
+        self.assert_fails("review-ponytail.md diff_sha256")
+
+    def test_artifact_missing_changed_path_in_reviewed_paths_fails(self) -> None:
+        (self.repo / "b.txt").write_text("added\n")
+        self.commit("Add b.txt")
+        self.identity = self.recompute()
+        self.write_review(reviewed_paths=["a.txt"])
+        report = self.assert_fails("review-ponytail.md reviewed_paths")
+        self.assertTrue(any("b.txt" in p for p in report["problems"]), report["problems"])
+
+    def test_inline_reviewed_paths_syntax_passes(self) -> None:
+        self.write_review(inline=True)
         code, report = self.run_verifier()
         self.assertEqual(code, 0, report)
 

@@ -93,9 +93,11 @@ separate and execute Ponytail last. One reviewer writes:
 - `review-ponytail.md`; and
 - a concise integrated finding list for resolution.
 
-Each artifact records `base_sha`, `head_sha`, `merge_base_sha`, `diff_sha256`,
-`expected_head_branch`, confidence, and reviewed paths. Findings use real
-`file:line`, severity, observed behavior, consequence, and smallest correction.
+Each artifact records YAML frontmatter with `base_sha`, `head_sha`, `merge_base_sha`,
+`diff_sha256`, `expected_head_branch`, `confidence`, and `reviewed_paths`
+listing **every changed path** from `git diff --name-only` across the three-dot
+diff. Findings use real `file:line`, severity, observed behavior, consequence,
+and smallest correction.
 
 Do not duplicate CI findings. Do not merge dimensions into a majority verdict.
 Agreement raises the cost of a potential defect, not confidence in its cause.
@@ -133,18 +135,33 @@ candidate.
 
 ### Ponytail, the simplicity review (mandatory, last)
 
-Ponytail checks the candidate for over-engineering: code that could be deleted
-or made smaller. It is named after the Ponytail plugin
-([record](../../../skill-sources/ponytail.json)); "simplicity review" is another
-name for this pass.
+Ponytail checks the candidate for over-engineering: code, config, comments, or
+added/edited docs that could be deleted or made smaller. It is named after the
+Ponytail plugin ([record](../../../skill-sources/ponytail.json)); "simplicity
+review" is another name for this pass.
 
-Review over-engineering only. Walk from largest deletion to smallest
-simplification: `delete`, `yagni`, `reuse` (a helper already in the repository;
-name its path), `stdlib`, `native`, then `shrink`. Show the smaller
-replacement. Before reporting a cut, re-read the lines and confirm it: the code
-really is unused, the helper really exists. Never invent deletions to look
-useful. If nothing should be cut, write exactly `Lean already. Ship.` in the
-Summary.
+Review over-engineering only. Inspect **every path** from `git diff --name-only`
+(including workflows, manifests, configs, scripts, comments, and markdown) and
+walk from largest deletion to smallest simplification: `delete`, `yagni`,
+`reuse` (a helper or canonical doc already in the repository; name its path),
+`stdlib`, `native`, then `shrink`. Show the smaller replacement across:
+
+- **Code & scripts:** unused helpers, unreferenced manifest scripts (`yagni`),
+  or re-implementations of repo helpers (`reuse`) or standard library APIs
+  (`stdlib`).
+- **Config overrides:** narrow linter/tool overrides added only to permit a
+  pattern an already-imported stdlib API avoids (`delete`/`stdlib`).
+- **Comments:** comments that narrate *what* obvious code does instead of *why*
+  (`delete`; keep comments explaining a non-obvious constraint or boundary), and
+  tangled, run-on, or redundant comments (`shrink`).
+- **Docs & checklists:** duplicated instructions or checklist items that restate
+  a linked canonical doc (`delete`/`reuse`), unreconciled parallel bullets, and
+  bloated prose (`shrink`).
+
+Before reporting a cut, re-read the lines and confirm it: the code really is
+unused, the helper or canonical doc really exists. Never invent deletions to
+look useful. Write `Lean already. Ship.` in the Summary ONLY after accounting
+for every changed path.
 
 Never propose cutting validation at a trust boundary, error handling that
 prevents data loss, security measures, or accessibility. One small test or
@@ -152,15 +169,17 @@ assert-based self-check for non-trivial logic is not bloat. A shortcut marked
 with a `shortcut:` (or older `ponytail:`) comment that names its limit is a
 decision, not a finding, unless the expected load already crosses it.
 
-Ponytail reads the spec for outcomes, not for form. When a spec line names a
-form rather than a behavior (a comment, a doc paragraph, a wrapper, a helper, a
-file), that form is a candidate like any other line of the diff: if Ponytail
-would cut it, report the cut and mark the spec line over-specified. A spec that
-asked for the form is a finding against the spec, not a reason to pass.
+Ponytail reads the spec for outcomes, not for form. Ignore task-by-task
+implementation recipes when judging complexity: when a spec or plan line names a
+form rather than a behavior (a comment, a doc paragraph, a script, a config
+override, a wrapper, a helper, a file), that form is a candidate like any
+other line of the diff: if Ponytail would cut it, report the cut and mark the
+spec line over-specified. A spec that asked for the form is a finding against
+the spec, not a reason to pass.
 
-Ponytail does not report correctness, security, spec conformance, coverage,
-naming, formatting, or generic maintainability. Long, defensive, or unfamiliar
-code is not automatically over-engineered.
+Ponytail does not report correctness, security, spec conformance, coverage, or
+formatting. Long, defensive, or unfamiliar code is not automatically
+over-engineered.
 
 ## 5. Targeted Risk deepening
 
@@ -187,8 +206,9 @@ Zero findings is a valid successful review. Report only concrete defects: the
 candidate violates an authority or causes an observable failure or risk, the
 consequence matters, and the proposed correction materially improves the
 candidate. Do not turn an acknowledged limitation, accepted trade-off,
-imprecise-but-accurate wording, or improvement opportunity into a finding merely
-to produce a comment. Drop an inline whose fix already arrives through a
+purely stylistic word-choice preference (distinct from what-narrating,
+tangled/run-on, or duplicated comments and docs, which Ponytail covers), or
+ungrounded improvement opportunity into a finding merely to produce a comment. Drop an inline whose fix already arrives through a
 decision the body asks for (the newer copy on an overlapping PR, a suggestion
 already pending there).
 
