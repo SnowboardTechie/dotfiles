@@ -160,10 +160,19 @@ A skill's narrower applicability still governs. Do not force `dx-target` onto an
 internal bug fix or `conforming-tech-specs` onto a trivial change.
 
 Build a ranked agenda of unresolved decisions. For each load-bearing decision,
-use the owning skill's interaction contract: present genuine options, trade-offs,
-and a recommendation, then ask one focused question. Never hide unresolved
-choices inside a polished plan. Cheap, established defaults may be stated and
-confirmed briefly.
+use the owning skill's interaction contract and ask **one standalone decision per
+turn** in dependency order:
+
+- Keep options self-contained with zero conditional sub-clauses (`if`/`unless`)
+  or nested open questions inside an option.
+- State why the recommended option wins alongside the strongest concrete case (if
+  any) for each alternative. If an alternative has no real benefit, state the
+  choice directly as a settled default with its reason instead of manufacturing
+  a two-sided question.
+- Never hide unresolved choices inside a polished plan, and when Bryan pushes
+  back on question framing, fix the framing instead of dumping a full draft plan
+  built on unconfirmed assumptions. Cheap, established defaults may be stated and
+  confirmed briefly.
 
 If the issue and prior decisions already settle everything important, skip
 manufactured Q&A and proceed to drafting. When Bryan accepts a surfaced trade-off
@@ -174,9 +183,11 @@ coaching method when the actual decision is already settled. Before stopping,
 verify that the complete draft is presented for its real approval boundary, or
 name the specific unresolved material decision that prevents it.
 
-Before asking a behavior question,
-check whether the issue's outcome/acceptance criteria, canonical contract, or
-explicitly named reference implementation already answers it. An alignment
+Before asking a behavior question or recommending `"no guard"` / `"no new check"`,
+check both what the issue's outcome/acceptance criteria, canonical contract, or
+explicitly named reference implementation already answer **and** what invariants
+sibling workflows or packages in the repository already enforce (an omission in
+older issue ACs is not a reason to skip checking sibling guards). An alignment
 requirement is not permission to offer retention of the incompatible behavior as
 an equally open option; derive the required behavior and explain compatibility
 impact. Ask only when authoritative sources conflict or leave a material choice.

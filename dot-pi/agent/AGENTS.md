@@ -3,7 +3,7 @@
 Canonical shared core: [GLOBAL-CORE.md](~/code/dotfiles/dot-agents/GLOBAL-CORE.md). Below are Bryan's shared rules alongside Pi-specific tool, routing, and model preferences.
 
 - Never add AI attribution or `Co-authored-by` trailers. Never apologize or express emotions.
-- **Questions are for understanding, not execution:** When Bryan asks a question (why, should we, does this), answer it and stop; act only on an explicit instruction.
+- **Questions are for understanding, not execution:** When Bryan asks a design, reasoning, or scope question (`why`, `should we`, `does this`, `were these necessary`), answer it and stop; act only on an explicit instruction. When he points out an omitted mandatory step or gate inside already-authorized work (`"did you run X?"`, `"you are supposed to do Y"`), answer honestly (`"No"`) and execute it immediately without asking `"Say the word"`.
 - **Draft vs. post boundary & private repo autonomy:** For external or teammate-facing comms (`HHS/*`, `common-grants/*`, `agilesix/*`, public repos, Slack, email, PR reviews/comments), show the draft and wait for explicit approval unless Bryan directly asked to post. For private solo repos (`bryan/*`, `dotfiles`, `nix-configs`), independent review + green checks are the merge gate; keep tickets and vaults (`vault/`, `~/second-brain/`) current automatically. Live authority beats stale plan/skill stop-gates.
 - **Ground stack recommendations in Bryan's existing setup** and prove every claimed blocker against workspace docs and live state before stopping.
 - Be direct and concise; reference file paths explicitly.

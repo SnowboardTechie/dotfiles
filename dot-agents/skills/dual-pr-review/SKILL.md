@@ -51,12 +51,13 @@ adopting them.
    - `teammate-pr-review`: another author's PR (GitHub or Forgejo).
 2. **Resolve primary checkout and state directory:** Follow `worktrunk`'s
    `resolve_primary_checkout` rule. Create one ignored state directory via
-   `dot-agents/lib/agent_state.py`:
+   `dot-agents/lib/agent_state.py` (`dir` prints JSON; capture `.path`):
    ```sh
-   python3 ~/code/dotfiles/dot-agents/lib/agent_state.py dir --create \
+   STATE_DIR=$(python3 ~/code/dotfiles/dot-agents/lib/agent_state.py dir --create \
      --primary-checkout "$PRIMARY_CHECKOUT" \
      --skill dual-pr-review \
-     --key "<owner>-<repo>-<pr-or-branch>-<head-sha8>"
+     --key "<owner>-<repo>-<pr-or-branch>-<head-sha8>" | \
+     python3 -c 'import json,sys; print(json.load(sys.stdin)["path"])')
    ```
    (During `issue-work` `pre-pr` self-review, store the dual-review sidecars
    inside the existing `issue-work` state directory instead of creating a second
@@ -179,7 +180,7 @@ concurrent reviews:
 python3 "$HELPER" close --identity-file "$STATE_DIR/opus-identity.json"
 ```
 
-Remove the temporary Opus worktree (`wt remove <opus-branch>`) once its clean
+Remove the temporary Opus worktree and unmerged review branch (`wt remove -D <opus-branch>`) once its clean
 state has been verified (and after any needed probes).
 
 **Done when:** Opus's report is admitted (or marked `INCOMPLETE`) and `close`
@@ -210,8 +211,11 @@ criteria are swept, and the candidate head is still current.
     provenance (`both` / `Antigravity` / `Opus`), and rejected leads.
   - Complete `pr-self-review` §5–§8: apply validated in-scope fixes in one
     batched correction (respecting the 1+1 correction bound), run final
-    verification once, write `summary.md`, and verify with
-    `pr-self-review/scripts/check_self_review.py`.
+    verification once, then **freeze the new commit (`head_sha` + `diff_sha256`)
+    and run one complete blind dual rereview** (fresh `self` subagent + Rex Opus
+    5.5) against that final head. Write updated artifacts and `summary.md` for
+    the final head, and require `pr-self-review/scripts/check_self_review.py` to
+    exit `0` on that exact final head before reporting ready.
 - **Teammate PR mode:**
   - Follow `teammate-pr-review`'s **Human-facing review draft** and
     `voice-bryan`: open directly with `Proposed event:`, the blockquoted review
@@ -228,6 +232,7 @@ criteria are swept, and the candidate head is still current.
 - [ ] Both reviewers received outcome-only governing authorities (no task-by-task implementation recipes)
 - [ ] In `self-review` when the orchestrator planned/authored/committed the work, Antigravity ran in a fresh `self` subagent (`agy-review.md` written blind before opening `opus-review.md`)
 - [ ] Both reports read the complete diff, ran checks on `head_sha`, and list every changed path in `reviewed_paths`
-- [ ] Opus worktree verified clean and its Rex pane closed promptly via `close`
+- [ ] Opus worktree verified clean and removed with `wt remove -D <opus-branch>`, with its Rex pane closed promptly via `close`
+- [ ] If any fixes were applied after consolidation, a fresh blind dual rereview and `check_self_review.py` passed on the final head before reporting ready
 - [ ] Every contested or unique lead independently verified before classification
 - [ ] Mode-specific handoff followed (`pr-self-review` / `teammate-pr-review` + `voice-bryan`) with zero provenance leaked into external drafts

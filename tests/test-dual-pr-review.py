@@ -228,6 +228,9 @@ class SkillContractTest(unittest.TestCase):
             "self` subagent",
             "reviewed_paths",
             "complete",
+            "wt remove -D",
+            "blind dual rereview",
+            "final head",
         ):
             with self.subTest(file="SKILL.md", token=token):
                 self.assertIn(token, skill)
