@@ -3,7 +3,7 @@ name: sprint-deliverable-update
 description: >
   Draft or post sprint updates and final completion summaries on deliverable
   issues, with review-ready evidence and verified screenshot rendering.
-version: 2.6.0
+version: 2.7.0
 author: Bryan Thompson
 license: MIT
 ---
@@ -19,7 +19,8 @@ is a separate skill: `sprint-status-update`.
 
 ## Key Rules
 
-1. **Always tag Julius.** Open every comment with `@juchang111`. Recheck copied
+1. **Always tag Julius and Narmada.** Open every comment with `@juchang111 @ndacherla`,
+   and open the Criteria completed section with the same two mentions. Recheck copied
    precedents for stale mentions.
 2. **ACs and metrics are different things.** Use the bolded name from the deliverable as
    the sub-heading (e.g., "### Custom Fields Catalog", "### SGG Adoption"). Never use
@@ -43,8 +44,11 @@ is a separate skill: `sprint-status-update`.
    closed unless the audience needs that fact; rollover already names unfinished work.
    Only classify work as rollover when it was actually committed for that sprint. A
    issue's existence or the prior update's tentative "Next sprint" list is not proof.
-   In stakeholder-facing risks, explain the consequence rather than assuming readers
-   know the team's internal checkpoint labels.
+   An unchecked line in the planning doc is not automatically rollover either: when
+   the sprint review says the goal was met and the team deliberately sequenced or let
+   that work run into the next sprint, it goes under Next sprint and Rollover stays
+   "None". In stakeholder-facing risks, explain the consequence rather than assuming
+   readers know the team's internal checkpoint labels.
 7. **Embed or omit.** If the artifact mentions a screenshot, the screenshot must appear
    immediately as an embedded image — either `![alt](target)` or the `<img>` tag GitHub's
    comment composer produces for a pasted file; both are accepted. Never write “add,”
@@ -59,6 +63,12 @@ is a separate skill: `sprint-status-update`.
    "Deprecated ticket"). Write every issue or PR reference as a full-URL Markdown link,
    `[#355](https://github.com/HHS/simpler-grants-protocol/issues/355)`, in every
    section including Next sprint. The validator rejects bare references.
+10. **Status, risks and rollover follow the team's own read.** Before setting any of
+    them, read the sprint's planning, review and huddle meeting notes (step 4 of
+    **Gather sources first**). Never mark a deliverable at risk, or add a risk, from
+    your own reading of the plan and the open issues when the team's meetings say it
+    is on track. If you believe there is a risk the team hasn't raised, ask Bryan
+    instead of putting it in the draft.
 
 ## Choose the artifact type
 
@@ -106,9 +116,10 @@ authorized path, and return only when the complete artifact is inspectable.
 
 ## Gather sources first
 
-Gather three things, in order, before you draft. They play different roles: the planning
+Gather four things, in order, before you draft. They play different roles: the planning
 doc is the **input** (what we committed to), the recent sibling comments are the **output
-format** to match, and the sub-issues are **what actually happened**.
+format** to match, the sub-issues are **what actually happened**, and the team's meeting
+notes are **how the team judges it** (status, risks, rollover, which criteria to mark off).
 
 ### 1. The sprint planning Google Doc (the plan)
 
@@ -177,13 +188,33 @@ planned, what rolled over, whether any ACs/metrics were intentionally held back.
 Enumerate the deliverable's sub-issues and filter to the sprint window from step 1. See
 **When Drafting From Scratch** below for the GraphQL query.
 
+### 4. The team's meeting notes (the team's judgement)
+
+Read the sprint's meetings in Hex with the `hex-meeting-notes` skill: at least the
+sprint planning at its start, the huddles, and the sprint review and retro at its end.
+List them by date with `meetings list --since <sprint start>`, then search for the
+deliverable's name, "on track", "risk", "rollover", "next sprint", and the
+acceptance-criteria names. Read short windows around each hit.
+
+Pull out:
+
+- Whether the team agreed the sprint goal was met, and any work it decided could run
+  into the next sprint
+- Work deferred on purpose and the reason (it goes in the update as a choice, not as
+  something blocked)
+- Which acceptance criteria or metrics the team said to mark off in this comment
+- Any risk the team itself raised
+
+These settle status, risks and rollover. Follow the transcript privacy rules in
+`hex-meeting-notes`: search passages and short windows only.
+
 ## Sprint update template
 
 ```markdown
 ## Sprint X.Y updates
 
-@juchang111 here's our end-of-sprint report for [deliverable name]. Let us know if you
-have any questions!
+@juchang111 @ndacherla here's our end-of-sprint report for [deliverable name]. Let us
+know if you have any questions!
 
 **Status:** [emoji]
 
@@ -294,7 +325,7 @@ goes at the bottom of the comment, separated as its own H2.
 ```markdown
 ## Criteria completed
 
-@juchang111 Here are additional details and evidence for the ACs and metrics that we
+@juchang111 @ndacherla Here are additional details and evidence for the ACs and metrics that we
 marked as completed this sprint. Let us know if you have any questions about these items.
 
 ### [Bolded AC name from deliverable]
