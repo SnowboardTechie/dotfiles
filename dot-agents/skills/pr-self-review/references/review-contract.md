@@ -1,12 +1,23 @@
 # Review contract
 
-The review semantics `pr-self-review` §4 and `teammate-pr-review` run, and that
-`ship`, `multiagent-pr-review` and the Claude dimension-reviewer agents point to.
+The review semantics `pr-self-review` §4, `teammate-pr-review` and
+`pre-review-cleanup` run, and that `ship`, `dual-pr-review` and the Claude
+dimension-reviewer agents point to.
 
-Review one immutable candidate through distinct dimensions without paying for a
-separate model invocation per dimension. One review context reads the diff and
+Every review is a two-session review. The orchestrator (the session Bryan talks
+to) never reviews alone: it freezes one exact candidate, selects dimensions once,
+and dispatches two separate, fresh, cold Pi sessions through `pr-self-review`'s
+`scripts/dual_review_runner.py` with
+[`blind-review-prompt.md`](blind-review-prompt.md):
+
+- `opus`: `claude-code/claude-opus-5-5` at `high` thinking; and
+- `neon`: `google-ai-ultra/gemini-4-neon` at `high` thinking.
+
+Each cold reviewer reviews the candidate through distinct dimensions without
+paying for a separate model invocation per dimension: it reads the diff and
 authorities once, then evaluates Standards, Spec, conditional Risk, and Ponytail
-in order. It writes separate artifacts so each dimension remains visible.
+in order. Its report stays one file per reviewer; the orchestrator consolidates
+both into separate per-dimension artifacts so each dimension remains visible.
 
 `pr-self-review` owns finding validation, correction routing, and the bounded
 loop. This contract owns review semantics.
@@ -20,13 +31,23 @@ The Ponytail pass is adapted from the Ponytail plugin; its record is
 
 ## When it applies
 
-Use for branch, PR, or pre-publication review after the candidate is stable.
+Use for branch, PR, or pre-publication review after the candidate is stable,
+and for every rereview after a correction.
 
-Do not use an implementation background agent's self-review as independent acceptance. If
-the active orchestrator wrote the candidate, run this contract in one independent
-review context (on Pi, a visible read-only Pi background agent; see `pr-self-review` §1).
-If a background agent wrote it and the orchestrator (Pi or Hermes) only supervised, the orchestrator is
-the independent acceptance context and should run it directly.
+Neither cold reviewer carries any context from the orchestrator's conversation:
+no implementation recipes (`plan.md`, `impl-prompt.md`, correction briefs), no
+prior review rounds, not the other reviewer's report or pane, and no SGG
+pre-review draft. Each gets only the frozen candidate identity, the selected
+dimensions, outcome-only governing authorities (the issue or PR description,
+repository instructions, outcome-level acceptance criteria), its own clean
+Worktrunk worktree at `head_sha` (never the candidate worktree, never shared
+with the other reviewer), and its report path. An implementation background
+agent's self-review is never acceptance.
+
+No silent downgrade: when Rex, Pi, either model route, or Claude capacity
+(`claude-usage.sh --check-capacity`, 75% 5-hour / 90% weekly; Opus only) fails,
+stop and report the blocker. Never fall back to a single-session review, a
+review written by the orchestrator, or another provider.
 
 ## 1. Freeze the candidate
 
@@ -84,14 +105,19 @@ validate intent; otherwise keep review on the candidate's governing authority.
 
 ## 4. Run one integrated review
 
-Use one review context for the selected dimensions. Keep the reasoning sections
-separate and execute Ponytail last. One reviewer writes:
+Each cold reviewer runs one integrated review of the selected dimensions. It
+keeps the reasoning sections separate, executes Ponytail last, and writes one
+report: `review-opus.md` or `review-neon.md`, with a section per dimension and a
+concise integrated finding list.
+
+The orchestrator then consolidates the two reports (`pr-self-review` §4) into:
 
 - `review-standards.md`;
 - `review-spec.md`;
 - `review-risk.md` only when selected;
 - `review-ponytail.md`; and
-- a concise integrated finding list for resolution.
+- a deduplicated finding ledger, `consolidated-audit.md`, recording each lead's
+  provenance (`both`, `opus-only`, `neon-only`) and resolution.
 
 Each artifact records YAML frontmatter with `base_sha`, `head_sha`, `merge_base_sha`,
 `diff_sha256`, `expected_head_branch`, `confidence`, and `reviewed_paths`
@@ -100,7 +126,12 @@ diff. Findings use real `file:line`, severity, observed behavior, consequence,
 and smallest correction.
 
 Do not duplicate CI findings. Do not merge dimensions into a majority verdict.
-Agreement raises the cost of a potential defect, not confidence in its cause.
+The two reports are leads, never votes: agreement raises the cost of a potential
+defect, not confidence in its cause, and a lead only one reviewer raised is
+verified, not discounted. The orchestrator re-reads the cited lines and runs the
+smallest discriminating check for every contested, unique, or runtime-claiming
+lead before adopting it. Provenance stays in the private audit, never in a
+publishable comment.
 
 ### Standards
 
@@ -183,15 +214,15 @@ over-engineered.
 
 ## 5. Targeted Risk deepening
 
-After the orchestrator has resolved the integrated review's findings and stabilized the
-candidate, add one targeted Risk reviewer for security, persistence, migration,
-protocol, concurrency, public-contract, or deployment changes. Give it only the
-exact candidate, governing authority, and implicated boundary.
+After the orchestrator has resolved both cold reviewers' findings and stabilized
+the candidate, add one targeted Risk reviewer for security, persistence,
+migration, protocol, concurrency, public-contract, or deployment changes. Give it
+only the exact candidate, governing authority, and implicated boundary.
 
-This targeted reviewer is an exception, not a second generic review. If it finds
+This targeted reviewer is an exception, not a third generic review. If it finds
 a valid blocker and the candidate changes, its artifact is stale; rerun one
-targeted Risk reviewer against the corrected identity. Do not restart the whole
-multi-dimension workflow in several model contexts.
+targeted Risk reviewer against the corrected identity, inside the fresh dual
+rereview the correction already requires. Do not multiply it per dimension.
 
 ## 6. Severity
 
@@ -232,8 +263,11 @@ prescriptions before correction.
 
 ## Common Pitfalls
 
-1. Spending one model invocation per dimension.
+1. Spending one model invocation per dimension inside a cold reviewer.
 2. Reviewing before the orchestrator has stabilized the candidate.
+2b. Giving a cold reviewer the plan, implementation prompt, a correction brief,
+    a prior round, the other reviewer's output, or a pre-review draft.
+2c. Falling back to one reviewer, or switching provider, when a route fails.
 3. Treating conventional green tests as adversarial boundary coverage.
 4. Treating reviewer convergence as independent proof.
 5. Letting Ponytail smuggle in correctness or security findings.
@@ -249,8 +283,15 @@ prescriptions before correction.
 
 - [ ] Exact candidate and clean branch frozen
 - [ ] Standards and Spec selected; Risk classifier recorded
-- [ ] One review context read the diff and authorities once
-- [ ] Separate artifacts preserve dimension visibility
+- [ ] Two fresh cold sessions (`claude-code/claude-opus-5-5` and
+      `google-ai-ultra/gemini-4-neon`, `high` thinking) ran via
+      `dual_review_runner.py`, each in its own clean worktree at `head_sha`
+- [ ] Neither reviewer saw orchestrator context, recipes, prior rounds, the
+      other reviewer, or a pre-review draft
+- [ ] Each reviewer read the diff and authorities once in one review context
+- [ ] Consolidated per-dimension artifacts preserve dimension visibility, and
+      every unique or contested lead was verified with its provenance recorded
+- [ ] No route failure was silently downgraded
 - [ ] Ponytail ran last and stayed narrow
 - [ ] Spec lines that name a form were judged by Ponytail, not exempted
 - [ ] Acceptance criteria were swept independently

@@ -74,6 +74,36 @@ test("background agent starts and typed turns are recognised; quitting and other
 	}
 });
 
+const RUNNER = `python3 "$HOME/.agents/skills/pr-self-review/scripts/dual_review_runner.py"`;
+
+test("dual_review_runner.py launch and send are recognised; dry runs, headless runs and read-only calls are not", () => {
+	const launch = `${RUNNER} launch --reviewer opus --worktree "$W" --prompt-file "$S/opus-review-prompt.md" --report-file "$S/review-opus.md" --identity-file "$S/opus.json" --name pr-12-opus`;
+	const send = `${RUNNER} send --identity-file "$S/neon.json" --text "Finish the report."`;
+	const both = `${launch} && ${RUNNER} launch --reviewer neon --worktree "$W2" --prompt-file p --report-file r --identity-file i --name pr-12-neon`;
+	const headlessThenLive = `${RUNNER} launch --headless --reviewer neon --name a && ${launch}`;
+	for (const c of [launch, send, both, headlessThenLive, `./dual_review_runner.py launch --reviewer neon --name x`]) {
+		assert.ok(startsOrPromptsBackgroundAgent(c), c);
+	}
+	for (const c of [
+		`${RUNNER} doctor --check-capacity`,
+		`${RUNNER} status --identity-file "$S/opus.json"`,
+		`${RUNNER} close --identity-file "$S/opus.json"`,
+		`${launch} --dry-run`,
+		`${RUNNER} launch --headless --reviewer neon --worktree "$W" --prompt-file p --report-file r --identity-file i --name x`,
+		`cat dual_review_runner.py`,
+	]) {
+		assert.ok(!startsOrPromptsBackgroundAgent(c), c);
+	}
+});
+
+test("a dual reviewer launch without a watch is continued once", async () => {
+	const { emit } = setup();
+	await emit("before_agent_start");
+	await emit("tool_call", bash(`${RUNNER} launch --reviewer neon --worktree w --prompt-file p --report-file r --identity-file i --name pr-12-neon`));
+	const r: any = await settle(emit);
+	assert.equal(r.continue, true);
+});
+
 test("a run that starts a background agent and stops without a watch is continued once", async () => {
 	const { emit } = setup();
 	await emit("before_agent_start");

@@ -44,16 +44,42 @@ class LeanIssueWorkContractTests(unittest.TestCase):
         self.assertIn("substantial", self.issue_work)
         self.assertIn("single-loop", self.handoff)
 
-    def test_parent_acceptance_is_the_normal_final_gate(self) -> None:
-        self.assertRegex(
-            self.issue_work,
-            r"(?is)the orchestrator\s+is the independent acceptance\s+context",
-        )
-        self.assertIn("one integrated review", self.review.lower())
-        self.assertNotIn("must launch a fresh visible Claude reviewer", self.issue_work)
+    def test_every_review_dispatches_two_blind_cold_sessions(self) -> None:
+        teammate = read("dot-agents/skills/teammate-pr-review/SKILL.md")
+        cleanup = read("dot-agents/skills/pre-review-cleanup/SKILL.md")
+        for name, text in (
+            ("pr-self-review", self.review),
+            ("teammate-pr-review", teammate),
+            ("pre-review-cleanup", cleanup),
+            ("review-contract", self.code_review),
+            ("issue-work", self.issue_work),
+        ):
+            with self.subTest(skill=name):
+                self.assertIn("claude-code/claude-opus-5-5", text)
+                self.assertIn("google-ai-ultra/gemini-4-neon", text)
+                self.assertIn("dual_review_runner.py", text)
+        for name, text in (
+            ("pr-self-review", self.review),
+            ("teammate-pr-review", teammate),
+            ("pre-review-cleanup", cleanup),
+            ("review-contract", self.code_review),
+        ):
+            with self.subTest(skill=name):
+                self.assertIn("no silent downgrade", text.lower())
+        self.assertIn("never performs a solo self-review", self.review)
+        self.assertIn("review_context: dual-session", self.review)
+        self.assertIn("watch_background_agent", self.review)
+        self.assertIn("wt remove -D", self.review)
+        self.assertIn("consolidated-audit.md", self.review)
+        self.assertNotIn("multiagent-pr-review", self.review + self.code_review)
+        self.assertIn("`pre-review`", cleanup)
+        self.assertNotIn("Do not launch a generic", self.issue_work)
 
-    def test_review_runs_in_one_context_with_risk_deepening(self) -> None:
-        self.assertIn("one review context", self.code_review.lower())
+    def test_each_cold_reviewer_runs_one_integrated_pass_with_risk_deepening(self) -> None:
+        self.assertIn("one integrated review", self.code_review.lower())
+        self.assertIn("review-opus.md", self.code_review)
+        self.assertIn("review-neon.md", self.code_review)
+        self.assertIn("leads, never votes", self.code_review)
         self.assertIn("targeted Risk reviewer", self.code_review)
         self.assertNotIn("parallel children", self.code_review)
 

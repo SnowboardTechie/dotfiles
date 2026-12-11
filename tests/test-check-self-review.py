@@ -19,6 +19,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 VERIFIER = ROOT / "dot-agents" / "skills" / "pr-self-review" / "scripts" / "check_self_review.py"
+COLD_MODELS = {"opus": "claude-code/claude-opus-5-5", "neon": "google-ai-ultra/gemini-4-neon"}
 
 
 class CheckSelfReviewTests(unittest.TestCase):
@@ -73,7 +74,7 @@ class CheckSelfReviewTests(unittest.TestCase):
         }
 
     def artifact_frontmatter(self, paths: list[str] | None = None, *, inline: bool = False,
-                             overrides: dict[str, str] | None = None) -> str:
+                             overrides: dict[str, str] | None = None, extra: str = "") -> str:
         i = {**self.identity, **(overrides or {})}
         paths = ["a.txt"] if paths is None else paths
         if inline:
@@ -82,6 +83,7 @@ class CheckSelfReviewTests(unittest.TestCase):
             paths_block = "reviewed_paths:\n" + "".join(f"  - {p}\n" for p in paths)
         return (
             "---\n"
+            f"{extra}"
             f"base_sha: {i['base_sha']}\n"
             f"head_sha: {i['head_sha']}\n"
             f"merge_base_sha: {i['merge_base_sha']}\n"
@@ -115,12 +117,27 @@ class CheckSelfReviewTests(unittest.TestCase):
         fm = self.artifact_frontmatter(reviewed_paths, inline=inline)
         for name in ("standards", "spec", "ponytail"):
             (self.state / f"review-{name}.md").write_text(f"{fm}# {name}\n")
+        for reviewer in COLD_MODELS:
+            self.write_cold_report(reviewer, reviewed_paths=reviewed_paths, inline=inline)
         (self.state / "intent-checklist.json").write_text(json.dumps({
             "candidate_identity": {k: i[k] for k in ("base_sha", "head_sha", "merge_base_sha", "diff_sha256")},
             "sources": [{"kind": "plan", "ref": "plan.md", "available": True, "criteria": 1}],
             "criteria": [{"id": "AC-1", "statement": "two is added", "sources": [],
                           "verdict": verdict, "evidence": "a.txt:2"}],
         }))
+
+    def write_cold_report(self, reviewer: str, *, model: str | None = None, reviewer_field: str | None = None,
+                          reviewed_paths: list[str] | None = None, inline: bool = False,
+                          overrides: dict[str, str] | None = None, divergence: str = "Divergence: none\n") -> None:
+        extra = (
+            f"reviewer: {reviewer if reviewer_field is None else reviewer_field}\n"
+            f"model: {COLD_MODELS[reviewer] if model is None else model}\n"
+            "mode: self-review\n"
+        )
+        fm = self.artifact_frontmatter(reviewed_paths, inline=inline, overrides=overrides, extra=extra)
+        (self.state / f"review-{reviewer}.md").write_text(
+            f"{fm}## Verdict\n\nFine.\n\n## Ponytail\n\nLean already. Ship.\n\n## Divergence\n\n{divergence}"
+        )
 
     def run_verifier(self, base: str = "main") -> tuple[int, dict]:
         result = subprocess.run(
@@ -196,6 +213,68 @@ class CheckSelfReviewTests(unittest.TestCase):
 
     def test_inline_reviewed_paths_syntax_passes(self) -> None:
         self.write_review(inline=True)
+        code, report = self.run_verifier()
+        self.assertEqual(code, 0, report)
+
+    def test_missing_cold_reviewer_report_fails(self) -> None:
+        for reviewer in COLD_MODELS:
+            with self.subTest(reviewer=reviewer):
+                self.write_review()
+                (self.state / f"review-{reviewer}.md").unlink()
+                self.assert_fails(f"review-{reviewer}.md is missing")
+
+    def test_stale_cold_reviewer_report_fails(self) -> None:
+        for reviewer in COLD_MODELS:
+            with self.subTest(reviewer=reviewer):
+                self.write_review()
+                self.write_cold_report(reviewer, overrides={"head_sha": "0" * 40})
+                self.assert_fails(f"review-{reviewer}.md head_sha")
+
+    def test_cold_reviewer_missing_changed_path_fails(self) -> None:
+        (self.repo / "b.txt").write_text("added\n")
+        self.commit("Add b.txt")
+        self.identity = self.recompute()
+        for reviewer in COLD_MODELS:
+            with self.subTest(reviewer=reviewer):
+                self.write_review(reviewed_paths=["a.txt", "b.txt"])
+                self.write_cold_report(reviewer, reviewed_paths=["a.txt"])
+                report = self.assert_fails(f"review-{reviewer}.md reviewed_paths")
+                self.assertEqual(len(report["problems"]), 1, report["problems"])
+
+    def test_cold_reviewer_wrong_reviewer_or_model_fails(self) -> None:
+        cases = [
+            ("opus", {"reviewer_field": "neon"}, "review-opus.md reviewer"),
+            ("opus", {"model": "google-ai-ultra/gemini-4-neon"}, "review-opus.md model"),
+            ("neon", {"reviewer_field": "opus"}, "review-neon.md reviewer"),
+            ("neon", {"model": "claude-code/claude-opus-5-5"}, "review-neon.md model"),
+            ("neon", {"model": ""}, "review-neon.md model"),
+        ]
+        for reviewer, kwargs, phrase in cases:
+            with self.subTest(reviewer=reviewer, **kwargs):
+                self.write_review()
+                self.write_cold_report(reviewer, **kwargs)
+                self.assert_fails(phrase)
+
+    def test_cold_reviewer_model_match_is_case_insensitive(self) -> None:
+        self.write_cold_report("neon", model="Google-AI-Ultra/Gemini-4-Neon")
+        code, report = self.run_verifier()
+        self.assertEqual(code, 0, report)
+
+    def test_cold_reviewer_without_final_divergence_fails(self) -> None:
+        cases = {
+            "no line": "Nothing skipped.\n",
+            "only in a fence": "```\nDivergence: none\n```\n",
+            "not in the final section": "Divergence: none\n\n## Afterword\n\nDone.\n",
+        }
+        for reviewer in COLD_MODELS:
+            for label, body in cases.items():
+                with self.subTest(reviewer=reviewer, case=label):
+                    self.write_review()
+                    self.write_cold_report(reviewer, divergence=body)
+                    self.assert_fails(f"review-{reviewer}.md has no `Divergence:` line")
+
+    def test_bold_divergence_line_passes(self) -> None:
+        self.write_cold_report("opus", divergence="**Divergence:** none\n")
         code, report = self.run_verifier()
         self.assertEqual(code, 0, report)
 

@@ -1,7 +1,7 @@
 ---
 name: pr-self-review
-description: Use for bounded review of an authored candidate, or a simplicity review (the Ponytail pass) of one.
-version: 2.0.0
+description: Use for bounded review of an authored candidate, or a simplicity review (the Ponytail pass) of one. Always runs two blind cold reviewers (Claude Opus 5.5 and Gemini 4 Neon) and consolidates their leads.
+version: 3.0.0
 author: Bryan Thompson
 license: MIT
 ---
@@ -10,18 +10,29 @@ license: MIT
 
 ## Overview
 
-Review an authored branch or pre-PR candidate once in an independent acceptance
-context, correct validated blockers in one bundled pass, and stop after one
-conditional second correction. The workflow preserves Standards, Spec,
-conditional Risk, Ponytail, acceptance criteria, exact-candidate identity, and
-final verification without multiplying those checks across several reviewers.
+Review an authored branch or pre-PR candidate with two blind cold reviewers,
+correct validated blockers in one bundled pass, and stop after one conditional
+second correction. The session Bryan talks to is the orchestrator. It never
+reviews alone: for every review and every rereview it freezes the exact
+candidate and dispatches two separate, fresh Pi sessions that carry none of its
+context:
+
+- `opus`: `claude-code/claude-opus-5-5` at `high` thinking; and
+- `neon`: `google-ai-ultra/gemini-4-neon` at `high` thinking.
+
+Both run through [`scripts/dual_review_runner.py`](scripts/dual_review_runner.py)
+with [`references/blind-review-prompt.md`](references/blind-review-prompt.md).
+Their reports are leads, never votes: the orchestrator consolidates them,
+verifies every lead independently, sweeps acceptance criteria, corrects, and
+gates on `scripts/check_self_review.py`. Inside each cold reviewer the workflow
+keeps Standards, Spec, conditional Risk and Ponytail in one integrated pass.
 
 The review semantics (candidate freeze, dimension selection, the Standards, Spec,
 optional Correctness, conditional Risk and Ponytail sections, targeted Risk
 deepening, severity, and the finding bar) live in
 [`references/review-contract.md`](references/review-contract.md). `ship`,
-`teammate-pr-review`, `multiagent-pr-review` and the Claude dimension-reviewer
-agents use the same contract.
+`teammate-pr-review`, `pre-review-cleanup`, `dual-pr-review` and the Claude
+dimension-reviewer agents use the same contract.
 
 ## Entry Modes
 
@@ -34,64 +45,94 @@ agents use the same contract.
 
 For someone else's PR use `teammate-pr-review`, not this correction workflow.
 
-Standalone state lives at:
+Every cold review pass gets a fresh per-head state directory, so the cold
+reviewers never sit beside `plan.md`, `impl-prompt.md`, correction briefs, or
+an earlier round's reports:
 
 ```text
-{PRIMARY_CHECKOUT}/.agent-work/pr-self-review/{owner}-{repo}-{pr-or-branch}/
+{PRIMARY_CHECKOUT}/.agent-work/pr-self-review/{owner}-{repo}-{pr-or-branch}-{head-sha8}/
 ```
 
 Resolve it with `python3 ~/code/dotfiles/dot-agents/lib/agent_state.py dir
 --create --primary-checkout "$PRIMARY_CHECKOUT" --skill pr-self-review --key
-"{owner}-{repo}-{pr-or-branch}"` (a `/` in a branch name becomes `-`). It
-resumes an existing legacy `.hermes/pr-self-review/...` directory in place.
+"{owner}-{repo}-{pr-or-branch}-{head-sha8}"` (a `/` in a branch name becomes
+`-`; `dir` prints JSON, take `.path`). A new head is a new key, so a rereview
+never reuses an earlier round's directory. It resumes an existing legacy
+`.hermes/pr-self-review/...` directory for the same key in place.
 
-`pre-pr` reuses the caller's existing `issue-work` state directory in the issue repository
-(`.agent-work/issue-work/{owner}-{repo}-{N}/`, or its legacy `.hermes/` one).
-Never create a second review state directory in the implementation repository for
-cross-repository work.
+In `pre-pr`, `{PRIMARY_CHECKOUT}` is the issue repository's primary checkout
+(the validated `ticket_trunk_root`), never the implementation repository for
+cross-repository work. The caller's `issue-work` state directory
+(`.agent-work/issue-work/{owner}-{repo}-{N}/`, or its legacy `.hermes/` one)
+stays the issue's durable record and is never given to a cold reviewer. After
+the final clean rereview, copy the settled final-head artifacts
+(`review-opus.md`, `review-neon.md`, `review-standards.md`, `review-spec.md`,
+optional `review-risk.md`, `review-ponytail.md`, `intent-checklist.json`,
+`summary.md`) into the `issue-work` state directory and run
+`check_self_review.py` there, or record the final per-head directory as the
+verified review state and run it on that directory.
 
-## 1. Establish independent acceptance
+## 1. Dispatch two blind cold reviewers
 
-Independence is about authorship, not process count:
+The orchestrator never performs a solo self-review, whoever wrote the
+candidate. Acceptance rests on two fresh cold Pi sessions, `opus` and `neon`,
+and on the orchestrator's own verification of their leads:
+the orchestrator is the independent acceptance context for those leads, never
+a substitute for them. A background
+agent's self-review never satisfies acceptance, and a reviewer is never another
+session of the implementation background agent.
 
-- When a Pi/Claude/Qwen background agent wrote the changes and the orchestrator
-  did not edit it, the orchestrator is the independent acceptance context and
-  runs one integrated review directly.
-- When the active orchestrator wrote or changed candidate code, dispatch one fresh
-  independent review context after the candidate is frozen. Use the harness's
-  normal independent delegation surface; do not require Claude or Rex. Pi has
-  no hidden subagent mechanism, and acceptance rests on this review, so on Pi that
-  surface is a visible read-only Pi background agent
-  started through `coding-agent-handoff-supervision`, given the same
-  exact-candidate inputs, and allowed to write only its review artifacts and
-  completion report into the given state directory.
-- A background agent's self-review never satisfies acceptance.
+Each reviewer gets its own clean, read-only Worktrunk worktree at exact
+`head_sha`, never the candidate worktree and never the other reviewer's:
 
-If no context independent of the candidate author is available, stop before
-publication. Do not manufacture independence by launching another session of
-the same implementation background agent.
+```sh
+wt switch --create "<branch>-opus-review" --base "$head_sha" --no-cd
+wt switch --create "<branch>-neon-review" --base "$head_sha" --no-cd
+```
+
+Each reviewer is told only what `references/blind-review-prompt.md` carries:
+the frozen candidate identity, the selected dimensions, outcome-only governing
+authorities (the issue or PR description, repository instructions,
+outcome-level acceptance criteria), its worktree and its report path. Never
+give either one the orchestrator's conversation, `plan.md`, `impl-prompt.md`,
+correction briefs, prior review rounds, the other reviewer's prompt, report or
+pane, or any SGG pre-review draft.
+
+Surfaces:
+
+- **Rex (default, interactive):** `dual_review_runner.py launch` opens each
+  reviewer as a visible Pi session in the orchestrator's
+  `"<caller tab> Background Agents"` 2x2 tab (`PI_PROGRAM_STATUS=0`,
+  `PI_REX_NO_RENAME=1`) and prints the `watch_background_agent` arguments; call
+  `watch_background_agent` for each one at once.
+- **Unattended (`pi -p`, no `REX_BLOCK`):** `dual_review_runner.py launch
+  --headless` runs each reviewer as an isolated `pi -p --no-session` process and
+  checks its model provenance and report.
+
+No silent downgrade: when Rex, Pi, either model route, or Claude capacity
+(`claude-usage.sh --check-capacity`, 75% 5-hour / 90% weekly, Opus only) fails,
+stop and report the blocker. Never fall back to one reviewer, an orchestrator
+review, or another provider. `dual_review_runner.py doctor --check-capacity`
+(add `--headless` for unattended runs) checks the routes before launch.
 
 In `pre-pr`, validate the caller's issue/implementation repository identities
 with `issue-work/scripts/validate_cross_repo_context.py`. Require the supplied
 worktree, state directory, branch, issue URL/host/repository, and implementation
 host/repository to match its fresh parsed JSON. Private issue identity must not
-flow into a public artifact.
+flow into a public artifact, including a cold reviewer's prompt for a public
+implementation repository.
 
-When an independent background agent is required for a cross-repository candidate, pass
-the exact `ticket_trunk_root`, `state_dir`, `context_validation_path`, issue
-URL/host/repository, implementation host/repository, and canonical absolute
-`context_validator_path` from the loaded `issue-work` skill alongside the
-ordinary candidate inputs. The background agent invokes that absolute validator before
-admitting a plan or output path beneath that exact validated issue state
-directory; it never resolves the helper from the implementation checkout.
+When a Claude dimension-reviewer agent or another delegated reviewer works a
+cross-repository candidate, pass the exact `ticket_trunk_root`, `state_dir`,
+`context_validation_path`, issue URL/host/repository, implementation
+host/repository, and canonical absolute `context_validator_path` from the loaded
+`issue-work` skill alongside the ordinary candidate inputs. It invokes that
+absolute validator before admitting a plan or output path beneath that exact
+validated issue state directory; it never resolves the helper from the
+implementation checkout.
 
-When that background agent is a Claude Code subagent, tell it to run long verification
-in the foreground. A Claude Code subagent that backgrounds a job and goes idle doesn't
-resume on its own. It can't write report files, so the orchestrator writes
-`summary.md` from the background agent's final message.
-
-Complete when one acceptance owner is independent of the candidate author and
-all repository roles are verified.
+Complete when both reviewer routes are available, both review worktrees are
+clean at `head_sha`, and all repository roles are verified.
 
 ## 2. Freeze one exact candidate
 
@@ -187,11 +228,11 @@ Judge each criterion against code, tests, and live artifacts:
 
 Complete when every criterion has a candidate-bound verdict and evidence.
 
-## 4. Run one integrated review
+## 4. Run dual blind review and consolidate
 
-Read [`references/review-contract.md`](references/review-contract.md). Use this
-skill's `scripts/select_review_dimensions.py` classifier, then run one integrated
-review in this order:
+Read [`references/review-contract.md`](references/review-contract.md). Run this
+skill's `scripts/select_review_dimensions.py` once, so both reviewers get the
+identical dimension set:
 
 ```sh
 git diff --name-status -z -M -C --find-copies-harder \
@@ -200,16 +241,62 @@ git diff -M -C --find-copies-harder \
   "$base_sha...$head_sha" -- > "$unified_diff_file"
 ```
 
+Each cold reviewer runs one integrated review in this order:
+
 1. Standards;
 2. Spec;
 3. Risk when selected; and
 4. mandatory Ponytail last.
 
-One review context reads the diff and authorities once and writes
-`review-standards.md`, `review-spec.md`, optional `review-risk.md`, and
-`review-ponytail.md`. Keep dimension artifacts separate even though execution is
-integrated. Each artifact records the full candidate identity and expected
-branch.
+One review context reads the diff and authorities once in each cold reviewer.
+Render `references/blind-review-prompt.md` twice into the per-head state
+directory, with outcome-only governing authorities: `opus-review-prompt.md`
+(report `review-opus.md`) and `neon-review-prompt.md` (report
+`review-neon.md`). Then launch both:
+
+```sh
+RUNNER={this skill}/scripts/dual_review_runner.py
+python3 "$RUNNER" launch --reviewer opus --worktree "$OPUS_WORKTREE" \
+  --prompt-file "$STATE_DIR/opus-review-prompt.md" \
+  --report-file "$STATE_DIR/review-opus.md" \
+  --identity-file "$STATE_DIR/opus-identity.json" --name "<slug>-opus-review"
+python3 "$RUNNER" launch --reviewer neon --worktree "$NEON_WORKTREE" \
+  --prompt-file "$STATE_DIR/neon-review-prompt.md" \
+  --report-file "$STATE_DIR/review-neon.md" \
+  --identity-file "$STATE_DIR/neon-identity.json" --name "<slug>-neon-review"
+```
+
+Call `watch_background_agent` with each launch's `watch_background_agent`
+arguments (unattended runs pass `--headless` and need no watch). Do not read
+either report, pane or transcript until its watch settles. Write the
+orchestrator's own artifacts into the state directory only after both reports
+are admitted.
+
+Admit a report only when its frontmatter matches the frozen identity, its
+`reviewed_paths` covers every changed path, and it ends with a `Divergence:`
+line. On exit 2 or 3 from the watch (ended or stalled without a report), send at
+most one short continuation turn with `dual_review_runner.py send` and re-arm
+the watch; a closed pane, a real blocker, or a second failure is `INCOMPLETE`,
+reported to Bryan. Close each pane promptly with `dual_review_runner.py close
+--identity-file ...` once its report is admitted or has failed terminally, and
+release its watch. Verify both review worktrees are still clean
+(`git status --porcelain --untracked-files=all` empty), then remove them and
+their branches with `wt remove -D <branch>-opus-review` and
+`wt remove -D <branch>-neon-review`.
+
+Consolidate:
+
+1. Build one deduplicated ledger in `{state-dir}/consolidated-audit.md`, merged
+   by violated invariant, recording each lead's provenance (`both`,
+   `opus-only`, `neon-only`).
+2. Verify every contested, unique, or runtime-claiming lead independently:
+   re-read the cited lines and run the smallest discriminating check on
+   `head_sha`. Agreement is not proof; a single-reviewer lead is not
+   discounted.
+3. Write the consolidated `review-standards.md`, `review-spec.md`, optional
+   `review-risk.md`, and `review-ponytail.md`, each recording the full candidate
+   identity, expected branch and `reviewed_paths`. Keep `review-opus.md` and
+   `review-neon.md` beside them unchanged.
 
 ### Ponytail, the simplicity review
 
@@ -217,18 +304,21 @@ Ponytail checks the candidate for over-engineering only: what could be deleted
 or made smaller. It is named after the Ponytail plugin, recorded in
 [`dot-agents/skill-sources/ponytail.json`](../../skill-sources/ponytail.json), and
 "simplicity review" is another name for it. A request for only a simplicity
-review runs the contract's Ponytail section against the frozen candidate (§2)
-and writes `review-ponytail.md`; it corrects nothing.
+review runs both cold sessions with only the Ponytail dimension against the
+frozen candidate (§2), consolidates them into `review-ponytail.md`, and corrects
+nothing.
 
 Do not build broad related-issue or vault-topic caches. Read only explicitly
 linked context needed to establish intent or ownership.
 
 For security, persistence, migration, protocol, concurrency, public-contract, or
-deployment changes, defer one targeted Risk reviewer until the integrated review
-and ordinary correction have stabilized the candidate. It receives the exact
+deployment changes, defer one targeted Risk reviewer until the dual review and
+ordinary correction have stabilized the candidate. It receives the exact
 candidate and implicated boundary only. It is not another generic pass.
 
-Complete when all selected artifacts and the checklist match the exact candidate.
+Complete when both reports are admitted, both panes and review worktrees are
+closed, and every consolidated artifact and the checklist match the exact
+candidate.
 
 ## 5. Validate and resolve findings
 
@@ -244,9 +334,11 @@ Use these resolutions:
 - `escalate`: blocking and every reasonable correction materially contradicts
   approved product, architecture, public-contract, or security intent.
 
-Routine findings do not go back to Bryan for individual resolution. Batch all
-validated fixes. Ask only for a material intent conflict, with one recommendation
-and the exact authority it would change.
+Routine findings do not go back to Bryan for individual resolution, and the
+orchestrator does not stop after consolidation to ask whether to apply them.
+Batch all validated in-scope fixes into the available correction automatically.
+Ask only for a material intent conflict, with one recommendation and the exact
+authority it would change.
 
 Before choosing `escalate`, test the recommended fix against the governing
 authority, including a draft the approved plan builds against: if the fix
@@ -298,7 +390,9 @@ to the original background agent:
 
 The correcting background agent does not publish. The orchestrator inspects the real diff, runs
 affected targeted checks, commits only accepted paths when authorized, freezes
-the new candidate, and performs one complete integrated rereview.
+the new candidate, and runs one complete fresh cold dual rereview: fresh `opus`
+and `neon` sessions, fresh review worktrees, and a fresh per-head state
+directory for the new head.
 
 ### Conditional second correction
 
@@ -314,8 +408,8 @@ proof, repeated systemic failure, or a new product decision. Stop and report
 those instead.
 
 At counter `2`, no correction is available. After the conditional correction,
-freeze the resulting candidate and run one complete integrated rereview. Apply
-no further correction. Any validated blocker sets the result to
+freeze the resulting candidate and run one complete fresh cold dual rereview.
+Apply no further correction. Any validated blocker sets the result to
 `Correction bound reached — do not merge.`
 
 Provider capacity is an independent hard limit. Before every background agent correction,
@@ -333,7 +427,7 @@ reviews are clean, run the full repository test, lint, typecheck, build, and
 required runtime probes once in a context independent of the code author.
 
 A failed final verification blocks readiness. Fixing it consumes the remaining correction
-allowance and requires candidate freeze plus integrated rereview; if no allowance
+allowance and requires candidate freeze plus a fresh cold dual rereview; if no allowance
 remains, report the bound rather than extending it.
 
 Complete when exact-candidate verification is green and recorded.
@@ -351,7 +445,8 @@ expected_head_branch: {expected_head_branch}
 base_sha: {base_sha}
 merge_base_sha: {merge_base_sha}
 diff_sha256: {diff_sha256}
-review_context: {orchestrator | independent-delegate}
+review_context: dual-session
+reviewers: [claude-code/claude-opus-5-5, google-ai-ultra/gemini-4-neon]
 dimensions: [standards, spec, risk?]
 quality_gates: [ponytail]
 review_invocations: {N}
@@ -370,7 +465,8 @@ correction_passes: {0|1|2}
 ```
 
 Read acceptance results from `intent-checklist.json`. Read finding counts from
-the current review artifacts. Ship Readiness is one of:
+the current consolidated artifacts and `consolidated-audit.md`. Ship Readiness
+is one of:
 
 - `Ready to publish`;
 - `Outstanding blocking intent conflict — do not merge`;
@@ -387,7 +483,10 @@ python3 {this skill}/scripts/check_self_review.py --state-dir "$STATE_DIR" \
   --worktree "$WORKTREE" --base "$base_sha"
 ```
 
-The review is done only when it exits 0; otherwise its `problems` say what to fix.
+The verifier checks `review-opus.md` and `review-neon.md` (identity, every
+changed path, reviewer and model, final `Divergence:` line) alongside the
+consolidated artifacts, `summary.md` and `intent-checklist.json`. The review is
+done only when it exits 0; otherwise its `problems` say what to fix.
 
 In standalone PR mode, update the existing branch only when already authorized
 and read it back. In `pre-pr`, return to `issue-work` for publication. Do not
@@ -395,26 +494,42 @@ merge.
 
 ## Common Pitfalls
 
-1. Launching a fresh background agent reviewer after the orchestrator already independently
-   reviewed the background agent's candidate.
-2. Paying for one reviewer per dimension instead of one integrated context.
-3. Running final full CI after every correction instead of once when stable.
-4. Rebuilding acceptance criteria from a body excerpt or memory.
-5. Treating green conventional tests as proof of adversarial boundary behavior.
-6. Using the conditional correction for plan or architecture churn.
-7. Applying a third correction instead of reporting the bound.
+1. Reviewing in the orchestrator's own context instead of dispatching both cold
+   reviewers, or launching only one.
+2. Paying for one reviewer per dimension instead of one integrated pass per cold
+   reviewer.
+3. Leaking orchestrator context into a cold reviewer: the plan, the
+   implementation prompt, a correction brief, an earlier round, the other
+   reviewer's report, or a reused state directory.
+4. Treating two reviewers' agreement as proof, or dropping a lead only one raised.
+5. Stopping after consolidation to ask Bryan whether to apply validated fixes.
+6. Running final full CI after every correction instead of once when stable.
+7. Rebuilding acceptance criteria from a body excerpt or memory.
+8. Treating green conventional tests as proof of adversarial boundary behavior.
+9. Using the conditional correction for plan or architecture churn.
+10. Applying a third correction instead of reporting the bound.
+11. Leaving a reviewer pane or review worktree open after its report is admitted.
 
 ## Verification Checklist
 
-- [ ] Review context is independent of the candidate author
+- [ ] Two fresh cold Pi sessions reviewed: `claude-code/claude-opus-5-5` and
+      `google-ai-ultra/gemini-4-neon`, both `high` thinking, via
+      `scripts/dual_review_runner.py`
+- [ ] Neither reviewer saw orchestrator context, recipes, prior rounds, the other
+      reviewer, or a pre-review draft; each had its own clean worktree at `head_sha`
+- [ ] No route failure was silently downgraded
 - [ ] Issue/worktree/repository identities verified
 - [ ] Named branch and clean tracked/untracked state verified
 - [ ] Exact candidate recorded and rechecked at each boundary
 - [ ] `intent-checklist.json` includes every available authority
-- [ ] Standards, Spec, conditional Risk, and Ponytail ran in one context
+- [ ] Standards, Spec, conditional Risk, and Ponytail ran as one integrated pass
+      in each cold reviewer
+- [ ] Every lead in `consolidated-audit.md` has provenance and an independently
+      verified resolution
+- [ ] Both panes closed, watches released, review worktrees removed with `wt remove -D`
 - [ ] Targeted Risk reviewer used only for a qualifying stable boundary
-- [ ] Every finding was validated and given a resolution
-- [ ] Corrections did not exceed one normal plus one conditional pass
+- [ ] Corrections did not exceed one normal plus one conditional pass, each
+      followed by a fresh cold dual rereview
 - [ ] Final full verification ran once against the stable candidate
 - [ ] Current artifacts and summary match the exact candidate
 - [ ] Ship Readiness reflects blockers honestly

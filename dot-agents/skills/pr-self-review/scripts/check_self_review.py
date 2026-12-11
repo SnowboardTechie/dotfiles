@@ -6,6 +6,11 @@ the review artifacts in the state directory and checks that they were written
 for that identity, that none is missing, that no acceptance criterion is
 `unswept` or `unmet`, and that Ship Readiness says `Ready to publish`.
 
+It also checks both cold reviewers' reports (`review-opus.md`, `review-neon.md`,
+from the sessions `dual_review_runner.py` starts): same identity, every changed
+path reviewed, the expected `reviewer` and `model`, and a `Divergence:` line in
+the final section (outside code fences, as `rex_wait.sh` reads it).
+
 Prints one JSON object: `ok`, the recomputed `identity`, the `readiness` line,
 and `problems` (one plain sentence per failed condition). Exits 0 only when
 `ok`; 1 otherwise. Missing files and unreadable input are problems, never
@@ -22,6 +27,7 @@ import hashlib
 import json
 import subprocess
 import sys
+import re
 from pathlib import Path
 from typing import Sequence
 
@@ -37,6 +43,14 @@ SUMMARY_KEYS = {
 ARTIFACT_KEYS = ("base_sha", "head_sha", "merge_base_sha", "diff_sha256", "expected_head_branch")
 CHECKLIST_KEYS = ("base_sha", "head_sha", "merge_base_sha", "diff_sha256")
 BLOCKING_VERDICTS = ("unswept", "unmet")
+# Cold reviewer report -> (required `reviewer`, substring its `model` must contain, case-insensitive).
+COLD_REVIEWERS = {
+    "review-opus.md": ("opus", "claude-opus"),
+    "review-neon.md": ("neon", "gemini-4-neon"),
+}
+FENCE_RE = re.compile(r"^[ \t]*(?:```|~~~)")
+HEADING_RE = re.compile(r"^#{1,6}[ \t]")
+DIVERGENCE_RE = re.compile(r"^(?:\*\*)?Divergence:")
 
 
 def git(worktree: Path, *args: str) -> bytes:
@@ -131,6 +145,21 @@ def readiness_line(text: str) -> str | None:
     return None
 
 
+def final_section_has_divergence(text: str) -> bool:
+    """A `Divergence:` line in the last Markdown section, outside code fences (rex_wait.sh's rule)."""
+    fence = found = False
+    for line in text.splitlines():
+        if FENCE_RE.match(line):
+            fence = not fence
+        elif fence:
+            continue
+        elif HEADING_RE.match(line):
+            found = False
+        elif DIVERGENCE_RE.match(line):
+            found = True
+    return found
+
+
 def check(state_dir: Path, worktree: Path, base: str) -> dict:
     problems: list[str] = []
     identity: dict | None = None
@@ -179,7 +208,7 @@ def check(state_dir: Path, worktree: Path, base: str) -> dict:
         except (RuntimeError, OSError) as error:
             problems.append(f"Could not list changed paths for {worktree}: {error}.")
 
-    artifacts = list(REQUIRED_ARTIFACTS)
+    artifacts = [*REQUIRED_ARTIFACTS, *COLD_REVIEWERS]
     if "risk" in listed(summary.get("dimensions", "")):
         artifacts.append("review-risk.md")
     for name in artifacts:
@@ -203,6 +232,14 @@ def check(state_dir: Path, worktree: Path, base: str) -> dict:
         missing_paths = [p for p in expected_paths if p not in covered]
         if missing_paths:
             problems.append(f"{name} reviewed_paths is missing changed paths: {', '.join(missing_paths)}.")
+        if name in COLD_REVIEWERS:
+            reviewer, model_part = COLD_REVIEWERS[name]
+            if art_fm.get("reviewer") != reviewer:
+                problems.append(f"{name} reviewer is {art_fm.get('reviewer')!r}, not {reviewer!r}.")
+            if model_part not in art_fm.get("model", "").lower():
+                problems.append(f"{name} model is {art_fm.get('model')!r}, which is not a {model_part} model.")
+            if not final_section_has_divergence(art_text):
+                problems.append(f"{name} has no `Divergence:` line in its final section, so the review did not finish.")
 
     checklist_path = state_dir / "intent-checklist.json"
     try:

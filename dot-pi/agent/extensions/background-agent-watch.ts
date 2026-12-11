@@ -10,8 +10,9 @@
 //   wait ends (settled, no completion report, stalled or capped), its result arrives as a message that
 //   starts a new turn, even if the orchestrator is idle.
 // - Before a run settles, if it started or prompted a background agent (a bash call that opens a Rex pane
-//   with `--session-id`, or types into one with `rex send`) and no watch is running, or a watch
-//   ended without settling and was neither re-armed nor released, the run is continued once with
+//   with `--session-id`, types into one with `rex send`, or runs pr-self-review's
+//   `dual_review_runner.py launch|send` without `--dry-run` or `--headless`) and no watch is running, or a
+//   watch ended without settling and was neither re-armed nor released, the run is continued once with
 //   an instruction to arm one.
 // Watches live in this Pi process; quitting Pi ends them.
 import { spawn, type ChildProcess } from "node:child_process";
@@ -28,11 +29,18 @@ export function waitScript(extensionFile: string): string {
 
 /** A bash command that starts a background agent in a Rex pane or types a turn into one. */
 export function startsOrPromptsBackgroundAgent(command: string): boolean {
+	if (runsDualReviewer(command)) return true;
 	const rex = /(\brex\b|\$\{?REX\}?)/.test(command);
 	if (!rex) return false;
 	const opensPane = /--session-id\b/.test(command) && /\b(window new|split)\b/.test(command);
 	const types = /\bsend\s+-s\b/.test(command) && !/\bsend\s+-s\s+\S+\s+-b\s+\S+\s+["']?\/(quit|exit)\b/.test(command);
 	return opensPane || types;
+}
+
+/** pr-self-review's `dual_review_runner.py launch` or `send` that opens or types into a live Rex pane. */
+function runsDualReviewer(command: string): boolean {
+	const calls = command.matchAll(/dual_review_runner\.py["']?\s+(launch|send)\b([^\n;&|]*)/g);
+	return [...calls].some(([, , rest]) => !/(^|\s)--(dry-run|headless)\b/.test(rest));
 }
 
 export const OUTCOMES: Record<number, string> = {

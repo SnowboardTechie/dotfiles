@@ -68,13 +68,16 @@ resolve_path() {
 # Matt Pocock's retired the same day in favour of his own (`grilling`,
 # `wayfinder`, `tdd`, `diagnosing-bugs`, `codebase-architecture` for his
 # `codebase-design` and `improve-codebase-architecture`, `guided-learning` for
-# his `teach`). His skills never come from the skill pool:
+# his `teach`). `multiagent-pr-review` (opt-in Claude Opus + GPT review) retired
+# on 2026-12-11 in favour of the always-on two-session Opus + Neon review built
+# into `pr-self-review`, `teammate-pr-review` and `pre-review-cleanup`. His
+# skills never come from the skill pool:
 # scripts/reconcile-mattpocock-skills.sh links them into Claude Code and
 # OpenCode and lists them in Pi's settings.
 RETIRED_SKILL_POOL_TARGETS=(agent-workspace git-master vault-capture apple-notes-pkm code-review
     grilling wayfinder tdd diagnosing-bugs codebase-architecture guided-learning
     bot-planning bot-reminders rex gamedev obsidian find-skills superwhisper-meetings weekly-planning
-    hex-meeting-notes)
+    hex-meeting-notes multiagent-pr-review)
 
 is_retired_skill_pool_link() { # <link-path> -> 0 when it names a skill retired from the skill pool
     local raw legacy
@@ -115,8 +118,8 @@ COMMON_SKILLS=(ship worktrunk update-pr-description pr-self-review teammate-pr-r
 # is `teammate-pr-review` (in COMMON_SKILLS), which loads his `code-review`.
 
 # Shared (~/.agents/skills) serves both Pi and Antigravity parity (34 portable
-# dev, SGG, VPS, and life-ops skills); Pi adds the 4 Pi/Rex-specific workflows
-# below (38 total).
+# dev, SGG, VPS, and life-ops skills); Pi adds the 3 Pi/Rex-specific workflows
+# below (37 total).
 SHARED_SKILLS=("${COMMON_SKILLS[@]}"
     manual-merge issue-create issue-plan issue-work loop-issue sync-hold-branch
     adr-and-spec-coach dx-target dx-preview conforming-tech-specs proven-cores
@@ -126,7 +129,7 @@ SHARED_SKILLS=("${COMMON_SKILLS[@]}"
     meeting-notes personal-calendar mt-bachelor-conditions)
 
 PI_SKILLS=("${SHARED_SKILLS[@]}"
-    next-session draw-it coding-agent-handoff-supervision multiagent-pr-review)
+    next-session draw-it coding-agent-handoff-supervision)
 
 CLAUDE_SKILLS=("${SHARED_SKILLS[@]}")
 

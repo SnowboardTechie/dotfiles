@@ -79,7 +79,7 @@ TMP_HOMES+=("$H")
 out="$(HOME="$H" "$RECONCILER" --apply 2>&1)"; rc=$?
 check "t1: apply exits 0 on a fresh home" test "$rc" -eq 0
 check "t1: Shared receives 34 skill pool links" test "$(links_into_skill_pool "$H/.agents/skills")" -eq 34
-check "t1: no harness gets a retired adapted or retired pool skill" bash -c 'for d in "$1/.agents/skills" "$1/.claude/skills" "$1/.config/opencode/skills" "$1/.pi/agent/skills" "$1/.gemini/config/skills"; do for n in grilling wayfinder tdd diagnosing-bugs codebase-architecture guided-learning bot-planning bot-reminders rex gamedev obsidian find-skills superwhisper-meetings weekly-planning hex-meeting-notes; do [[ ! -e "$d/$n" && ! -L "$d/$n" ]] || exit 1; done; done' _ "$H"
+check "t1: no harness gets a retired adapted or retired pool skill" bash -c 'for d in "$1/.agents/skills" "$1/.claude/skills" "$1/.config/opencode/skills" "$1/.pi/agent/skills" "$1/.gemini/config/skills"; do for n in grilling wayfinder tdd diagnosing-bugs codebase-architecture guided-learning bot-planning bot-reminders rex gamedev obsidian find-skills superwhisper-meetings weekly-planning hex-meeting-notes multiagent-pr-review; do [[ ! -e "$d/$n" && ! -L "$d/$n" ]] || exit 1; done; done' _ "$H"
 check "t1: Shared gets ADR coaching" link_resolves_to "$H/.agents/skills/adr-and-spec-coach" "$SKILL_POOL/adr-and-spec-coach"
 check "t1: Shared gets conforming specs" link_resolves_to "$H/.agents/skills/conforming-tech-specs" "$SKILL_POOL/conforming-tech-specs"
 check "t1: Shared gets shared handoff" link_resolves_to "$H/.agents/skills/session-handoff" "$SKILL_POOL/session-handoff"
@@ -87,7 +87,7 @@ check "t1: Shared gets teammate PR review" link_resolves_to "$H/.agents/skills/t
 check "t1: Shared excludes Pi/Rex orchestration" test ! -e "$H/.agents/skills/coding-agent-handoff-supervision"
 check "t1: Claude receives 34 skill pool links"   test "$(links_into_skill_pool "$H/.claude/skills")" -eq 34
 check "t1: OpenCode receives 19 skill pool links" test "$(links_into_skill_pool "$H/.config/opencode/skills")" -eq 19
-check "t1: Pi receives 38 skill pool links"       test "$(links_into_skill_pool "$H/.pi/agent/skills")" -eq 38
+check "t1: Pi receives 37 skill pool links"       test "$(links_into_skill_pool "$H/.pi/agent/skills")" -eq 37
 check "t1: Antigravity receives 1 skill pool link" test "$(links_into_skill_pool "$H/.gemini/config/skills")" -eq 1
 check "t1: Antigravity gets dual-pr-review"   link_resolves_to "$H/.gemini/config/skills/dual-pr-review" "$SKILL_POOL/dual-pr-review"
 check "t1: other harnesses exclude dual-pr-review" bash -c 'for d in "$1/.agents/skills" "$1/.claude/skills" "$1/.config/opencode/skills" "$1/.pi/agent/skills"; do [[ ! -e "$d/dual-pr-review" && ! -L "$d/dual-pr-review" ]] || exit 1; done' _ "$H"
@@ -100,7 +100,7 @@ check "t1: OpenCode gets teammate PR review" link_resolves_to "$H/.config/openco
 check "t1: Pi gets teammate PR review"      link_resolves_to "$H/.pi/agent/skills/teammate-pr-review" "$SKILL_POOL/teammate-pr-review"
 check "t1: Claude excludes multiagent PR review" test ! -e "$H/.claude/skills/multiagent-pr-review"
 check "t1: OpenCode excludes multiagent PR review" test ! -e "$H/.config/opencode/skills/multiagent-pr-review"
-check "t1: Pi gets multiagent PR review"  link_resolves_to "$H/.pi/agent/skills/multiagent-pr-review" "$SKILL_POOL/multiagent-pr-review"
+check "t1: no harness gets retired multiagent PR review" bash -c 'for d in "$1/.agents/skills" "$1/.claude/skills" "$1/.config/opencode/skills" "$1/.pi/agent/skills" "$1/.gemini/config/skills"; do [[ ! -e "$d/multiagent-pr-review" && ! -L "$d/multiagent-pr-review" ]] || exit 1; done' _ "$H"
 check "t1: Pi gets issue-work"              link_resolves_to "$H/.pi/agent/skills/issue-work" "$SKILL_POOL/issue-work"
 check "t1: Pi gets handoff supervision"     link_resolves_to "$H/.pi/agent/skills/coding-agent-handoff-supervision" "$SKILL_POOL/coding-agent-handoff-supervision"
 check "t1: Pi gets manual-merge"            link_resolves_to "$H/.pi/agent/skills/manual-merge" "$SKILL_POOL/manual-merge"
@@ -233,6 +233,7 @@ ln -s "$SKILL_POOL/git-master"      "$H11/.claude/skills/legacy-in-pool-2"
 ln -s "$SKILL_POOL/vault-capture"   "$H11/.claude/skills/vault-capture"
 mkdir -p "$H11/.pi/agent/skills"
 ln -s "$SKILL_POOL/code-review"     "$H11/.pi/agent/skills/code-review"
+ln -s "$SKILL_POOL/multiagent-pr-review" "$H11/.pi/agent/skills/multiagent-pr-review"
 # Unrelated broken and foreign links that must survive.
 ln -s "$H11/nowhere"    "$H11/.claude/skills/diagnose-crash"
 ln -s "$H11/other-pack" "$H11/.claude/skills/omarchy"
@@ -247,6 +248,7 @@ check "t11: check plans a prune for the retired link"  bash -c 'grep -qE "would 
 check "t11: check plans the second retired prune"      bash -c 'grep -qE "would prune (stale|retired) skill pool link: legacy-in-pool-2$" <<<"$1"' _ "$out"
 check "t11: check plans the local code-review prune" bash -c 'grep -qE "would prune (stale|retired) skill pool link: code-review$" <<<"$1"' _ "$out"
 check "t11: check plans the vault-capture prune"       bash -c 'grep -qE "would prune (stale|retired) skill pool link: vault-capture$" <<<"$1"' _ "$out"
+check "t11: check plans the multiagent-pr-review prune" bash -c 'grep -qE "would prune (stale|retired) skill pool link: multiagent-pr-review$" <<<"$1"' _ "$out"
 check "t11: unrelated broken link is preserved"       bash -c 'grep -q "preserved (foreign symlink): diagnose-crash" <<<"$1"' _ "$out"
 check "t11: foreign package link is preserved"        bash -c 'grep -q "preserved (foreign symlink): omarchy" <<<"$1"' _ "$out"
 check "t11: another skill pool path is preserved"           bash -c 'grep -q "preserved (foreign symlink): agent-workspace" <<<"$1"' _ "$out"
@@ -258,6 +260,7 @@ check "t11: retired skill pool link is gone"                test ! -L "$H11/.cla
 check "t11: second retired skill pool link is gone"         test ! -L "$H11/.claude/skills/legacy-in-pool-2"
 check "t11: retired local code-review link is gone"  test ! -L "$H11/.pi/agent/skills/code-review"
 check "t11: retired vault-capture link is gone"       test ! -L "$H11/.claude/skills/vault-capture"
+check "t11: retired multiagent-pr-review link is gone" test ! -L "$H11/.pi/agent/skills/multiagent-pr-review"
 check "t11: unrelated broken link survived apply"     test -L "$H11/.claude/skills/diagnose-crash"
 check "t11: foreign package link survived apply"      test -L "$H11/.claude/skills/omarchy"
 check "t11: another skill pool path survived apply"         test -L "$H11/.claude/skills/agent-workspace"
@@ -295,7 +298,7 @@ out="$(HOME="$H12" RECONCILE_OPENCODE_SKILLS=0 "$RECONCILER" --apply 2>&1)"; rc=
 check "t12: disabled OpenCode apply exits 0" test "$rc" -eq 0
 check "t12: OpenCode skill pool links are removed" test "$(links_into_skill_pool "$H12/.config/opencode/skills")" -eq 0
 check "t12: foreign OpenCode link survives" test -L "$H12/.config/opencode/skills/foreign"
-check "t12: Pi links are retained" test "$(links_into_skill_pool "$H12/.pi/agent/skills")" -eq 38
+check "t12: Pi links are retained" test "$(links_into_skill_pool "$H12/.pi/agent/skills")" -eq 37
 
 echo ""
 echo "$TESTS tests, $FAILURES failures"

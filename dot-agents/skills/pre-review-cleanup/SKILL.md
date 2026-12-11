@@ -11,6 +11,10 @@ rates it, records what changed and why, and proposes changes to the service's re
 The pre-review service drafts one review task per pull request head. Its drafts are usually right about the code and
 wrong about how much to say. Your job is the review Bryan would have written, and a record of the distance.
 
+Step 2 re-reviews with `teammate-pr-review`'s two blind cold sessions (Claude Opus 5.5 and Gemini 4 Neon), which never
+see the draft. The pre-review service itself (`durable-pi-workspace`) is separate and keeps its own single drafter; it
+will adopt this two-session workflow if it proves helpful here.
+
 Read these before step 2 and follow them; this skill does not restate them:
 
 - `teammate-pr-review` (the finding bar, the human-facing draft shape, withdrawing a challenged finding) and
@@ -53,8 +57,16 @@ draft's state and the older drafts.
 
 ## 2. Re-review before rewording
 
-Every finding, from this head's draft and every older draft, gets three questions at the current head, answered from
-the code in a Worktrunk worktree of the PR at that head (`teammate-pr-review` step 1):
+Run `teammate-pr-review` steps 1 to 3 against the current head first, on the draft path and the `--no-draft` path
+alike: two cold blind sessions, `opus` (`claude-code/claude-opus-5-5`) and `neon` (`google-ai-ultra/gemini-4-neon`),
+both at `high` thinking through `dual_review_runner.py`, each in its own Worktrunk worktree at the head. Neither
+reviewer's prompt names, quotes or links any pre-review draft (this head's or an older one), so the bot cannot anchor
+them. No silent downgrade: a failed route stops the review and is reported.
+
+Then build the private audit from every lead: `review-opus.md`, `review-neon.md`, this head's draft and every older
+draft, deduplicated by the defect they name, each with its provenance (`both`, `opus-only`, `neon-only`,
+`pre-review`, or a combination when a draft and a reviewer raised the same defect). Every lead gets three questions at
+the current head, answered from the code in a review worktree at that head:
 
 - **Still true?** Read the anchored lines and the evidence again at this head.
 - **Worth raising?** Judge against the surrounding code and the author's evident intent, not only the authority. A
@@ -67,10 +79,12 @@ the code in a Worktrunk worktree of the PR at that head (`teammate-pr-review` st
 Re-check every authority's status now: an ADR, issue or PR named as open may have merged or closed since the draft was
 written. Write each as it stands today.
 
-Add what the draft missed: a defect you find at this head that no draft raised is a new inline.
+Add what the draft missed: a verified finding at this head that no draft raised (from either cold reviewer or your own
+reading) is a new inline, and a `missed` row in step 6.
 
-Done when every finding has an answer to all three questions with the evidence you read, and every authority's status
-was read today.
+Done when every lead has an answer to all three questions with the evidence you read and its provenance in the audit,
+every authority's status was read today, and both reviewer panes and review worktrees are closed. Provenance stays in
+the vault note's private audit, never in the posted review.
 
 ## 3. Rewrite in Bryan's voice
 

@@ -1,7 +1,7 @@
 ---
 name: teammate-pr-review
 description: Use when reviewing someone else's pull request (a teammate's or another author's PR, on GitHub or Forgejo), including re-reviews, a simplicity review (the Ponytail pass) of one, drafting review comments, and choosing the review event. For a PR or branch Bryan authored, use pr-self-review instead.
-version: 1.0.0
+version: 2.0.0
 author: Bryan Thompson
 license: MIT
 ---
@@ -10,10 +10,19 @@ license: MIT
 
 ## Overview
 
-Review another author's PR in four passes, then draft the review Bryan's way.
-Matt Pocock's `code-review` skill supplies only the Standards and Spec passes.
-This skill adds the conditional Risk pass and the mandatory Ponytail pass from
-`pr-self-review`'s review contract, then owns how the review is drafted and
+Review another author's PR with two blind cold reviewers, then draft the review
+Bryan's way. The session Bryan talks to is the orchestrator: it freezes the PR
+head, selects dimensions once, and always dispatches two separate, fresh Pi
+sessions through
+[`../pr-self-review/scripts/dual_review_runner.py`](../pr-self-review/scripts/dual_review_runner.py)
+with
+[`../pr-self-review/references/blind-review-prompt.md`](../pr-self-review/references/blind-review-prompt.md):
+`opus` (`claude-code/claude-opus-5-5`, `high` thinking) and `neon`
+(`google-ai-ultra/gemini-4-neon`, `high` thinking). Matt Pocock's `code-review`
+skill supplies only the Standards and Spec passes' baseline; `pr-self-review`'s
+review contract adds conditional Risk and the mandatory Ponytail pass, and each
+cold reviewer runs all of them in one integrated pass. Their reports are leads, never votes: the
+orchestrator verifies every lead, then owns how the review is drafted and
 posted.
 
 This skill does not correct the candidate. The author owns the fix; Bryan owns
@@ -21,40 +30,99 @@ whether and when the review is submitted.
 
 ## 1. Freeze the PR head
 
-Resolve the PR, its base branch, and its exact head SHA. Check the head out in
-a Worktrunk-managed worktree (`worktrunk`), not by switching the primary
-checkout. Record `base_sha`, `head_sha`, `merge_base_sha`, `diff_sha256`, and
-`expected_head_branch` as section 1 of
+Resolve the PR, its base branch, and its exact head SHA. Record `base_sha`,
+`head_sha`, `merge_base_sha`, `diff_sha256`, and `expected_head_branch` as
+section 1 of
 [`../pr-self-review/references/review-contract.md`](../pr-self-review/references/review-contract.md)
 describes. Every link and inline anchor in the draft is fixed on that head.
 
-## 2. Standards and Spec: Matt Pocock's `code-review`
+Allocate a fresh per-head state directory (`dir` prints JSON; take `.path`):
 
-Load `code-review` (Matt Pocock's skill) and run it with `merge_base_sha` as the
-fixed point. Give it the PR's linked issue or spec as the spec source by path or
-fetched text, so it needs no tracker lookup. Keep its two reports as it
-produces them, under `## Standards` and `## Spec`.
+```sh
+python3 ~/code/dotfiles/dot-agents/lib/agent_state.py dir --create \
+  --primary-checkout "$PRIMARY_CHECKOUT" --skill teammate-pr-review \
+  --key "{owner}-{repo}-pr-{N}-{head-sha8}"
+```
 
-His skill covers Standards and Spec and nothing else. It has no Risk pass, no
-over-engineering pass, and no rules for drafting or posting a review.
+Provision two clean, isolated Worktrunk worktrees at exact `head_sha` (`worktrunk`),
+one for each reviewer, never shared and never made by switching the primary
+checkout:
 
-## 3. Risk and Ponytail, the simplicity review: `pr-self-review`'s review contract
+```sh
+wt switch --create "pr-{N}-opus-review" --base "$head_sha" --no-cd
+wt switch --create "pr-{N}-neon-review" --base "$head_sha" --no-cd
+```
+
+## 2. Dual blind review
+
+Run `../pr-self-review/scripts/select_review_dimensions.py` once (review
+contract section 2), so both reviewers get the identical dimensions:
+
+- Standards: Matt Pocock's `code-review` smell baseline with `merge_base_sha` as
+  the fixed point, plus the repository's documented rules;
+- Spec: against the PR's linked issue or spec, given by path or fetched text so
+  no reviewer needs a tracker lookup;
+- Risk when the selector picks it; and
+- Ponytail, always and last.
+
+### Ponytail, the simplicity review
 
 Ponytail checks the PR for over-engineering only: what could be deleted or made
 smaller. It is named after the Ponytail plugin, recorded in
 [`dot-agents/skill-sources/ponytail.json`](../../skill-sources/ponytail.json), and
 "simplicity review" is another name for it. A request for only a simplicity
-review runs the Ponytail section alone, then drafts as below.
+review runs both cold sessions with only the Ponytail dimension, then drafts as
+below.
 
-Read
-[`../pr-self-review/references/review-contract.md`](../pr-self-review/references/review-contract.md).
-Run its dimension selector (section 2) to decide Risk. When Risk is selected, run the
-Risk section against the frozen head. Then run the Ponytail section, always,
-and last, after both of his reports have settled. Use its severity scale for
-every finding, and its finding bar (repeated below) for every finding from all
-four passes.
+### Launch both reviewers
 
-Do not merge or rerank findings across passes.
+Render the blind prompt twice into the state directory with outcome-only
+authorities (the PR description, the linked issue or spec, repository
+instructions): `opus-review-prompt.md` writing `review-opus.md`, and
+`neon-review-prompt.md` writing `review-neon.md`. Neither prompt carries the
+orchestrator's conversation, an earlier round, the other reviewer's output, or
+any SGG pre-review draft. Launch both:
+
+```sh
+RUNNER=../pr-self-review/scripts/dual_review_runner.py
+python3 "$RUNNER" launch --reviewer opus --worktree "$OPUS_WORKTREE" \
+  --prompt-file "$STATE_DIR/opus-review-prompt.md" \
+  --report-file "$STATE_DIR/review-opus.md" \
+  --identity-file "$STATE_DIR/opus-identity.json" --name "pr-{N}-opus-review"
+python3 "$RUNNER" launch --reviewer neon --worktree "$NEON_WORKTREE" \
+  --prompt-file "$STATE_DIR/neon-review-prompt.md" \
+  --report-file "$STATE_DIR/review-neon.md" \
+  --identity-file "$STATE_DIR/neon-identity.json" --name "pr-{N}-neon-review"
+```
+
+In Rex both open in the orchestrator's `"<caller tab> Background Agents"` tab;
+call `watch_background_agent` with each launch's returned arguments. Unattended
+runs without `REX_BLOCK` pass `--headless`. Don't read either report or pane
+until its watch settles. On a report missing at the end of a turn, send at most
+one short continuation turn (`dual_review_runner.py send`) and re-arm the watch;
+otherwise report `INCOMPLETE`. Close each pane with `dual_review_runner.py close`
+as soon as its report is admitted, release its watch, verify both review
+worktrees are clean, and remove them with `wt remove -D`.
+
+No silent downgrade: when Rex, Pi, either model route, or Claude capacity fails,
+stop and report the blocker. Never fall back to one reviewer, a review written
+by the orchestrator, or another provider.
+
+## 3. Consolidate and verify
+
+Re-read the remote PR head. If it moved during the review, report `STALE` and
+ask Bryan before rerunning on the new head.
+
+Merge `review-opus.md` and `review-neon.md` into one deduplicated ledger,
+`{state_dir}/consolidated-audit.md`, recording each lead's private provenance
+(`both`, `opus-only`, `neon-only`). Verify every contested, unique, or
+runtime-claiming lead independently: re-read the cited lines on `head_sha` and
+run the smallest discriminating check there. Classify each lead `confirmed`,
+`rejected`, or `unresolved`. Use the contract's severity scale for every
+finding, and its finding bar (repeated below) for every lead.
+
+Do not merge or rerank findings across dimensions, and never count agreement as
+a vote.
 
 ## Human-facing review draft
 
@@ -155,10 +223,17 @@ prescriptions before correction.
 
 ## Verification Checklist
 
-- [ ] PR head frozen and every link fixed on it
-- [ ] Standards and Spec came from Matt Pocock's `code-review`
+- [ ] PR head frozen, fresh per-head state directory, and every link fixed on it
+- [ ] Two fresh cold sessions (`claude-code/claude-opus-5-5`,
+      `google-ai-ultra/gemini-4-neon`) reviewed via `dual_review_runner.py`, each
+      in its own clean worktree, with identical dimensions and no shared context
+- [ ] No route failure was silently downgraded
+- [ ] Standards used Matt Pocock's `code-review` baseline plus repository rules
 - [ ] Risk classifier recorded; Risk ran when selected
 - [ ] Ponytail ran last and stayed narrow
+- [ ] Every lead in `consolidated-audit.md` has provenance and was verified
+- [ ] Both panes closed and review worktrees removed with `wt remove -D`
+- [ ] No model or dual-review provenance in publishable text
 - [ ] Every reported finding passed the finding bar
 - [ ] Human-facing draft has clickable PR and exact-head file/line links
 - [ ] Proposed event matches blocker status and review coverage

@@ -34,11 +34,10 @@ one-line change to a curation array.
 ## Curation
 
 `~/.agents/skills` is the **Shared** pool for Pi + Antigravity parity (34 portable
-dev, SGG, VPS, and life-ops skills); Pi adds the 4 Pi/Rex-specific orchestration
+dev, SGG, VPS, and life-ops skills); Pi adds the 3 Pi/Rex-specific orchestration
 workflows in `~/.pi/agent/skills` (`next-session`, `draw-it`,
-`coding-agent-handoff-supervision`, `multiagent-pr-review`), and Antigravity
-adds temporary Antigravity-only workflows in `~/.gemini/config/skills`
-(`dual-pr-review`). Personal knowledge
+`coding-agent-handoff-supervision`), and Antigravity keeps `dual-pr-review` in
+`~/.gemini/config/skills` for its sessions outside Rex. Personal knowledge
 lives in `~/second-brain/` (Forgejo Git), written through `vault-pkm` like any
 other vault, with `knowledge-capture` routing resting-point captures between it
 and workspace vaults.
@@ -46,7 +45,8 @@ and workspace vaults.
 Retired skills (`apple-notes-pkm`, `vault-capture`, `code-review`, `grilling`,
 `wayfinder`, `tdd`, `diagnosing-bugs`, `codebase-architecture`, `guided-learning`,
 `bot-planning`, `bot-reminders`, `rex`, `gamedev`, `obsidian`, `find-skills`,
-`superwhisper-meetings`, `weekly-planning`) are listed in
+`superwhisper-meetings`, `weekly-planning`, `hex-meeting-notes`,
+`multiagent-pr-review`) are listed in
 `RETIRED_SKILL_POOL_TARGETS` so the reconciler prunes any stale symlinks.
 
 The **single authoritative curation source** is the set of `*_SKILLS` Bash arrays

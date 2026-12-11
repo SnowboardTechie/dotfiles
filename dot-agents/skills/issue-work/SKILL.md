@@ -17,10 +17,10 @@ the issue repository and code in an isolated implementation worktree.
 The lean path is deliberate: the orchestrator leads and a Pi background agent implements, including
 single-loop changes, fixtures, harnesses, and tooling repairs. Investigate only
 unresolved questions, use one implementation context per bounded assignment,
-run independent orchestrator acceptance, batch corrections,
-and run full verification once when stable. For Bryan's SGG issue implementation,
-closeout then includes a verified draft PR and a fresh background agent final PR self-review;
-that required final gate is not a redundant pre-publication reviewer fan-out.
+accept through `pr-self-review`'s two blind cold reviewers (Claude Opus 5.5 and
+Gemini 4 Neon) with orchestrator verification, batch corrections, and run full
+verification once when stable. For Bryan's SGG issue implementation, closeout
+then includes a verified draft PR whose exact head has passed that dual review.
 
 ## Gates
 
@@ -88,11 +88,11 @@ Questions and corrections are not authorization. Record the authority mode in
 `progress.md` so resume does not invent or discard it.
 
 Track the complete delivery shape, not only the current phase. Bryan's established
-SGG issue-implementation closeout is orchestrator review → verified draft PR → fresh background agent final PR self-review → orchestrator validation of findings → resource cleanup.
+SGG issue-implementation closeout is dual-session review → verified draft PR → final dual-session PR self-review on the published head (or verified proof that head already passed it) → orchestrator validation of findings → resource cleanup.
 Apply it when Bryan authorizes working the issue or executing its approved
 implementation handoff; he need not restate the closeout steps each time. Record
 that workflow and its draft-PR authority at intake. A pushed branch, a completed
-background agent turn, and orchestrator review are intermediate states, not completion.
+background agent turn, and a passed pre-publication review are intermediate states, not completion.
 Explicit plan-only, prompt-only, no-publication, or other stopping instructions
 override this workflow; outside SGG preserve the ordinary publication gate.
 Preserve the global correction count through final review and do not infer merge,
@@ -450,37 +450,47 @@ Complete when repository roles and exact candidate match direct Git state.
 
 Load `pr-self-review` in `pre-pr` mode and pass
 `correction_passes_consumed` from the global progress counter. That workflow
-must continue from this value rather than initializing a new allowance. When a
-delegated background agent authored the candidate and the orchestrator did not edit it, review directly.
-The orchestrator is the independent acceptance context. Do not launch a generic
-fresh background agent reviewer in this pre-publication phase. Bryan's SGG final background agent
-review occurs after draft PR publication in Phase 5 and remains required.
+must continue from this value rather than initializing a new allowance.
 
-The orchestrator runs one integrated review through Standards, Spec, conditional Risk,
-and Ponytail, then performs the independent acceptance-criteria sweep. The
-review writes separate `review-standards.md`, `review-spec.md`, optional
-`review-risk.md`, required `review-ponytail.md`, `intent-checklist.json`, and
-`summary.md` for one exact candidate.
+`pr-self-review` always dispatches two fresh cold blind Pi sessions, whoever
+authored the candidate: Claude Opus 5.5 (`claude-code/claude-opus-5-5`) and
+Gemini 4 Neon (`google-ai-ultra/gemini-4-neon`), both at `high` thinking,
+through `dual_review_runner.py`, each in its own clean review worktree at
+`head_sha` and a fresh per-head state directory, and each watched with
+`watch_background_agent` (`--headless` in unattended runs). Neither sees
+`plan.md`, `impl-prompt.md`, correction briefs, this conversation, or the other
+reviewer. The orchestrator is the independent acceptance context for their
+leads: it never reviews alone and never substitutes one
+reviewer or another provider when a route fails: that is a hard stop.
+
+Each cold reviewer runs Standards, Spec, conditional Risk, and Ponytail in one
+integrated pass. The orchestrator consolidates both reports into
+`consolidated-audit.md`, independently verifies every contested, unique, or
+runtime-claiming lead, and performs the independent acceptance-criteria sweep.
+The review writes `review-opus.md`, `review-neon.md`, consolidated
+`review-standards.md`, `review-spec.md`, optional `review-risk.md`, required
+`review-ponytail.md`, `intent-checklist.json`, and `summary.md` for one exact
+candidate.
 
 When `correction_passes_consumed` is `0`, batch all validated blockers into the
 one normal correction for the original background agent, set the counter to `1`, then run
-one complete orchestrator rereview. When it is already `1`, the normal correction was
+one complete fresh cold dual rereview. When it is already `1`, the normal correction was
 consumed in Phase 3 and only the one conditional second correction remains.
 At `2`, no correction remains. There is never a third correction. Unresolved
 blockers stop publication.
 
-If the orchestrator authored or edited the candidate, use one independent delegated
-review context. For security, persistence, migration, protocol, concurrency,
+For security, persistence, migration, protocol, concurrency,
 public-contract, or deployment changes, add one targeted Risk reviewer after the
-ordinary orchestrator gate has stabilized the candidate. It reviews only that boundary.
+dual review has stabilized the candidate. It reviews only that boundary.
 
 During corrections run targeted checks. Run full repository verification once
 after the final candidate is stable: one full test run per PR, on the reviewed final head,
 before merge. The final review reads the background agent's targeted results, not a full test run. A candidate change invalidates current
-review artifacts; replace them during the required integrated rereview.
+review artifacts; replace them during the required fresh dual rereview.
 
 Complete when current artifacts, acceptance criteria, and final verification all
-match one exact candidate with ready Ship Readiness, and
+match one exact candidate with ready Ship Readiness, the final-head artifacts are
+in `{ISSUE_STATE_DIR}` (`pr-self-review`'s state-directory rule), and
 `pr-self-review/scripts/check_self_review.py --state-dir {ISSUE_STATE_DIR}
 --worktree {worktree} --base {base_sha}` exits 0.
 
@@ -516,23 +526,35 @@ delivery authority rather than demanding an exact `work <URL>` command token.
 Publish one draft PR under `ship`; draft publication is part of that established
 handoff workflow unless Bryan explicitly withheld it.
 
-After verifying the draft PR, start one fresh visible Pi background agent (Opus 5.5, medium thinking)
-for final `pr-self-review` in `pr-url` mode. Its prompt points the reviewer at the
-`pr-self-review` skill file (`SKILL.md`) to read in full and follow in `pr-url`
-mode, and supplies only the inputs that skill asks for: the exact PR/base/head/diff
-identity, accepted outcomes, existing verification artifacts, consumed global
-correction count, and the state directory to write into. The orchestrator never
-writes its own review brief in place of the skill. Its authority is read-only review,
-not edits or live GitHub review submission. Use existing verified full-test-run
-evidence instead of rerunning it unnecessarily. Capacity/transport failure is an
-incomplete final gate: report the blocker, never silently substitute another
-provider or declare the delivery complete.
+After verifying the draft PR, settle the final review on the published head:
+
+- **Unchanged since Phase 4:** when the PR's read-back head SHA equals the
+  `head_sha` that passed dual-session `pr-self-review` in Phase 4, nothing was
+  committed or rebased during publication, and a rerun of
+  `check_self_review.py --state-dir {ISSUE_STATE_DIR} --worktree {worktree}
+  --base {base_sha}` on that head still exits 0 (it recomputes `diff_sha256`
+  and the identity in `review-opus.md` and `review-neon.md`), that passing dual
+  review is the final review. Record the PR head, the matching `diff_sha256`,
+  and the verifier output in `progress.md`.
+- **Otherwise:** when the head changed, publication rewrote it, or the Phase 4
+  review was not dual-session on that exact head, the orchestrator runs final
+  `pr-self-review` in `pr-url` mode: it reads the `pr-self-review` skill file
+  (`SKILL.md`) in full and follows it, which dispatches two fresh cold
+  reviewers on the published head. Supply only the inputs that skill asks for:
+  the exact PR/base/head/diff identity, accepted outcomes, existing
+  verification artifacts, and consumed global correction count. The
+  orchestrator never writes its own review brief in place of the skill or the
+  blind review prompt. The reviewers' authority is read-only review, not edits
+  or live GitHub review submission. Use existing verified full-test-run evidence
+  instead of rerunning it unnecessarily. Capacity/transport failure is an
+  incomplete final gate: report the blocker, never silently substitute another
+  provider or one reviewer, or declare the delivery complete.
 
 The orchestrator reads and validates the final artifacts. Route only concrete in-scope blockers
 through the remaining bounded correction allowance; a candidate change requires
-fresh exact-candidate review/verification and PR-body synchronization. Preserve
-draft state. Close the reviewer promptly after collection when it has no concrete
-next turn, and verify resource absence. Verify hosted checks for the current head;
+a fresh exact-candidate dual review, verification, and PR-body synchronization. Preserve
+draft state. Close each reviewer pane promptly after its report is admitted, remove
+both review worktrees, and verify resource absence. Verify hosted checks for the current head;
 report pending/failed checks honestly rather than labeling them green.
 
 After readback, close the visible implementation pane (the Rex reference's
@@ -544,7 +566,7 @@ Send the terminal-completion notification from
 `references/matrix-attention-notifications.md` when that workflow was armed.
 
 Complete when the draft PR is remotely verifiable, the candidate SHA matches,
-Bryan's required final background agent review is collected and each finding has a resolution,
+the final dual-session review of that head is passed (verified unchanged or rerun) and each finding has a resolution,
 `check_self_review.py` exits 0 against the final review's state directory on the PR's
 current head, current verification is accurately recorded, and handoff-owned
 resources are closed. Only then is the PR reported to Bryan as ready to look at,
@@ -584,7 +606,7 @@ At terminal completion, write one machine-readable JSON object to
   "exploration_children": 0,
   "claude_prompts": 0,
   "correction_passes": 0,
-  "review_invocations": 1,
+  "review_invocations": 2,
   "targeted_risk_reviews": 0,
   "provider_capacity_start": null,
   "provider_capacity_end": null,
@@ -690,8 +712,9 @@ weaker review, or fabricated completion claim.
    exists.
 2. Letting the legacy single-loop router default override Bryan's standing Pi implementation role.
 3. Treating independent background agent issue sessions as a global concurrency conflict.
-4. Duplicating pre-publication acceptance through another generic reviewer.
-   This warning does not apply to the required post-draft-PR SGG final background agent review.
+4. Reviewing in the orchestrator's own context, launching one cold reviewer
+   instead of two, or rerunning the dual review on a published head that
+   `check_self_review.py` already proves unchanged.
 4b. Testing only the package you edited. Before the full test run, read the `on.pull_request.paths` of every
    workflow in `.github/workflows/` and run the local equivalent of each one the diff triggers; a
    sibling package's tests can hard-code the current contract (the Python SDK's
@@ -751,13 +774,13 @@ weaker review, or fabricated completion claim.
 - [ ] Background agent identity remained complete and unchanged
 - [ ] Orchestrator inspected actual bytes and ran targeted checks
 - [ ] Repository planning closeout completed
-- [ ] One independent integrated review and AC sweep completed
+- [ ] Two fresh cold blind reviewers (Claude Opus 5.5, Gemini 4 Neon) reviewed each candidate, and the orchestrator verified their leads and swept AC
 - [ ] Corrections stayed within one normal plus one conditional pass
 - [ ] Targeted Risk deepening ran only when required
 - [ ] Full verification ran once on the stable candidate
 - [ ] Review artifacts match exact candidate identity: `check_self_review.py` exited 0 before `ship` and again after the final review
 - [ ] Reviewable PR pushed and read back without a redundant approval
-- [ ] SGG closeout includes the collected fresh background agent final PR self-review, with the orchestrator's resolution of each finding
+- [ ] SGG closeout shows the published head passed dual-session review (verified unchanged or rerun in `pr-url` mode), with the orchestrator's resolution of each finding
 - [ ] No merge or unapproved issue/deployment mutation occurred
 - [ ] Background agent pane and watch were released
 - [ ] Private-repo issues worked are closed, or wait only on a named person's review or action
