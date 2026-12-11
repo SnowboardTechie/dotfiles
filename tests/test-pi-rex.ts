@@ -425,6 +425,7 @@ test("the Ollama namer is shown the reference and the formats", async () => {
 	let sent: any;
 	const fetchStub = (async (_url: string, init: any) => ((sent = JSON.parse(init.body)), { ok: true, json: async () => ({ message: { content: "{}" } }) })) as never;
 	await ollamaNamer({}, fetchStub)("fix it", "sgg", { label: "Issue 1389", title: "Update the protocol docs" });
+	assert.equal(sent.model, "qwen4-35b-a3b-obliterated:mxfp8");
 	assert.equal(sent.messages[1].content, "Directory: sgg\nReference: Issue 1389 — Update the protocol docs\n\nfix it");
 	assert.match(namerPrompt, /PR 1520 Search Filter Feedback/);
 	assert.match(namerPrompt, /not 'Review Feedback'/);

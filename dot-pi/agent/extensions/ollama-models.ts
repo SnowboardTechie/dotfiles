@@ -30,9 +30,19 @@ const COMPAT = {
 
 const MODEL_OVERRIDES = new Map<string, ModelOverride>([
   [
+    "qwen4-35b-a3b-obliterated:mxfp8",
+    {
+      name: "Qwen4 35B-A3B Obliterated MXFP8",
+      contextWindow: 1048576,
+      maxTokens: 16384,
+      input: ["text", "image"],
+      thinkingLevelMap: QWEN4_THINKING_LEVELS,
+    },
+  ],
+  [
     "ilsa/qwen4-35b-a3b-mxfp8:latest",
     {
-      name: "Qwen4 35B-A3B MXFP8",
+      name: "Qwen4 35B-A3B MXFP8 (Stock)",
       contextWindow: 1048576,
       maxTokens: 16384,
       input: ["text", "image"],
@@ -65,8 +75,12 @@ async function discoverModelIds(): Promise<string[]> {
 
 export default async function ollamaModels(pi: ExtensionAPI) {
   const discovered = await discoverModelIds();
+  const discoveredSet = new Set(discovered);
   const modelIds = discovered.length > 0
-    ? discovered
+    ? [
+        ...[...MODEL_OVERRIDES.keys()].filter((id) => discoveredSet.has(id)),
+        ...discovered.filter((id) => !MODEL_OVERRIDES.has(id)),
+      ]
     : [...MODEL_OVERRIDES.keys()];
 
   pi.registerProvider("ollama", {

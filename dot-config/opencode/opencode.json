@@ -33,8 +33,8 @@
         "baseURL": "http://100.121.238.48:11434/v1"
       },
       "models": {
-        "ilsa/qwen4-35b-a3b-mxfp8:latest": {
-          "name": "Qwen4 35B-A3B MXFP8",
+        "qwen4-35b-a3b-obliterated:mxfp8": {
+          "name": "Qwen4 35B-A3B Obliterated MXFP8",
           "limit": {
             "context": 65536,
             "output": 16384

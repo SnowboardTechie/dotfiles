@@ -10,8 +10,8 @@
       },
       "models": [
         {
-          "id": "ilsa/qwen4-35b-a3b-mxfp8:latest",
-          "name": "Studio Qwen4 35B-A3B MXFP8",
+          "id": "qwen4-35b-a3b-obliterated:mxfp8",
+          "name": "Studio Qwen4 35B-A3B Obliterated MXFP8",
           "reasoning": true,
           "input": ["text", "image"],
           "thinkingLevelMap": {
