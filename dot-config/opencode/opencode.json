@@ -36,7 +36,7 @@
         "qwen4-35b-a3b-obliterated:mxfp8": {
           "name": "Qwen4 35B-A3B Obliterated MXFP8",
           "limit": {
-            "context": 65536,
+            "context": 1048576,
             "output": 16384
           }
         }

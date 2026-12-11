@@ -2,7 +2,7 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
 const BASE_URL = "http://100.121.238.48:11434/v1";
 const DISCOVERY_TIMEOUT_MS = 1000;
-const DEFAULT_CONTEXT_WINDOW = 65536;
+const DEFAULT_CONTEXT_WINDOW = 1048576;
 const DEFAULT_MAX_TOKENS = 16384;
 
 const QWEN4_THINKING_LEVELS = {

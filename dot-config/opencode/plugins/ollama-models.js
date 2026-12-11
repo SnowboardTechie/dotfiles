@@ -1,6 +1,6 @@
 const DISCOVERY_TIMEOUT_MS = 1000;
 const DEFAULT_MODEL_LIMIT = {
-  context: 65536,
+  context: 1048576,
   output: 16384,
 };
 

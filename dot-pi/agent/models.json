@@ -26,7 +26,7 @@
           "compat": {
             "supportsReasoningEffort": true
           },
-          "contextWindow": 65536,
+          "contextWindow": 1048576,
           "maxTokens": 16384
         }
       ]
