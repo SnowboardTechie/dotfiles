@@ -113,10 +113,10 @@ directory, and both clean worktrees at `head_sha` are recorded.
      keeps `pi-rex` from renaming the shared session).
    - Model and thinking: `claude-code/claude-opus-5-5` at `--thinking high`.
    - Silence: `PI_PROGRAM_STATUS=0` (no Rex done/attention badge spam).
-   - Subscription routing: work subscription (`PI_CLAUDE_CODE_CONFIG_DIR` and
-     `CLAUDE_CONFIG_DIR` unset) for worktrees under `~/code/sgg/`, personal
-     (`~/.claude-personal`) elsewhere, gated via `claude-usage.sh --check-capacity`
-     on the 75% (5-hour) / 90% (weekly) capacity threshold.
+   - Claude login: the one default login (`PI_CLAUDE_CODE_CONFIG_DIR` and
+     `CLAUDE_CONFIG_DIR` unset) for every repository, gated via
+     `claude-usage.sh --check-capacity` on the 75% (5-hour) / 90% (weekly)
+     capacity threshold.
 3. **Arm the reactive waiter immediately** as a background command in
    Antigravity (`run_command` with `WaitMsBeforeAsync=500`,
    `NotificationTimeoutSeconds=900`):
@@ -228,7 +228,7 @@ criteria are swept, and the candidate head is still current.
 
 - [ ] Mode (`self-review` or `teammate-pr-review`) and five-field candidate frozen
 - [ ] Same deterministic dimensions given to both reviewers
-- [ ] Opus launched in `agy-reviews` at `claude-opus-5-5` / `high` thinking under the right subscription and capacity threshold
+- [ ] Opus launched in `agy-reviews` at `claude-opus-5-5` / `high` thinking under the capacity threshold
 - [ ] Both reviewers received outcome-only governing authorities (no task-by-task implementation recipes)
 - [ ] In `self-review` when the orchestrator planned/authored/committed the work, Antigravity ran in a fresh `self` subagent (`agy-review.md` written blind before opening `opus-review.md`)
 - [ ] Both reports read the complete diff, ran checks on `head_sha`, and list every changed path in `reviewed_paths`

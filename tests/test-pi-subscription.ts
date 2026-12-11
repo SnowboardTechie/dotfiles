@@ -24,7 +24,6 @@ test("reads unifiedWindows from the claude-code rate-limit diagnostic", () => {
 test("shows five-hour and weekly usage with reset times, and the sent time to the second", () => {
 	const now = at(14, 3, 27);
 	const text = footerText({
-		subscription: "work",
 		usage: {
 			five_hour: { utilization: 0.123, resetsAt: at(17, 0) / 1000 },
 			seven_day: { utilization: 0.01, resetsAt: at(9, 0, 0, 20) / 1000 },
@@ -32,16 +31,16 @@ test("shows five-hour and weekly usage with reset times, and the sent time to th
 		sentAt: now,
 		now,
 	});
-	assert.equal(text, "subscription: work · 5h 12% ↻17:00 · week 1% ↻Fri 09:00 · sent 14:03:27");
+	assert.equal(text, "5h 12% ↻17:00 · week 1% ↻Fri 09:00 · sent 14:03:27");
 });
 
 test("a plan without a five-hour window shows only the week", () => {
 	const now = at(10, 0);
-	const text = footerText({ subscription: "personal", usage: { seven_day: { utilization: 0.15, resetsAt: at(12, 0) / 1000 } }, now });
-	assert.equal(text, "subscription: personal · week 15% ↻12:00");
+	const text = footerText({ usage: { seven_day: { utilization: 0.15, resetsAt: at(12, 0) / 1000 } }, now });
+	assert.equal(text, "week 15% ↻12:00");
 });
 
-test("without a personal login the name is left out but usage and time still show", () => {
+test("the sent time shows without usage, and nothing shows before either", () => {
 	assert.equal(footerText({ sentAt: at(8, 5, 9) }), "sent 08:05:09");
 	assert.equal(footerText({}), undefined);
 	assert.equal(clock(at(23, 59, 1)), "23:59:01");
@@ -69,4 +68,9 @@ test("the extension updates the footer on user messages and claude-code replies"
 	assert.match(statuses.at(-1)!, /week 50%/);
 	await handlers.message_end({ message: rateLimit({ five_hour: { utilization: 0.2 }, seven_day: { utilization: 0.6 } }) }, ctx);
 	assert.match(statuses.at(-1)!, /5h 20% · week 60% · sent 09:30:45$/);
+});
+
+test("the footer never names a subscription", () => {
+	const text = footerText({ usage: { seven_day: { utilization: 0.1 } }, sentAt: at(9, 0) });
+	assert.doesNotMatch(text!, /subscription|personal|work/);
 });

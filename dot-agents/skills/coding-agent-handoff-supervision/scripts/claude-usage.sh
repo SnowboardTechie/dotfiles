@@ -32,8 +32,8 @@ usage_unavailable() {
 command -v jq >/dev/null 2>&1 || usage_unavailable
 command -v curl >/dev/null 2>&1 || usage_unavailable
 
-# Follows CLAUDE_CONFIG_DIR, as Claude Code does: unset reads the default login (on Studio,
-# the work subscription); CLAUDE_CONFIG_DIR=~/.claude-personal reads the personal subscription. An
+# Follows CLAUDE_CONFIG_DIR, as Claude Code does: unset reads the default login, the only one
+# Bryan uses (the personal subscription was retired 2026-12). An
 # explicit directory's Keychain item is suffixed with the first 8 hex of sha256(path).
 CONFIG_DIR="${CLAUDE_CONFIG_DIR:-}"
 KEYCHAIN_SERVICE="Claude Code-credentials"

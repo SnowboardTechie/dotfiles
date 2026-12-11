@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Tests the `pi` subscription wrapper in dot-config/shell/aliases.sh under bash and zsh.
-# A fake `pi` on PATH prints the subscription variable it received. Temporary HOMEs only.
+# Proves dot-config/shell/aliases.sh routes no Claude subscription: under bash and zsh, `pi`,
+# `claude` and `hermes` are never shell functions and `pi` gets no config dir, in any directory,
+# even with a ~/.claude-personal left behind. A fake `pi` prints what it received. Temporary HOMEs only.
 
 set -u
 
@@ -61,6 +62,10 @@ for sh in bash zsh; do
         "subscription=unset args=-p hello" "$(run "$sh" "$H" "$H/code/other" CLAUDE_CONFIG_DIR=/y)"
     check "$sh: no personal login, no wrapper" \
         "subscription=unset args=-p hello" "$(run "$sh" "$NOPERS" "$NOPERS/code/other")"
+    for fn in pi claude hermes claude-personal; do
+        check "$sh: $fn is not a shell function or alias" "none" \
+            "$(env -i PATH="$TMP/bin:/usr/bin:/bin" HOME="$H" "$sh" "$(shell_opts "$sh")" -c 'source "$1"; if alias "$2" >/dev/null 2>&1 || [ "$(type -t "$2" 2>/dev/null || whence -w "$2" 2>/dev/null | cut -d" " -f2)" = function ]; then echo defined; else echo none; fi' _ "$ALIASES" "$fn" 2>/dev/null)"
+    done
     check "$sh: command pi bypasses the wrapper" \
         "subscription=unset args=" "$(env -i PATH="$TMP/bin:/usr/bin:/bin" HOME="$H" "$sh" "$(shell_opts "$sh")" -c 'source "$1" && cd "$2" && command pi' _ "$ALIASES" "$H/code/other" 2>/dev/null)"
 done

@@ -43,7 +43,6 @@ python3 "$S" launch --agent pi --prompt-file "$TMPDIR/next-session-<name>.md" --
 - `--cwd`: only when the next session belongs in another directory.
 - `--focus`: only if Bryan asks (default keeps focus here so he reads the final report).
 - `--model <provider/model>` and `--thinking <level>`: override Pi defaults if needed.
-- `--subscription personal|work`: selects Claude subscription config if needed (`work` unsets `PI_CLAUDE_CODE_CONFIG_DIR`).
 - `--fork <session.jsonl>`: start on a copy of that Pi session instead of a fresh one (`--prompt-file` optional; used by `/split` and `/split-fork` in `dot-pi/agent/extensions/pi-split.ts`).
 
 The helper reads `REX_BLOCK` and `REX_SESSION` (`dot-agents/lib/terminal_host.py`). Never scrape `ps eww` for Rex variables (`REX_BIN_DIR` contains spaces). If the split succeeds but the start fails, leave the new pane open and print the manual command rather than splitting a second pane.

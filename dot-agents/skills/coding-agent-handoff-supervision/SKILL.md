@@ -54,8 +54,7 @@ when that changes the work or a required project/permission is genuinely unknown
 Implementation still needs the governing issue/approved plan and the role,
 acceptance, correction, capacity and cleanup rules below. The default background agent,
 for either orchestrator and every role, is a visible Pi background agent on
-`claude-code/claude-opus-5-5` with medium thinking, its subscription following the
-worktree.
+`claude-code/claude-opus-5-5` with medium thinking on the one Claude login.
 Bryan's explicit harness selection overrides this
 policy. Do not expand a simple question into an audit: keep the assignment and
 verification proportional to the requested answer.
@@ -284,9 +283,8 @@ After the start, the orchestrator computes Git identity and records, once:
 - `background_agent_worktree_identity`.
 
 Check the capacity limit live before the pane is created. A Pi background agent on
-`claude-code/...` spends a Claude subscription, so the check reads the subscription it uses:
-`CLAUDE_CONFIG_DIR` set to the background agent's `PI_CLAUDE_CODE_CONFIG_DIR`, unset for the
-work subscription. Any nonzero
+`claude-code/...` spends the Claude subscription, so the check reads it with
+`CLAUDE_CONFIG_DIR` unset (there is one Claude login). Any nonzero
 capacity result stops before a provider turn. An empty capacity reading is a stop, never a pass.
 
 **Bryan's usage threshold depends on the usage window the check reads: 75% consumed

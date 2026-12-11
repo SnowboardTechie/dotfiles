@@ -1,28 +1,13 @@
-// Shows which Claude subscription pays for this Pi session's claude-code turns.
-// The `pi` wrapper in dot-config/shell/aliases.sh sets PI_CLAUDE_CODE_CONFIG_DIR to the
-// personal plan outside ~/code/sgg; pi-claude-code passes it on as CLAUDE_CONFIG_DIR.
-// Unset means Claude Code's default login (the work subscription).
-//   footer: "subscription: personal · 5h 12% ↻17:00 · week 15% ↻Fri 09:00 · sent 14:03:27"
+// Shows the Claude plan's usage and when the last message was sent, in the footer.
+// There is one Claude login: Claude Code's default (~/.claude). Nothing here picks or names a
+// subscription; the personal subscription and its ~/.claude-personal login were retired in 2026-12.
+//   footer: "5h 12% ↻17:00 · week 15% ↻Fri 09:00 · sent 14:03:27"
 //     The usage comes from the `claude-code.rate-limit` diagnostic pi-claude-code puts on each
 //     assistant message (Claude Code's rate_limit_event, unifiedWindows), so it appears after the
-//     first claude-code reply (or from the resumed history) and follows whichever plan answered. A plan without a five-hour
-//     window (the personal one, 2026-11-17) shows only the week. "sent" is when the last user
-//     message was sent, local time to the second.
-//   /subscription:  the subscription plus the account Claude Code reports for it
-import { existsSync } from "node:fs";
-import { homedir } from "node:os";
-import { join } from "node:path";
+//     first claude-code reply (or from the resumed history). A plan without a five-hour window
+//     shows only the week. "sent" is when the last user message was sent, local time to the second.
+//   /subscription:  the account Claude Code reports for the login
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-
-export function subscriptionConfigDir(env: NodeJS.ProcessEnv = process.env): string | undefined {
-	return env.PI_CLAUDE_CODE_CONFIG_DIR || env.CLAUDE_CONFIG_DIR || undefined;
-}
-
-export function subscriptionName(configDir: string | undefined, home = homedir()): string {
-	if (!configDir || configDir.replace(/\/+$/, "") === join(home, ".claude")) return "work";
-	if (configDir.replace(/\/+$/, "") === join(home, ".claude-personal")) return "personal";
-	return configDir;
-}
 
 type Window = { utilization?: number; resetsAt?: number };
 export type Usage = Record<string, Window>;
@@ -58,10 +43,9 @@ function windowLabel(label: string, w: Window | undefined, now: number): string 
 	return typeof w.resetsAt === "number" ? `${pct} ↻${resetLabel(w.resetsAt, now)}` : pct;
 }
 
-export function footerText(parts: { subscription?: string; usage?: Usage; sentAt?: number; now?: number }): string | undefined {
+export function footerText(parts: { usage?: Usage; sentAt?: number; now?: number }): string | undefined {
 	const now = parts.now ?? Date.now();
 	const out: string[] = [];
-	if (parts.subscription) out.push(`subscription: ${parts.subscription}`);
 	if (parts.usage) {
 		for (const [key, label] of [["five_hour", "5h"], ["seven_day", "week"]] as const) {
 			const text = windowLabel(label, parts.usage[key], now);
@@ -73,20 +57,15 @@ export function footerText(parts: { subscription?: string; usage?: Usage; sentAt
 }
 
 export default function (pi: ExtensionAPI) {
-	const dir = subscriptionConfigDir();
-	const name = subscriptionName(dir);
-	// Machines without the personal login have one subscription; leave its name out there.
-	const shown = existsSync(join(homedir(), ".claude-personal")) ? name : undefined;
 	let usage: Usage | undefined;
 	let sentAt: number | undefined;
 
 	const render = (ctx: { hasUI: boolean; ui: { setStatus(key: string, text: string | undefined): void } }) => {
-		if (ctx.hasUI) ctx.ui.setStatus("subscription", footerText({ subscription: shown, usage, sentAt }));
+		if (ctx.hasUI) ctx.ui.setStatus("subscription", footerText({ usage, sentAt }));
 	};
 
 	pi.on("session_start", async (_event, ctx) => {
-		// A resumed session: the last user message's time and the last usage seen. The wrapper picks
-		// the plan by directory, so a resume normally reaches the same plan; the next reply corrects it.
+		// A resumed session: the last user message's time and the last usage seen.
 		usage = undefined;
 		sentAt = undefined;
 		for (const entry of ctx.sessionManager.getBranch() as any[]) {
@@ -114,11 +93,11 @@ export default function (pi: ExtensionAPI) {
 	});
 
 	pi.registerCommand("subscription", {
-		description: "Show which Claude subscription this session uses",
+		description: "Show the Claude account this session uses",
 		handler: async (_args, ctx) => {
 			const env = { ...process.env };
-			if (dir) env.CLAUDE_CONFIG_DIR = dir;
-			else delete env.CLAUDE_CONFIG_DIR;
+			delete env.CLAUDE_CONFIG_DIR;
+			delete env.PI_CLAUDE_CODE_CONFIG_DIR;
 			let account = "account unknown";
 			try {
 				const { execFileSync } = await import("node:child_process");
@@ -133,7 +112,7 @@ export default function (pi: ExtensionAPI) {
 			} catch (err) {
 				account = `claude auth status failed: ${(err as Error).message.split("\n")[0]}`;
 			}
-			const line = `Subscription: ${name} (${dir ?? "default login"}); ${account}`;
+			const line = `Claude: ${account}`;
 			if (ctx.hasUI) ctx.ui.notify(line, "info");
 			else console.log(line);
 		},

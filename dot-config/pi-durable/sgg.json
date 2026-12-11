@@ -39,13 +39,6 @@
     "subscriptions": [
       {
         "id": "work"
-      },
-      {
-        "id": "personal",
-        "usage_thresholds": {
-          "five_hour": 50,
-          "weekly": 50
-        }
       }
     ]
   },

@@ -31,43 +31,6 @@ fi
 if command -v fzf >/dev/null 2>&1; then
   alias fman="compgen -c | fzf | xargs man"
 fi
-# Studio-only Claude agent view for Hermes-managed background sessions.
-if command -v scutil >/dev/null 2>&1; then
-  _local_hostname="$(scutil --get LocalHostName 2>/dev/null)"
-else
-  _local_hostname="$(hostname -s 2>/dev/null)"
-fi
-if [[ "$_local_hostname" == "Bryans-Mac-Studio" ]] && command -v claude >/dev/null 2>&1; then
-  alias hermes-claude='CLAUDE_CONFIG_DIR="$HOME/.hermes/claude-code-worker" claude agents'
-fi
-if [[ "$_local_hostname" == "Bryans-Mac-Studio" ]] && command -v hermes >/dev/null 2>&1; then
-  # Work sessions under ~/code/sgg open the sgg profile (work subscription); everywhere
-  # else Hermes keeps its default profile (personal). Only chat-style starts are routed:
-  # no subcommand, a leading flag or `chat`, and no explicit profile or HERMES_HOME.
-  hermes() {
-    local _arg _route=1
-    case "$PWD/" in
-      "$HOME/code/sgg/"*) ;;
-      *) _route=0 ;;
-    esac
-    [[ -n "$HERMES_HOME" ]] && _route=0
-    case "${1:-}" in
-      ""|-*|chat) ;;
-      *) _route=0 ;;
-    esac
-    for _arg in "$@"; do
-      case "$_arg" in
-        -p|--profile|--profile=*) _route=0 ;;
-      esac
-    done
-    if [[ $_route -eq 1 ]]; then
-      command hermes -p sgg "$@"
-    else
-      command hermes "$@"
-    fi
-  }
-fi
-unset _local_hostname
 # `pi-update` updates Pi and its installed packages (`pi update --all`, which is
 # `pi update` and `pi update --extensions` in one), then restarts every running
 # pi-bots bot so it loads the new install. A Pi left running across an update still
@@ -192,7 +155,7 @@ if [[ -d "$HOME/code/sgg/HHS/simpler-grants-protocol" ]]; then
 fi
 if [[ -d "$HOME/second-brain" ]]; then
   # Opens Pi in the vault, the only thing done there. The subshell keeps the
-  # caller's directory, and the pi() wrapper above picks the personal subscription.
+  # caller's directory.
   # `|| true`: with no such alias, unalias fails, and that would end a shell sourcing this under `set -e`.
   unalias second-brain 2>/dev/null || true
   second-brain() { (cd ~/second-brain && pi "$@"); }

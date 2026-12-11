@@ -63,7 +63,7 @@ class RexAgentSessionsTest(unittest.TestCase):
         self.rex.chmod(0o755)
         self.state = self.tmp / "rex-state.json"
         # Agent registries, keyed by PID, exactly where each agent writes them.
-        sessions = self.home / ".claude-personal/sessions"
+        sessions = self.home / ".claude-other/sessions"
         sessions.mkdir(parents=True)
         (sessions / "101.json").write_text(json.dumps({"pid": 101, "sessionId": "claude-abc", "cwd": "/repo/a"}))
         hermes = self.home / ".hermes/profiles/sgg/runtime"
@@ -107,7 +107,7 @@ class RexAgentSessionsTest(unittest.TestCase):
         self.run_tool("restore")
         typed = {b: text for kind, b, text in self.rex_state()["sent"] if kind == "send"}
         self.assertEqual(typed, {
-            "b1": "cd -- /repo/a && CLAUDE_CONFIG_DIR=" + str(self.home / ".claude-personal")
+            "b1": "cd -- /repo/a && CLAUDE_CONFIG_DIR=" + str(self.home / ".claude-other")
                   + " command claude --resume claude-abc",
             "b2": "cd -- /repo/b && command hermes -p sgg --resume local-hermes-1",
             "b3": "cd -- /repo/c && command pi --session '/s/pi one.jsonl'",

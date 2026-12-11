@@ -167,54 +167,8 @@ def find_usage_script(env: Mapping[str, str] | None = None) -> tuple[Path | None
     return None, f"claude-usage.sh not found at {sibling} or {fallback}"
 
 
-def _path_is_under(child: Path, root: Path) -> bool:
-    try:
-        child.relative_to(root)
-        return True
-    except ValueError:
-        return False
-
-
-def resolve_subscription(
-    worktree: Path | None,
-    requested: str = "auto",
-    env: Mapping[str, str] | None = None,
-) -> tuple[str, Path | None]:
-    """Return (subscription_name, claude_config_dir_or_none).
-
-    SGG worktrees under ~/code/sgg use Bryan's work subscription (config dir unset);
-    all other repositories use the personal subscription (~/.claude-personal).
-    """
-    env = os.environ if env is None else env
-    home = Path(env.get("HOME") or Path.home())
-    personal_dir = home / ".claude-personal"
-
-    if requested == "work":
-        return "work", None
-    if requested == "personal":
-        return "personal", personal_dir
-    if worktree is None:
-        return "personal", personal_dir
-
-    sgg_root_raw = Path(env.get("DUAL_PR_REVIEW_SGG_ROOT") or (home / "code" / "sgg")).expanduser()
-    wt_expanded = worktree.expanduser()
-    # Normalize lexical `..` segments before comparing so `~/code/sgg/../other` never matches `sgg`.
-    candidates = [
-        (Path(os.path.abspath(str(wt_expanded))), Path(os.path.abspath(str(sgg_root_raw)))),
-    ]
-    try:
-        candidates.append((wt_expanded.resolve(), sgg_root_raw.resolve()))
-    except OSError:
-        pass
-    for wt_path, root_path in candidates:
-        if _path_is_under(wt_path, root_path):
-            return "work", None
-    return "personal", personal_dir
-
-
 def check_capacity(
     usage_script: Path,
-    claude_config_dir: Path | None,
     env: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
     """Run `claude-usage.sh --check-capacity` and enforce 75% (5h) / 90% (weekly).
@@ -222,11 +176,10 @@ def check_capacity(
     Always passes `--check-capacity` so stale render-mode cache never fails open
     when live network or Keychain access is unavailable.
     """
+    # There is one Claude login (Claude Code's default); never point the check at another config dir.
     run_env = dict(os.environ if env is None else env)
-    if claude_config_dir is None:
-        run_env.pop("CLAUDE_CONFIG_DIR", None)
-    else:
-        run_env["CLAUDE_CONFIG_DIR"] = str(claude_config_dir)
+    run_env.pop("CLAUDE_CONFIG_DIR", None)
+    run_env.pop("PI_CLAUDE_CODE_CONFIG_DIR", None)
 
     try:
         done = subprocess.run(
@@ -582,12 +535,10 @@ def cmd_doctor(args: argparse.Namespace) -> int:
             rex_reachable = True
             session_id = sid
 
-    worktree = Path(args.worktree) if args.worktree else None
-    subscription, config_dir = resolve_subscription(worktree, args.subscription)
     capacity = None
     if args.check_capacity:
         if usage_script:
-            capacity = check_capacity(usage_script, config_dir)
+            capacity = check_capacity(usage_script)
             if not capacity.get("ok"):
                 problems.append(capacity.get("error", "capacity check failed"))
         else:
@@ -605,7 +556,6 @@ def cmd_doctor(args: argparse.Namespace) -> int:
             "session_id": session_id,
             "default_model": DEFAULT_MODEL,
             "default_thinking": DEFAULT_THINKING,
-            "subscription": subscription,
             "capacity": capacity,
             "problems": problems,
         },
@@ -651,44 +601,32 @@ def cmd_launch(args: argparse.Namespace) -> int:
     if pi_err or not pi_bin:
         return emit({"ok": False, "error": pi_err or "pi not found"}, 1)
 
-    subscription, config_dir = resolve_subscription(worktree_raw, args.subscription)
-
     capacity: dict[str, Any] = {"ok": True, "skipped": True}
     if not args.skip_capacity_check:
         usage_script, usage_err = find_usage_script()
         if usage_err or not usage_script:
             return emit({"ok": False, "error": usage_err or "claude-usage.sh not found"}, 1)
-        capacity = check_capacity(usage_script, config_dir)
+        capacity = check_capacity(usage_script)
         if not capacity.get("ok"):
             return emit(
                 {
                     "ok": False,
                     "error": capacity.get("error", "capacity check failed"),
-                    "subscription": subscription,
                     "capacity": capacity,
                 },
                 1,
             )
 
     pi_session_id = str(uuid.uuid4())
-    if config_dir is None:
-        env_prefix = [
-            "env",
-            "-u",
-            "PI_CLAUDE_CODE_CONFIG_DIR",
-            "-u",
-            "CLAUDE_CONFIG_DIR",
-            "PI_PROGRAM_STATUS=0",
-            "PI_REX_NO_RENAME=1",
-        ]
-    else:
-        env_prefix = [
-            "env",
-            f"PI_CLAUDE_CODE_CONFIG_DIR={config_dir}",
-            f"CLAUDE_CONFIG_DIR={config_dir}",
-            "PI_PROGRAM_STATUS=0",
-            "PI_REX_NO_RENAME=1",
-        ]
+    env_prefix = [
+        "env",
+        "-u",
+        "PI_CLAUDE_CODE_CONFIG_DIR",
+        "-u",
+        "CLAUDE_CONFIG_DIR",
+        "PI_PROGRAM_STATUS=0",
+        "PI_REX_NO_RENAME=1",
+    ]
 
     agent_cmd = [
         *env_prefix,
@@ -718,7 +656,6 @@ def cmd_launch(args: argparse.Namespace) -> int:
                 "rex_session_label": args.session,
                 "rex_session_id": existing_sid,
                 "rex_window_label": args.tab,
-                "subscription": subscription,
                 "model": args.model,
                 "thinking": args.thinking,
                 "capacity": capacity,
@@ -769,7 +706,6 @@ def cmd_launch(args: argparse.Namespace) -> int:
         "kind": "pi",
         "model": args.model,
         "thinking": args.thinking,
-        "subscription": subscription,
         "pi_session_id": pi_session_id,
         "transcript": "",
         "worktree": str(worktree),
@@ -1177,8 +1113,6 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_doc = sub.add_parser("doctor", help="verify rex, pi, claude-usage.sh, and optional capacity")
     p_doc.add_argument("--session", default=DEFAULT_SESSION, help=f"shared Rex session label (default: {DEFAULT_SESSION})")
-    p_doc.add_argument("--worktree", help="optional worktree path to check subscription routing")
-    p_doc.add_argument("--subscription", choices=("auto", "work", "personal"), default="auto")
     p_doc.add_argument("--check-capacity", action="store_true", help="also check live Claude subscription capacity")
 
     p_launch = sub.add_parser("launch", help="start an Opus Pi reviewer in a tab of the shared Rex session")
@@ -1191,7 +1125,6 @@ def build_parser() -> argparse.ArgumentParser:
     p_launch.add_argument("--session", default=DEFAULT_SESSION, help=f"shared Rex session label (default: {DEFAULT_SESSION})")
     p_launch.add_argument("--model", default=DEFAULT_MODEL, help=f"Pi model ID (default: {DEFAULT_MODEL})")
     p_launch.add_argument("--thinking", choices=THINKING_LEVELS, default=DEFAULT_THINKING, help=f"Pi thinking level (default: {DEFAULT_THINKING})")
-    p_launch.add_argument("--subscription", choices=("auto", "work", "personal"), default="auto")
     p_launch.add_argument("--dry-run", action="store_true", help="print planned command without launching")
     p_launch.add_argument("--skip-capacity-check", action="store_true", help="skip claude-usage.sh check")
     p_launch.add_argument("--force", action="store_true", help="allow overwriting an existing identity file")

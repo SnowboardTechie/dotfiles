@@ -56,18 +56,14 @@ start, never from a cached layout:
 ```sh
 S=<issue state directory>; W=<worktree>; NAME=<agent name, e.g. sgg-278-layout>
 SK=~/code/dotfiles/dot-agents/skills/coding-agent-handoff-supervision
-# Who pays follows the worktree (Bryan, 2026-11-03): SGG repos under ~/code/sgg use the
-# work subscription (the default login); everything else, durable-pi-workspace included, the
-# personal subscription in ~/.claude-personal.
-case "$W/" in "$HOME/code/sgg/"*) CCD= ;; *) CCD="$HOME/.claude-personal" ;; esac
-usage=$(env ${CCD:+CLAUDE_CONFIG_DIR="$CCD"} "$SK/scripts/claude-usage.sh")
+# One Claude login everywhere (the default; the personal subscription was retired 2026-12).
+usage=$(env -u CLAUDE_CONFIG_DIR "$SK/scripts/claude-usage.sh")
 cap=$(printf %s "$usage" | grep -oE '[0-9]+%' | head -1 | tr -d %)
 # The usage threshold is 75% of a 5-hour usage window and 90% of a weekly one (Bryan, 2026-11-14).
 case "$usage" in *weekly*) threshold=90 ;; *) threshold=75 ;; esac
 [ -n "$cap" ] && [ "$cap" -lt "$threshold" ] || { echo "capacity $cap (usage threshold $threshold): stop"; exit 1; }
 UUID=$(uuidgen | tr A-Z a-z)
-if [ -n "$CCD" ]; then SUBSCRIPTION=(env PI_CLAUDE_CODE_CONFIG_DIR="$CCD"); else SUBSCRIPTION=(env -u PI_CLAUDE_CODE_CONFIG_DIR); fi
-AGENT=("${SUBSCRIPTION[@]}" PI_PROGRAM_STATUS=0 pi --name "$NAME" --session-id "$UUID"
+AGENT=(env -u PI_CLAUDE_CODE_CONFIG_DIR -u CLAUDE_CONFIG_DIR PI_PROGRAM_STATUS=0 pi --name "$NAME" --session-id "$UUID"
   --model claude-code/claude-opus-5-5 --thinking medium "@$S/<workstream>-prompt.md")
 PANE=$("$REX" window ls -s "$REX_SESSION" --json |
   python3 "$SK/scripts/rex_background_agent_pane.py" --caller-block "$REX_BLOCK")
@@ -102,7 +98,7 @@ background agent removes the tab.
   `~/.pi/agent/sessions/--<worktree path with / as ->--/<time>_<UUID>.jsonl`;
   find it with `ls ~/.pi/agent/sessions/*/*_"$UUID".jsonl` once `capture` shows
   the turn running, and don't let a `set -e` script abort before the identity
-  record is written. `pi --session "$UUID"` in the worktree, with the same subscription,
+  record is written. `pi --session "$UUID"` in the worktree
   reopens it later.
 - **Pi has no approval gate.** It runs every tool call, so a background agent's limits
   are the assignment's prohibitions only. That fits work in Bryan's own
@@ -120,8 +116,8 @@ background agent removes the tab.
   2026-11-10).
 - `--focus=false` keeps Bryan's focus; `--keep-open` keeps the pane readable
   after Pi exits. Record `background_agent_rex_window` as the "Background Agents" tab.
-- The background agent spends the Claude subscription its `PI_CLAUDE_CODE_CONFIG_DIR` names, so
-  the capacity check reads that subscription. An empty capacity reading is a stop, never a pass. The usage line reports
+- The background agent spends the one Claude subscription, so the capacity check reads
+  it. An empty capacity reading is a stop, never a pass. The usage line reports
   the 5-hour usage window when the subscription has one (e.g. `<icon> 72% ↻1:11`) and the
   weekly one when it doesn't (e.g. `<icon> 25% weekly ↻6d 3h`). Either way
   the first `NN%` is the utilization. The line begins with a non-ASCII icon,
@@ -139,7 +135,7 @@ background agent removes the tab.
 Then write `<workstream>-background-agent-identity.json` yourself: `background_agent_surface: "rex"`,
 `background_agent_name`, `background_agent_pane_id` (the new pane's ID from
 `.block_ids[0]`), `background_agent_rex_session`, `background_agent_rex_window`, `background_agent_kind:
-"pi"`, model, thinking level, subscription, `background_agent_session_id` (the UUID, after
+"pi"`, model, thinking level, `background_agent_session_id` (the UUID, after
 checking the `.jsonl` exists), `background_agent_transcript` (its path),
 `background_agent_worktree_identity` (branch, git common dir, root),
 `capacity_start_percent`, `closed: false`. Use a fresh path: never overwrite an
@@ -149,11 +145,11 @@ existing identity record, including a closed one.
 
 **A Claude background agent** keeps the same placement, capacity limit and identity record, with
 this command; its transcript lands at
-`${CCD:-~/.claude}/projects/<worktree path with / and . as ->/<UUID>.jsonl`
+`~/.claude/projects/<worktree path with / and . as ->/<UUID>.jsonl`
 (about 20 s after start), and `rex_wait.sh` reads it too:
 
 ```sh
-AGENT=(env ${CCD:+CLAUDE_CONFIG_DIR="$CCD"} CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1
+AGENT=(env -u CLAUDE_CONFIG_DIR CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1
   claude --permission-mode auto --model claude-opus-5-5 --effort medium
   --name "$NAME" --session-id "$UUID" "$(cat "$S/<workstream>-prompt.md")")
 ```
@@ -288,8 +284,7 @@ pane, then confirm it is gone:
 ```
 
 Mark the identity record `closed: true` with the end capacity. The transcript
-stays at its path; `pi --session <UUID>` in the worktree, with the background agent's
-subscription, reopens it later. (A Claude background agent exits with `/exit` instead.)
+stays at its path; `pi --session <UUID>` in the worktree reopens it later. (A Claude background agent exits with `/exit` instead.)
 
 ## What this does not give you
 

@@ -7,13 +7,6 @@
       "kind": "work",
       "provider": "claude",
       "usage_thresholds": { "five_hour": 90, "weekly": 90 }
-    },
-    {
-      "id": "personal",
-      "account": "Bryan's personal subscription",
-      "kind": "personal",
-      "provider": "claude",
-      "usage_thresholds": { "five_hour": 90, "weekly": 90 }
     }
   ]
 }

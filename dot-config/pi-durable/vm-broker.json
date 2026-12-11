@@ -20,7 +20,7 @@
     ]
   },
   "model": {
-    "subscription": "personal"
+    "subscription": "work"
   },
   "forgejo_proxy": {
     "repo": "bryan/durable-pi-workspace"

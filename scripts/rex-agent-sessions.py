@@ -12,7 +12,7 @@ running in them are gone. This tool closes that gap.
   status    Print the saved snapshot.
 
 Session discovery is read-only and keyed by the agent's PID:
-  Claude Code  <config dir>/sessions/<pid>.json        (~/.claude, ~/.claude-personal, ...)
+  Claude Code  <config dir>/sessions/<pid>.json        (~/.claude, or any CLAUDE_CONFIG_DIR)
   Hermes       ~/.hermes[/profiles/<p>]/runtime/active_sessions.json
   Pi           ~/.pi/agent/runtime/rex-agent-sessions/<pid>.json, written by
                dot-pi/agent/extensions/rex-agent-sessions.ts

@@ -338,21 +338,16 @@ class RexOpusReviewHelperTest(unittest.TestCase):
         self.assertTrue(done.stdout.strip(), f"empty stdout (rc={done.returncode}, stderr={done.stderr!r})")
         return done.returncode, json.loads(done.stdout)
 
-    def test_doctor_happy_path_traversal_and_gui_app_rejection(self) -> None:
-        rc, out = self.run_helper("doctor", "--worktree", str(self.sgg_wt), "--check-capacity")
+    def test_doctor_happy_path_one_login_and_gui_app_rejection(self) -> None:
+        rc, out = self.run_helper("doctor", "--check-capacity", env_extra={"CLAUDE_CONFIG_DIR": "/stale/dir"})
         self.assertEqual(rc, 0, out)
         self.assertTrue(out["ok"])
         self.assertEqual(out["default_model"], "claude-code/claude-opus-5-5")
         self.assertEqual(out["default_thinking"], "high")
-        self.assertEqual(out["subscription"], "work")
+        self.assertNotIn("subscription", out)
         self.assertIsNone(out["session_id"])
+        # An inherited config dir never reaches the check: there is one Claude login.
         self.assertEqual(self.usage_calls(), [{"argv": ["--check-capacity"], "CLAUDE_CONFIG_DIR": None}])
-
-        # Lexical traversal `~/code/sgg/../dotfiles.feat-x` must route to personal, never work.
-        tricky = self.home / "code" / "sgg" / ".." / "dotfiles.feat-x"
-        rc_t, out_t = self.run_helper("doctor", "--worktree", str(tricky))
-        self.assertEqual(rc_t, 0, out_t)
-        self.assertEqual(out_t["subscription"], "personal")
 
         rc_bad, out_bad = self.run_helper(
             "doctor",
@@ -361,7 +356,7 @@ class RexOpusReviewHelperTest(unittest.TestCase):
         self.assertEqual(rc_bad, 1)
         self.assertTrue(any("/Applications/Rex.app" in p for p in out_bad["problems"]))
 
-    def test_launch_creates_shared_session_with_high_thinking_no_rename_and_work_sub(self) -> None:
+    def test_launch_creates_shared_session_with_high_thinking_no_rename_and_one_login(self) -> None:
         rc, out = self.run_helper(
             "launch",
             "--worktree",
@@ -387,7 +382,7 @@ class RexOpusReviewHelperTest(unittest.TestCase):
         self.assertTrue(out["block_renamed"])
         self.assertEqual(out["model"], "claude-code/claude-opus-5-5")
         self.assertEqual(out["thinking"], "high")
-        self.assertEqual(out["subscription"], "work")
+        self.assertNotIn("subscription", out)
         self.assertTrue(Path(out["transcript"]).is_file())
         self.assertTrue(self.identity.is_file())
 
@@ -437,21 +432,15 @@ class RexOpusReviewHelperTest(unittest.TestCase):
         self.assertTrue(any("block rename failed" in w for w in out.get("warnings", [])))
         self.assertTrue(self.identity.is_file())
 
-        expected_personal = str(self.home / ".claude-personal")
-        self.assertEqual(self.usage_calls(), [{"argv": ["--check-capacity"], "CLAUDE_CONFIG_DIR": expected_personal}])
+        # Outside ~/code/sgg too: the same single login, never a second config dir.
+        self.assertEqual(self.usage_calls(), [{"argv": ["--check-capacity"], "CLAUDE_CONFIG_DIR": None}])
 
         win_call = next(c for c in self.rex_calls() if c[:2] == ["window", "new"])
         self.assertIn("--focus=false", win_call)
         cmd = win_call[win_call.index("--") + 1 :]
         self.assertEqual(
-            cmd[:5],
-            [
-                "env",
-                f"PI_CLAUDE_CODE_CONFIG_DIR={expected_personal}",
-                f"CLAUDE_CONFIG_DIR={expected_personal}",
-                "PI_PROGRAM_STATUS=0",
-                "PI_REX_NO_RENAME=1",
-            ],
+            cmd[:7],
+            ["env", "-u", "PI_CLAUDE_CODE_CONFIG_DIR", "-u", "CLAUDE_CONFIG_DIR", "PI_PROGRAM_STATUS=0", "PI_REX_NO_RENAME=1"],
         )
 
     def test_capacity_thresholds_fail_closed_before_touching_rex(self) -> None:
@@ -563,7 +552,6 @@ class RexOpusReviewHelperTest(unittest.TestCase):
                     "kind": "pi",
                     "model": "claude-code/claude-opus-5-5",
                     "thinking": "high",
-                    "subscription": "work",
                     "pi_session_id": "11111111-1111-1111-1111-111111111111",
                     "transcript": str(transcript) if transcript else "",
                     "worktree": str(self.sgg_wt),
