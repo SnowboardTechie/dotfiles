@@ -107,7 +107,8 @@ Surfaces:
   `watch_background_agent` for each one at once.
 - **Unattended (`pi -p`, no `REX_BLOCK`):** `dual_review_runner.py launch
   --headless` runs each reviewer as an isolated `pi -p --no-session` process and
-  checks its model provenance and report.
+  checks its model provenance and report. A non-zero `pi` exit or a run past
+  `--timeout` (default 3600 seconds) fails the launch, even with a report on disk.
 
 No silent downgrade: when Rex, Pi, either model route, or Claude capacity
 (`claude-usage.sh --check-capacity`, 75% 5-hour / 90% weekly, Opus only) fails,
@@ -267,7 +268,9 @@ python3 "$RUNNER" launch --reviewer neon --worktree "$NEON_WORKTREE" \
 ```
 
 Call `watch_background_agent` with each launch's `watch_background_agent`
-arguments (unattended runs pass `--headless` and need no watch). Do not read
+arguments (unattended runs pass `--headless` and need no watch). When they are
+`null` (the Pi transcript did not appear in time), run `dual_review_runner.py
+status --identity-file <path>` until its `transcript` is set, then watch that. Do not read
 either report, pane or transcript until its watch settles. Write the
 orchestrator's own artifacts into the state directory only after both reports
 are admitted.

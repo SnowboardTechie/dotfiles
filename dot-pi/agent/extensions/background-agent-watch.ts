@@ -39,7 +39,12 @@ export function startsOrPromptsBackgroundAgent(command: string): boolean {
 
 /** pr-self-review's `dual_review_runner.py launch` or `send` that opens or types into a live Rex pane. */
 function runsDualReviewer(command: string): boolean {
-	const calls = command.matchAll(/dual_review_runner\.py["']?\s+(launch|send)\b([^\n;&|]*)/g);
+	const unfolded = command.replace(/\\\r?\n/g, " ");
+	const runners = ["dual_review_runner\\.py[\"']?"];
+	for (const [, name] of unfolded.matchAll(/\b([A-Za-z_]\w*)=["']?[^\s;&|"']*dual_review_runner\.py["']?(?=$|[\s;&|])/g)) {
+		runners.push(`\\$\\{?${name}\\}?["']?`);
+	}
+	const calls = unfolded.matchAll(new RegExp(`(?:${runners.join("|")})\\s+(launch|send)\\b([^\\n;&|]*)`, "g"));
 	return [...calls].some(([, , rest]) => !/(^|\s)--(dry-run|headless)\b/.test(rest));
 }
 

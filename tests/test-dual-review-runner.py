@@ -161,6 +161,9 @@ FAKE_PI = textwrap.dedent(
     print(json.dumps({"type": "session", "version": 3, "id": "x"}))
     print(json.dumps({"type": "message_end", "message": {"role": "user", "content": "review"}}))
     print(json.dumps({"type": "message_end", "message": {"role": "assistant", "provider": provider, "model": model_id}}))
+    if os.environ.get("FAKE_PI_SLEEP"):
+        import time
+        time.sleep(float(os.environ["FAKE_PI_SLEEP"]))
     report = os.environ.get("FAKE_PI_REPORT")
     if report:
         Path(report).write_text(os.environ.get("FAKE_PI_REPORT_TEXT", "# Review\\n\\n## Divergence\\n\\nDivergence: none\\n"))
@@ -461,6 +464,17 @@ class LaunchRexTests(RunnerTestCase):
         self.assertEqual(identity["transcript"], "")
         self.assertEqual(identity["rex_block_id"], "block:tab-2")
 
+    def test_missing_transcript_gives_no_watch_arguments(self) -> None:
+        state = self.state()
+        state["create_transcript_on_launch"] = False
+        self.save_state(state)
+        code, out = self.launch("opus", "--start-timeout", "0.1")
+        self.assertEqual(code, 0, out)
+        self.assertIsNone(out["watch_background_agent"])
+        identity_file = str(self.state_dir / "opus-identity.json")
+        self.assertTrue(any(f"status --identity-file {identity_file}" in w and "watch_background_agent" in w
+                            for w in out["warnings"]), out["warnings"])
+
 
 class LaunchHeadlessTests(RunnerTestCase):
     def headless(self, reviewer: str, *extra: str, env: dict | None = None) -> tuple[int, dict]:
@@ -520,6 +534,24 @@ class LaunchHeadlessTests(RunnerTestCase):
         code, out = self.launch("opus", "--headless", "--force")  # no report written at all
         self.assertEqual(code, 1)
         self.assertFalse(out["report_ready"])
+
+    def test_headless_fails_when_pi_exits_nonzero_even_with_a_finished_report(self) -> None:
+        code, out = self.headless("neon", env={"FAKE_PI_EXIT": "1"})
+        self.assertEqual(code, 1, out)
+        self.assertFalse(out["ok"])
+        self.assertTrue(out["report_ready"])
+        self.assertTrue(out["provenance"]["ok"])
+        self.assertEqual(out["pi_exit_code"], 1)
+        self.assertTrue(any("pi exited 1" in p for p in out["problems"]), out)
+
+    def test_headless_timeout_stops_pi_and_fails(self) -> None:
+        code, out = self.headless("neon", "--timeout", "0.5", env={"FAKE_PI_SLEEP": "10"})
+        self.assertEqual(code, 1, out)
+        self.assertFalse(out["ok"])
+        self.assertIsNone(out["pi_exit_code"])
+        self.assertTrue(any("timed out after 0.5s" in p for p in out["problems"]), out)
+        identity = json.loads((self.state_dir / "neon-identity.json").read_text())
+        self.assertIsNone(identity["pi_exit_code"])
 
     def test_headless_dry_run(self) -> None:
         code, out = self.headless("neon", "--dry-run")
@@ -603,13 +635,21 @@ class LifecycleTests(RunnerTestCase):
         self.assertEqual(self.rex_calls()[before:], [
             ["block", "ls", "-s", SESSION, "--json"],
             ["send-key", "-s", SESSION, "-b", block, "ctrl+u"],
-            ["send", "-s", SESSION, "-b", block, "Finish the report."],
+            ["send", "-s", SESSION, "-b", block, "--", "Finish the report."],
             ["send-key", "-s", SESSION, "-b", block, "enter"],
         ])
         before = len(self.rex_calls())
         code, out = self.run_runner("send", "--identity-file", str(path), "--text", "Again.", "--no-clear")
         self.assertEqual(code, 0, out)
         self.assertNotIn("ctrl+u", json.dumps(self.rex_calls()[before:]))
+
+    def test_send_passes_leading_dash_text_after_a_separator(self) -> None:
+        path, identity = self.launched()
+        before = len(self.rex_calls())
+        code, out = self.run_runner("send", "--identity-file", str(path), "--text", "- Finish writing review-neon.md")
+        self.assertEqual(code, 0, out)
+        self.assertIn(["send", "-s", SESSION, "-b", identity["rex_block_id"], "--", "- Finish writing review-neon.md"],
+                      self.rex_calls()[before:])
 
     def test_send_refuses_a_relabelled_pane_unless_forced(self) -> None:
         path, identity = self.launched()

@@ -88,8 +88,8 @@ def _is_gui_rex_app(path: str | Path) -> bool:
     return any("/Applications/Rex.app/" in p or p.endswith("/Applications/Rex.app") for p in (raw, resolved))
 
 
-def find_rex(env: Mapping[str, str] | None = None) -> tuple[str | None, str | None]:
-    env = os.environ if env is None else env
+def find_rex() -> tuple[str | None, str | None]:
+    env = os.environ
     explicit = env.get("REX_BIN", "").strip()
     if explicit:
         candidate = Path(explicit).expanduser()
@@ -118,8 +118,8 @@ def find_rex(env: Mapping[str, str] | None = None) -> tuple[str | None, str | No
     )
 
 
-def find_pi(env: Mapping[str, str] | None = None) -> tuple[str | None, str | None]:
-    env = os.environ if env is None else env
+def find_pi() -> tuple[str | None, str | None]:
+    env = os.environ
     explicit = env.get("PI_BIN", "").strip()
     if explicit:
         candidate = Path(explicit).expanduser()
@@ -136,8 +136,8 @@ def find_pi(env: Mapping[str, str] | None = None) -> tuple[str | None, str | Non
     return None, "pi binary not found on PATH or standard install directories"
 
 
-def find_usage_script(env: Mapping[str, str] | None = None) -> tuple[Path | None, str | None]:
-    env = os.environ if env is None else env
+def find_usage_script() -> tuple[Path | None, str | None]:
+    env = os.environ
     explicit = env.get("DUAL_REVIEW_USAGE_SCRIPT", "").strip()
     if explicit:
         candidate = Path(explicit).expanduser()
@@ -150,8 +150,8 @@ def find_usage_script(env: Mapping[str, str] | None = None) -> tuple[Path | None
     return None, f"claude-usage.sh not found at {sibling}"
 
 
-def find_pane_script(env: Mapping[str, str] | None = None) -> tuple[Path | None, str | None]:
-    env = os.environ if env is None else env
+def find_pane_script() -> tuple[Path | None, str | None]:
+    env = os.environ
     explicit = env.get("DUAL_REVIEW_PANE_SCRIPT", "").strip()
     candidate = Path(explicit).expanduser() if explicit else HANDOFF_SCRIPTS / "rex_background_agent_pane.py"
     if candidate.is_file():
@@ -201,16 +201,16 @@ def check_capacity(usage_script: Path) -> dict[str, Any]:
 # -- Rex ---------------------------------------------------------------------
 
 
-def run_rex(rex_bin: str, args: Sequence[str], timeout: float = 30.0, stdin: str | None = None) -> tuple[int, str, str]:
+def run_rex(rex_bin: str, args: Sequence[str], timeout: float = 30.0) -> tuple[int, str, str]:
     try:
-        done = subprocess.run([rex_bin, *args], capture_output=True, text=True, timeout=timeout, input=stdin)
+        done = subprocess.run([rex_bin, *args], capture_output=True, text=True, timeout=timeout)
     except (OSError, subprocess.TimeoutExpired) as exc:
         return -1, "", str(exc)
     return done.returncode, done.stdout, done.stderr
 
 
-def run_rex_json(rex_bin: str, args: Sequence[str], timeout: float = 30.0) -> tuple[dict[str, Any] | None, str | None]:
-    rc, stdout, stderr = run_rex(rex_bin, args, timeout=timeout)
+def run_rex_json(rex_bin: str, args: Sequence[str]) -> tuple[dict[str, Any] | None, str | None]:
+    rc, stdout, stderr = run_rex(rex_bin, args)
     if rc != 0:
         return None, f"rex {' '.join(args[:3])} exited {rc}: {(stderr or stdout or '').strip()}"
     try:
@@ -222,13 +222,12 @@ def run_rex_json(rex_bin: str, args: Sequence[str], timeout: float = 30.0) -> tu
     return data, None
 
 
-def caller_pane(rex_bin: str, env: Mapping[str, str] | None = None) -> tuple[str | None, str | None, str | None]:
+def caller_pane(rex_bin: str) -> tuple[str | None, str | None, str | None]:
     """(session_id, block_id, error) for the caller's pane, from `rex whoami --json`.
 
     Rex stopped setting REX_SESSION in new panes in 0.1.0-preview.23; only REX_BLOCK is reliable.
     """
-    env = os.environ if env is None else env
-    rex_block = env.get("REX_BLOCK", "").strip()
+    rex_block = os.environ.get("REX_BLOCK", "").strip()
     if not rex_block:
         return None, None, (
             "REX_BLOCK is not set: run inside a Rex pane for visible reviewers, "
@@ -552,9 +551,13 @@ def launch_headless(args: argparse.Namespace, pi_bin: str, worktree: Path, promp
                      "command": command, "cwd": str(worktree), **common}, 0)
 
     started = utc_now()
+    timed_out = False
     try:
-        done = subprocess.run(command, cwd=worktree, capture_output=True, text=True)
+        done = subprocess.run(command, cwd=worktree, capture_output=True, text=True, timeout=args.timeout)
         stdout, stderr, returncode = done.stdout, done.stderr, done.returncode
+    except subprocess.TimeoutExpired as exc:
+        stdout = exc.stdout.decode("utf-8", "replace") if isinstance(exc.stdout, bytes) else (exc.stdout or "")
+        stderr, returncode, timed_out = f"timed out after {args.timeout:g}s", None, True
     except OSError as exc:
         stdout, stderr, returncode = "", str(exc), -1
 
@@ -565,13 +568,15 @@ def launch_headless(args: argparse.Namespace, pi_bin: str, worktree: Path, promp
     provenance = model_provenance(stdout, common["model"])
     report_ready = report_has_divergence(report_file)
     problems: list[str] = []
-    if returncode != 0:
+    if timed_out:
+        problems.append(f"pi {stderr}; the run was stopped")
+    elif returncode != 0:
         problems.append(f"pi exited {returncode}: {stderr.strip()[-500:]}")
     if not provenance["ok"]:
         problems.append(f"no assistant message_end came from {common['model']}; saw {provenance['seen'] or 'none'}")
     if not report_ready:
         problems.append(f"report {report_file} is missing or has no Divergence: line in its final section")
-    ok = provenance["ok"] and report_ready
+    ok = not problems
 
     identity = {
         "schema_version": 1,
@@ -682,7 +687,11 @@ def launch_rex(args: argparse.Namespace, rex_bin: str, pi_bin: str, worktree: Pa
     if transcript is not None:
         identity["transcript"] = str(transcript)
     else:
-        warnings.append(f"Pi transcript not found within {args.start_timeout:.1f}s; status keeps looking for it")
+        warnings.append(
+            f"Pi transcript not found within {args.start_timeout:.1f}s; run "
+            f"`dual_review_runner.py status --identity-file {identity_file}` until `transcript` is non-empty, "
+            "then arm watch_background_agent with it"
+        )
         pane_tail = capture_pane_tail(rex_bin, session_id, block_id)
     write_json_atomic(identity_file, identity)
 
@@ -696,7 +705,7 @@ def launch_rex(args: argparse.Namespace, rex_bin: str, pi_bin: str, worktree: Pa
             "label": args.name,
             "transcript": identity["transcript"],
             "completion_report": str(report_file),
-        },
+        } if identity["transcript"] else None,
     }
     if warnings:
         out["warnings"] = warnings
@@ -806,7 +815,7 @@ def cmd_send(args: argparse.Namespace) -> int:
         return emit({"ok": False, "error": f"refusing to send to block {block_id}: {mismatch}"}, 1)
 
     steps = [] if args.no_clear else [["send-key", "-s", session_id, "-b", block_id, "ctrl+u"]]
-    steps += [["send", "-s", session_id, "-b", block_id, args.text], ["send-key", "-s", session_id, "-b", block_id, "enter"]]
+    steps += [["send", "-s", session_id, "-b", block_id, "--", args.text], ["send-key", "-s", session_id, "-b", block_id, "enter"]]
     for step in steps:
         rc, _, step_err = run_rex(rex_bin, step)
         if rc != 0:
@@ -894,6 +903,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_launch.add_argument("--start-timeout", type=float,
                           default=float(os.environ.get("DUAL_REVIEW_START_TIMEOUT", "15")),
                           help="seconds to wait for the Pi transcript after a Rex launch (default 15)")
+    p_launch.add_argument("--timeout", type=float, default=3600.0,
+                          help="seconds a --headless run may take before it is stopped and fails (default 3600)")
 
     p_status = sub.add_parser("status", help="report a reviewer's state")
     p_status.add_argument("--identity-file", required=True)

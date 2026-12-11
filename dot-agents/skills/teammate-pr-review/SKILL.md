@@ -84,7 +84,7 @@ orchestrator's conversation, an earlier round, the other reviewer's output, or
 any SGG pre-review draft. Launch both:
 
 ```sh
-RUNNER=../pr-self-review/scripts/dual_review_runner.py
+RUNNER=~/.agents/skills/pr-self-review/scripts/dual_review_runner.py
 python3 "$RUNNER" launch --reviewer opus --worktree "$OPUS_WORKTREE" \
   --prompt-file "$STATE_DIR/opus-review-prompt.md" \
   --report-file "$STATE_DIR/review-opus.md" \

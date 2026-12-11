@@ -54,7 +54,7 @@ review: write the report with the mismatch under `## Divergence` and stop.
 
 ## Review Dimensions
 
-Run these in order, as `dot-agents/skills/pr-self-review/references/review-contract.md` defines them:
+Run these in order, as `~/.agents/skills/pr-self-review/references/review-contract.md` defines them:
 
 1. `Standards`
 2. `Spec`

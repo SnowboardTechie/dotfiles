@@ -278,6 +278,56 @@ class CheckSelfReviewTests(unittest.TestCase):
         code, report = self.run_verifier()
         self.assertEqual(code, 0, report)
 
+    # -- Antigravity dual-pr-review bridge (agy-review.md + opus-review.md) --
+
+    def use_bridge_reports(self, *, agy_overrides: dict[str, str] | None = None,
+                           opus_divergence: str = "Divergence: none\n") -> None:
+        for reviewer in COLD_MODELS:
+            (self.state / f"review-{reviewer}.md").unlink(missing_ok=True)
+        extra = "mode: self-review\n"
+        opus_fm = self.artifact_frontmatter(extra=extra)
+        (self.state / "opus-review.md").write_text(
+            f"{opus_fm}## Verdict\n\nFine.\n\n## Divergence\n\n{opus_divergence}"
+        )
+        agy_fm = self.artifact_frontmatter(overrides=agy_overrides, extra=extra)
+        (self.state / "agy-review.md").write_text(f"{agy_fm}## Verdict\n\nFine.\n")
+
+    def test_antigravity_bridge_reports_pass_in_place_of_cold_reports(self) -> None:
+        self.use_bridge_reports()
+        code, report = self.run_verifier()
+        self.assertEqual(code, 0, report)
+        self.assertEqual(report["problems"], [])
+
+    def test_antigravity_bridge_with_stale_agy_review_fails(self) -> None:
+        for key in ("head_sha", "diff_sha256"):
+            with self.subTest(key=key):
+                self.use_bridge_reports(agy_overrides={key: "0" * 40})
+                self.assert_fails(f"agy-review.md {key}")
+
+    def test_antigravity_bridge_opus_review_without_divergence_fails(self) -> None:
+        self.use_bridge_reports(opus_divergence="Nothing skipped.\n")
+        self.assert_fails("opus-review.md has no `Divergence:` line")
+
+    def test_antigravity_bridge_reports_must_cover_changed_paths(self) -> None:
+        (self.repo / "b.txt").write_text("added\n")
+        self.commit("Add b.txt")
+        self.identity = self.recompute()
+        self.write_review(reviewed_paths=["a.txt", "b.txt"])
+        self.use_bridge_reports()  # both bridge reports list only a.txt
+        self.assert_fails("opus-review.md reviewed_paths")
+        self.assert_fails("agy-review.md reviewed_paths")
+
+    def test_only_opus_review_without_agy_review_fails_closed(self) -> None:
+        self.use_bridge_reports()
+        (self.state / "agy-review.md").unlink()
+        self.assert_fails("review-opus.md is missing")
+        self.assert_fails("review-neon.md is missing")
+
+    def test_bridge_reports_are_ignored_beside_a_cold_report(self) -> None:
+        self.use_bridge_reports()
+        self.write_cold_report("opus")
+        self.assert_fails("review-neon.md is missing")
+
     def test_unswept_criterion_fails(self) -> None:
         self.write_review(verdict="unswept")
         self.assert_fails("AC-1")

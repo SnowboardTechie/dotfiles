@@ -96,6 +96,30 @@ test("dual_review_runner.py launch and send are recognised; dry runs, headless r
 	}
 });
 
+test("dual_review_runner.py through a shell variable and backslash-continued calls are judged by their own flags", () => {
+	const assign = `RUNNER="$HOME/.agents/skills/pr-self-review/scripts/dual_review_runner.py"`;
+	for (const c of [
+		`${assign}\npython3 "$RUNNER" launch --reviewer opus --worktree w --prompt-file p --report-file r --identity-file i --name a`,
+		`${assign}; python3 "$RUNNER" send --identity-file x --text hi`,
+		`RUNNER='/x/dual_review_runner.py'\npython3 "\${RUNNER}" launch --reviewer opus --name a`,
+		`RUNNER=/x/dual_review_runner.py\npython3 $RUNNER send --identity-file x --text hi`,
+		`python3 /x/dual_review_runner.py launch \\\n  --reviewer opus \\\n  --name a`,
+	]) {
+		assert.ok(startsOrPromptsBackgroundAgent(c), c);
+	}
+	for (const c of [
+		`${assign}\npython3 "$RUNNER" doctor`,
+		`${assign}\npython3 "$RUNNER" status --identity-file x`,
+		`${assign}\npython3 "$RUNNER" close --identity-file x`,
+		`${assign}\npython3 "$RUNNER" launch --reviewer neon --headless`,
+		`python3 /x/dual_review_runner.py launch \\\n  --reviewer opus \\\n  --headless`,
+		`python3 /x/dual_review_runner.py launch \\\n  --reviewer opus \\\n  --dry-run`,
+		`python3 /x/dual_review_runner.py launch \\\r\n  --reviewer opus \\\r\n  --dry-run`,
+	]) {
+		assert.ok(!startsOrPromptsBackgroundAgent(c), c);
+	}
+});
+
 test("a dual reviewer launch without a watch is continued once", async () => {
 	const { emit } = setup();
 	await emit("before_agent_start");
