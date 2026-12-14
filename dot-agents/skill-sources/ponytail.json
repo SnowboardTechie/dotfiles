@@ -183,7 +183,7 @@
           "file": "skills/ponytail-review/SKILL.md",
           "change": "The Bug rung of the full quality review: at every limit, try the values just below and just above it, and check each result against the rule the code follows, not only the ticket's examples.",
           "decision": "rejected",
-          "reason": "A correctness check inside Ponytail 5's full quality review, which is already rejected: boundary bugs belong to the Correctness / Integration / Tests and Standards passes, and Ponytail stays on over-engineering. No local edit."
+          "reason": "A correctness check inside Ponytail 5's full quality review, which is already rejected: boundary bugs belong to the optional Correctness / Integration / Tests pass, and Ponytail stays on over-engineering. No local edit."
         }
       ]
     }
