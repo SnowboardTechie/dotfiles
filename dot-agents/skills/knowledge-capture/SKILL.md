@@ -2,14 +2,14 @@
 name: knowledge-capture
 author: Bryan
 description: >
-  Use at a session's resting point or end to decide whether anything from the
-  work just done is worth keeping as durable knowledge, and where it belongs.
-  Triggers: "anything worth capturing?", "any notes we should save from this
-  session?", "should this go in the vault / second brain?", "capture this",
-  or /knowledge-capture (formerly /vault-capture). Routes personal knowledge
-  to the ~/second-brain Markdown vault and project/workspace knowledge to that
-  repository's vault, both written through vault-pkm. This skill is the
-  judgment of *whether, what, and which destination*; the mechanics belong to
+  Use when durable knowledge settles during work or at a session's resting point
+  or end to decide what is worth keeping and where it belongs. Workspace vaults
+  (`vault/`) are kept current automatically as verified findings and adopted
+  decisions land; personal vault (`~/second-brain`) captures remain pull-only
+  (triggers: "anything worth capturing?", "any notes we should save from this
+  session?", "should this go in the vault / second brain?", "capture this", or
+  /knowledge-capture). Both destinations write through vault-pkm. This skill is
+  the judgment of *whether, what, and which destination*; the mechanics belong to
   vault-pkm and the destination vault's AGENTS.md.
 ---
 
@@ -28,27 +28,41 @@ mechanics.**
 
 Do not write personal knowledge to any store other than `~/second-brain`.
 
-## Bryan's closeout authorization (overrides the slate gate below)
+## Workspace vaults vs. personal vault authorization
 
-Treat an end-of-session request such as "any notes to save before I end this
-chat?" as authorization to capture and reconcile the decisions and plans Bryan
-already adopted. Name the bounded destinations (backend + folder/path), write,
-verify, and follow the backend's synchronization rules without another approval
-round. The default slate-and-wait gate applies when adoption, scope, or backend
-is genuinely unclear, not to an authorized closeout. Do not capture unadopted
-suggestions or make structural changes under this exception.
+The two destinations have different write gates:
+
+- **Workspace vaults (`vault/` in a project or workspace repo) — update as knowledge settles.**
+  Do not wait for Bryan to remind you at the end of a conversation, and do not
+  stop for a slate-and-wait round when the knowledge is verified against
+  code/tools/docs or explicitly adopted by Bryan. Once a decision, non-obvious
+  investigation finding, operational gotcha, or reusable architecture fact
+  settles, load `vault-pkm` and any `vault/AGENTS.md` + `INDEX.md`, extend an
+  existing note (or add an atomic spoke), reconcile `INDEX.md`/`status.md`,
+  commit vault-only changes directly to `main` in the vault's primary checkout,
+  and push. Link the updated note(s) briefly in your reply. Only pause to ask
+  when adoption, scope, or structural layout (a new top-level folder or MOC) is
+  genuinely unclear.
+- **Personal vault (`~/second-brain`) — pull-only unless authorized.**
+  Default to presenting a triaged slate and waiting for Bryan to pick. Treat an
+  explicit end-of-session closeout request (*"any notes to save before I end
+  this chat?"*) or direct capture instruction as authorization to write and
+  sync decisions Bryan already adopted, without another approval round.
 
 Answer a substantive new question before capture housekeeping. If Bryan
 interrupts drafting to resume discussion, stop writing. Before resuming a
-partial capture, re-read the live target (pull and read the live Git copy): another session may already have saved it or advanced the plan.
+partial capture, re-read the live target (pull and read the live Git copy):
+another session may already have saved it or advanced the plan.
 
 Two failure modes this exists to prevent:
 
-- **Writing without being asked to write.** *"Anything worth capturing?"* is a
-  question, not authorization. Propose a triaged slate; write what is picked.
-- **Provenance pollution.** Laundering an agent-synthesized heuristic or a
-  half-floated idea into the record as if Bryan had decided it. Agent-proposed
-  ideas qualify only after Bryan explicitly approves or adopts them.
+- **Writing personal notes without authorization.** For `~/second-brain`,
+  *"Anything worth capturing?"* is a question, not write authorization —
+  propose a triaged slate and write what is picked.
+- **Provenance pollution (both destinations).** Laundering an agent-synthesized
+  heuristic or a half-floated idea into the record as if Bryan had decided it.
+  Agent-proposed ideas qualify only after Bryan explicitly approves or adopts
+  them.
 
 ---
 
@@ -88,18 +102,23 @@ duplicate.
   `INDEX.md`).
 - **decline** — routine, derivable, or failed a test → nothing.
 
-### Step 4 — Present the slate; the author picks
+### Step 4 — Decide whether to write directly or present a slate
 
-Show survivors with tier, note type, backend, and destination folder/path.
-Then **stop and let Bryan choose.** "Nothing worth capturing" is a correct and
-common answer.
+- **Workspace `vault/` (clear provenance & verified/adopted):** skip the slate
+  and go straight to Step 5.
+- **Personal `~/second-brain` (outside an explicit closeout/capture request),
+  or any item whose adoption, scope, or destination is unclear:** show
+  survivors with tier, note type, backend, and destination folder/path, then
+  **stop and let Bryan choose.** "Nothing worth capturing" is a correct and
+  common answer.
 
-### Step 5 — Write only what's greenlit, via the backend skill
+### Step 5 — Write via the backend skill
 
 Both destinations → `vault-pkm`: search first, name the path, extend an
 existing note where one fits, otherwise create one with the vault's filename,
-frontmatter, and linking rules; then commit and push per that vault's
-`AGENTS.md` and confirm local `HEAD` equals the remote.
+frontmatter, and linking rules; then commit directly to `main` in the vault's
+primary checkout, push per that vault's `AGENTS.md`, and confirm local `HEAD`
+equals the remote.
 
 Any structural change — a new folder, a new MOC — is itself a decision:
 name it and get a yes first.
@@ -108,9 +127,12 @@ name it and get a yes first.
 
 ## Interaction contract (hard rules)
 
-- The capture question is not write authorization (closeout exception above).
-- The provenance test requires adoption.
-- "Nothing worth capturing" is a valid result.
+- Workspace `vault/` updates run automatically for verified findings and adopted
+  decisions; personal `~/second-brain` captures still require authorization (a
+  slate pick or an explicit closeout/capture request).
+- The provenance test requires empirical verification or explicit adoption.
+- "Nothing worth capturing" is a valid and common result — do not write notes
+  for routine sessions.
 - Route before writing; never put project plans in `~/second-brain` or personal
   reflection in a workspace's vault because it was convenient.
 - defer ≠ a full note.
@@ -118,8 +140,10 @@ name it and get a yes first.
 
 ## Red flags — STOP
 
-- Writing before showing a slate (outside an authorized closeout).
-- Capturing an agent-proposed convention Bryan has not adopted.
+- Writing to `~/second-brain` before showing a slate (outside an authorized
+  closeout or direct capture request).
+- Capturing an agent-proposed convention or tentative idea Bryan has not
+  adopted.
 - Writing personal knowledge to any store other than `~/second-brain`.
 - Creating a folder/MOC to fit a capture without asking.
 - Manufacturing a note because a blank answer feels unhelpful.

@@ -86,6 +86,7 @@ check "reconcile: apply links pi-rex" "$REPO_ROOT/dot-pi/agent/extensions/pi-rex
 check "reconcile: apply links pi-split" "$REPO_ROOT/dot-pi/agent/extensions/pi-split.ts" "$(readlink "$RH/.pi/agent/extensions/pi-split.ts")"
 check "reconcile: apply links background-agent-watch" "$REPO_ROOT/dot-pi/agent/extensions/background-agent-watch.ts" "$(readlink "$RH/.pi/agent/extensions/background-agent-watch.ts")"
 check "reconcile: apply links self-review-gate" "$REPO_ROOT/dot-pi/agent/extensions/self-review-gate.ts" "$(readlink "$RH/.pi/agent/extensions/self-review-gate.ts")"
+check "reconcile: apply links vault-capture" "$REPO_ROOT/dot-pi/agent/extensions/vault-capture.ts" "$(readlink "$RH/.pi/agent/extensions/vault-capture.ts")"
 check "reconcile: apply links global AGENTS.md" "$REPO_ROOT/dot-pi/agent/AGENTS.md" "$(readlink "$RH/.pi/agent/AGENTS.md")"
 PI_EXTENSIONS_HOME="$RH" "$RECON" --check >/dev/null; rc=$?
 check "reconcile: check is clean after apply" "no" "$(PI_EXTENSIONS_HOME="$RH" "$RECON" --check | grep -q MISSING && echo yes || echo no)"

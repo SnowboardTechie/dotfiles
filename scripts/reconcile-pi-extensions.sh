@@ -25,6 +25,7 @@ PI_FILES=(
     extensions/pi-subscription.ts
     extensions/self-review-gate.ts
     extensions/stream-rules.ts
+    extensions/vault-capture.ts
 )
 # Old names, relative to dot-pi/agent and ~/.pi/agent, of files renamed above.
 RENAMED_FROM=(

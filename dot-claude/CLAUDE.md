@@ -17,7 +17,7 @@ Canonical shared core: [GLOBAL-CORE.md](~/code/dotfiles/dot-agents/GLOBAL-CORE.m
 
 ## Workspace vaults & the personal vault
 
-Several repos under `~/code/` have a tracked top-level `vault/` directory (e.g., `~/code/sgg/vault/`, `~/code/durable-pi-workspace/vault/`); `~/code/archive/notes/` holds retained historical snapshots. Bryan's active **personal vault** is `~/second-brain/` (Forgejo Git; commit vault-only edits directly to `main` and push). Always load `vault-pkm` and any vault-local `AGENTS.md` before writing; `knowledge-capture` routes resting-point captures. `~/notes/` and Apple Notes are retired.
+Several repos under `~/code/` have a tracked top-level `vault/` directory (e.g., `~/code/sgg/vault/`, `~/code/durable-pi-workspace/vault/`); `~/code/archive/notes/` holds retained historical snapshots. Bryan's active **personal vault** is `~/second-brain/` (Forgejo Git; commit vault-only edits directly to `main` and push). Always load `vault-pkm` and any vault-local `AGENTS.md` before writing. In workspaces with a `vault/`, keep notes current automatically as durable decisions, non-obvious investigations, or reusable project answers settle — do not wait to be reminded at session end (commit vault-only edits directly to `main` in the vault's primary checkout and push; skip routine code/git work and unadopted ideas). Personal `~/second-brain/` captures stay pull-only via `knowledge-capture`. `~/notes/` and Apple Notes are retired.
 
 ## Matt Pocock's skills
 
