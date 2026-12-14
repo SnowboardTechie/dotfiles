@@ -24,7 +24,7 @@ SKILL = SKILL_DIR / "SKILL.md"
 REFERENCES = ("change-impact.md", "project-recipe.md")
 UPSTREAMS = REPO_ROOT / "dot-agents" / "skill-sources"
 SOURCE_RECORD_PATH = UPSTREAMS / "pstack-claude.json"
-PINNED_COMMIT = "66181d3c70fb605a670578a1b46c23ff0f3caebb"
+PINNED_COMMIT = "2537b095a3038463136f3c693d1a2d5cab7d2081"
 RECONCILER = REPO_ROOT / "scripts" / "reconcile-agent-skills.sh"
 CURATED_FOR = ("CLAUDE_SKILLS", "SHARED_SKILLS", "PI_SKILLS", "OPENCODE_SKILLS")
 

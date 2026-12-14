@@ -1,11 +1,11 @@
 {
   "upstream": "https://github.com/michael-denyer/pstack-claude",
-  "version": "0.9.153",
-  "commit": "66181d3c70fb605a670578a1b46c23ff0f3caebb",
+  "version": "0.9.187",
+  "commit": "2537b095a3038463136f3c693d1a2d5cab7d2081",
   "license": "MIT",
   "licenseFile": "pstack-claude-LICENSE",
   "attribution": "Concepts adapted from pstack-claude, MIT licensed, Copyright (c) 2026 Lauren Tan and Copyright (c) 2026 Michael Denyer. The skill source's NOTICE.md credits create-verification-skill to cursor/plugins/pstack (Lauren Tan); blast-radius is a port-authored skill. Retained in pstack-claude-LICENSE.",
-  "verifiedOn": "2026-11-23",
+  "verifiedOn": "2026-12-14",
   "notes": [
     "Concept adaptation, not a vendored copy: the local skill is rewritten prose that folds two of the skill source's skills into one lean skill with two disclosed references.",
     "The pstack plugin, its poteto-mode coordinator, hooks, commands, and the rest of its skills are deliberately not adopted.",
@@ -60,7 +60,8 @@
         "The `maintain-verification-skill` loop and a feature-map directory per project as a default; a recipe stays as small as the project's real need.",
         "Writing the report through `unslop` and the poteto-mode playbooks, autonomy, and shipping flow that surround these skills in the skill source.",
         "Plugin installation, slash-command stubs, and hooks; distribution is the local skill reconciler only.",
-        "Pulling the PR and its commits as the investigation's own first step; the owning workflow (`issue-plan`, `issue-work`, `pr-self-review`) already hands over the change, so the change-impact reference starts at the load-bearing fact."
+        "Pulling the PR and its commits as the investigation's own first step; the owning workflow (`issue-plan`, `issue-work`, `pr-self-review`) already hands over the change, so the change-impact reference starts at the load-bearing fact.",
+        "Per-harness notes pointing at the skill source's platform mappings (Muse, Antigravity, Freehand) before following the skill; the local skill is harness-neutral prose and carries no per-harness mapping."
       ],
       "watchedFiles": [
         "plugins/pstack/skills/blast-radius/SKILL.md",
@@ -124,6 +125,42 @@
           "change": "Unchanged between the pins.",
           "decision": "none",
           "reason": "Nothing to adopt."
+        }
+      ]
+    },
+    {
+      "on": "2026-12-14",
+      "from": "66181d3c70fb605a670578a1b46c23ff0f3caebb",
+      "to": "2537b095a3038463136f3c693d1a2d5cab7d2081",
+      "commitsBehind": 168,
+      "changes": [
+        {
+          "upstream": "8c69e65",
+          "file": "plugins/pstack/skills/create-verification-skill/SKILL.md",
+          "change": "One line pointing Freehand users at that harness's platform mapping (with a fallback lookup through the skill catalog) before following the skill.",
+          "decision": "rejected",
+          "reason": "A harness note for a harness not used here, like the Muse and Antigravity lines rejected on 2026-11-16; the local skill carries no per-harness mapping. Recorded in rejectedUpstreamRules."
+        },
+        {
+          "upstream": "c2319e8, 2ca9094",
+          "file": "plugins/pstack/skills/blast-radius/SKILL.md",
+          "change": "c2319e8 moved consumer tracing across Git revisions into a new scripts/impact.py; 2ca9094 reverted it. Same blob (b8a6213) at both pins.",
+          "decision": "none",
+          "reason": "Net unchanged between the pins; nothing to adopt."
+        },
+        {
+          "upstream": "none",
+          "file": "plugins/pstack/skills/create-verification-skill/references/feature-map-example/README.md",
+          "change": "Unchanged between the pins.",
+          "decision": "none",
+          "reason": "Nothing to adopt."
+        },
+        {
+          "upstream": "103a68d, 71e0798, 0f3d74b",
+          "file": "NOTICE.md (not watched)",
+          "change": "Credits two new skills (reframe, no-prose) and rewords the vendored-scripts note; the LICENSE file is unchanged.",
+          "decision": "none",
+          "reason": "Neither touches an adapted skill; the attribution and pstack-claude-LICENSE stay accurate (LICENSE checked with diff)."
         }
       ]
     }
