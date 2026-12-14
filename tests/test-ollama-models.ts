@@ -315,11 +315,14 @@ test("normalizeToolInputForDedup strips bash comment lines and read-only streak 
   );
   assert.equal(blocked?.block, true);
 
-  // 12 consecutive read-only tool turns trigger a single synthesize nudge.
+  // 12 consecutive read-only tool turns trigger a single synthesize nudge;
+  // 16 turns blocks further read-only calls (forcing an answer), 18 terminates,
+  // while edit/write still succeeds and resets the counter.
   await h.handlers.before_agent_start({ messageType: "user" }, c);
   let nudgedAt = -1;
-  for (let i = 1; i <= 14; i++) {
+  for (let i = 1; i <= 16; i++) {
     await h.handlers.turn_start({}, c);
+    assert.equal(await h.handlers.tool_call({ toolName: "bash", input: { command: `cmd ${i}` } }, c), undefined);
     const res = await h.handlers.turn_end(
       {
         outcome: "completed",
@@ -336,6 +339,36 @@ test("normalizeToolInputForDedup strips bash comment lines and read-only streak 
     }
   }
   assert.equal(nudgedAt, 12);
+
+  // Turn 17: read-only call is blocked (terminate omitted so model writes its answer)
+  await h.handlers.turn_start({}, c);
+  const capped = await h.handlers.tool_call({ toolName: "bash", input: { command: "cmd 17" } }, c);
+  assert.equal(capped?.block, true);
+  assert.equal(capped?.terminate, undefined);
+  assert.match(capped?.reason, /Read-only turn budget reached/);
+  await h.handlers.turn_end(
+    { outcome: "completed", entries: [], message: { role: "assistant", content: [] }, toolResults: [{ role: "toolResult" }] },
+    c,
+  );
+  // Turn 18: still blocked without terminate
+  await h.handlers.turn_start({}, c);
+  const capped2 = await h.handlers.tool_call({ toolName: "bash", input: { command: "cmd 18" } }, c);
+  assert.equal(capped2?.block, true);
+  assert.equal(capped2?.terminate, undefined);
+  await h.handlers.turn_end(
+    { outcome: "completed", entries: [], message: { role: "assistant", content: [] }, toolResults: [{ role: "toolResult" }] },
+    c,
+  );
+  // Turn 19 (readOnlyToolTurns === 18): terminates cleanly
+  await h.handlers.turn_start({}, c);
+  const term = await h.handlers.tool_call({ toolName: "bash", input: { command: "cmd 19" } }, c);
+  assert.equal(term?.block, true);
+  assert.equal(term?.terminate, true);
+
+  // Mutating edit is never blocked by the read-only cap and resets the streak
+  await h.handlers.turn_start({}, c);
+  assert.equal(await h.handlers.tool_call({ toolName: "edit", input: { path: "x.ts" } }, c), undefined);
+  assert.equal(await h.handlers.tool_call({ toolName: "bash", input: { command: "cmd after edit" } }, c), undefined);
 });
 
 test("stableStringify normalizes key order and safely handles edge-case values", () => {

@@ -337,6 +337,8 @@ const BLOCK_AT_REPEAT = 3;
 const TERMINATE_AT_REPEAT = 4;
 const NUDGE_THINK_AT_REPEAT = 3;
 const NUDGE_READONLY_TURNS = 12;
+const BLOCK_READONLY_TURNS = 16;
+const TERMINATE_READONLY_TURNS = 18;
 
 async function discoverModelIds(): Promise<string[]> {
   try {
@@ -417,6 +419,7 @@ export default async function ollamaModels(
   let terminatedTurn = false;
   let readOnlyToolTurns = 0;
   let nudgedReadOnlyStreak = false;
+  let notifiedReadOnlyCap = false;
   let mutatedThisTurn = false;
 
   const resetGuard = () => {
@@ -427,6 +430,7 @@ export default async function ollamaModels(
     terminatedTurn = false;
     readOnlyToolTurns = 0;
     nudgedReadOnlyStreak = false;
+    notifiedReadOnlyCap = false;
     mutatedThisTurn = false;
   };
 
@@ -466,8 +470,38 @@ export default async function ollamaModels(
       toolRepeatState.clear();
       readOnlyToolTurns = 0;
       nudgedReadOnlyStreak = false;
+      notifiedReadOnlyCap = false;
       mutatedThisTurn = true;
       return;
+    }
+
+    if (readOnlyToolTurns >= TERMINATE_READONLY_TURNS) {
+      terminatedTurn = true;
+      if (ctx.hasUI) {
+        ctx.ui.notify(
+          `Ollama loop guard stopped after ${readOnlyToolTurns} read-only turns`,
+          "warning",
+        );
+      }
+      return {
+        block: true,
+        reason: `Loop guard stopped after ${readOnlyToolTurns} consecutive read-only tool turns without answering.`,
+        terminate: true,
+      };
+    }
+
+    if (readOnlyToolTurns >= BLOCK_READONLY_TURNS) {
+      if (ctx.hasUI && !notifiedReadOnlyCap) {
+        notifiedReadOnlyCap = true;
+        ctx.ui.notify(
+          `Ollama loop guard reached ${readOnlyToolTurns} read-only turns; forcing synthesis`,
+          "warning",
+        );
+      }
+      return {
+        block: true,
+        reason: `Read-only turn budget reached (${readOnlyToolTurns} consecutive read-only turns without editing files or answering). Stop calling tools and answer the user directly now using what you already found.`,
+      };
     }
 
     const dedupInput = normalizeToolInputForDedup(event.toolName, event.input);
@@ -531,6 +565,10 @@ export default async function ollamaModels(
     if (event.outcome !== "completed") return;
     if (!Array.isArray(event.toolResults) || event.toolResults.length === 0) return;
 
+    if (!mutatedThisTurn) {
+      readOnlyToolTurns += 1;
+    }
+
     const fp = thinkingFingerprint(event.message);
     if (fp) {
       const count = (thinkingCounts.get(fp) ?? 0) + 1;
@@ -556,28 +594,25 @@ export default async function ollamaModels(
       }
     }
 
-    if (!mutatedThisTurn) {
-      readOnlyToolTurns += 1;
-      if (readOnlyToolTurns >= NUDGE_READONLY_TURNS && !nudgedReadOnlyStreak) {
-        nudgedReadOnlyStreak = true;
-        if (ctx.hasUI) {
-          ctx.ui.notify(
-            `Ollama loop guard: ${readOnlyToolTurns} read-only turns; nudging to synthesize answer`,
-            "warning",
-          );
-        }
-        return {
-          entries: [
-            ...(event.entries ?? []),
-            {
-              type: "custom_message",
-              customType: "ollama-loop-guard",
-              content: `You have run ${readOnlyToolTurns} consecutive read-only tool turns without answering. Synthesize what you already found and answer the user now unless one specific remaining check is essential.`,
-              display: false,
-            },
-          ],
-        };
+    if (!mutatedThisTurn && readOnlyToolTurns >= NUDGE_READONLY_TURNS && !nudgedReadOnlyStreak) {
+      nudgedReadOnlyStreak = true;
+      if (ctx.hasUI) {
+        ctx.ui.notify(
+          `Ollama loop guard: ${readOnlyToolTurns} read-only turns; nudging to synthesize answer`,
+          "warning",
+        );
       }
+      return {
+        entries: [
+          ...(event.entries ?? []),
+          {
+            type: "custom_message",
+            customType: "ollama-loop-guard",
+            content: `You have run ${readOnlyToolTurns} consecutive read-only tool turns without answering. Stop exploring and synthesize your final answer now from what you already found.`,
+            display: false,
+          },
+        ],
+      };
     }
   });
 }
