@@ -1,11 +1,11 @@
 {
   "upstream": "https://github.com/DietrichGebert/ponytail",
-  "version": "5.3.3",
-  "commit": "96608e078b2d5ea607c5c3b8b5a54d1c1fba6846",
+  "version": "5.4.0",
+  "commit": "5cc61361772831d090f2f4c37129580d3be692ff",
   "license": "MIT",
   "licenseFile": "ponytail-LICENSE",
   "attribution": "The Ponytail review pass is named after and adapted from Ponytail, a Claude Code plugin, MIT licensed, Copyright (c) 2026 DietrichGebert. Retained in ponytail-LICENSE.",
-  "verifiedOn": "2026-11-16",
+  "verifiedOn": "2026-12-14",
   "notes": [
     "Concept adaptation, not a vendored copy: the pass is rewritten prose inside `pr-self-review`'s review contract, and no plugin, command, hook or skill of the skill source's is installed.",
     "History, from this repository's log: the plugin was installed on 2026-06-17 (`ponytail@ponytail` in `dot-claude/settings.json`, f206612); `pr-self-review` gained a required over-engineering lens carrying `ponytail:ponytail-review` inline on 2026-06-18 (762aa05); the pass was rewritten into the shared `code-review` skill on 2026-08-21 so it needs no plugin (f521786); the plugin and its marketplace were uninstalled on 2026-10-16 (96d500b); local `code-review` retired on 2026-11-16 and the pass moved into `pr-self-review`'s review contract, which `teammate-pr-review` also runs.",
@@ -51,7 +51,7 @@
         "A shortcut marked with a `shortcut:` (or older `ponytail:`) comment that names its limit is a decision, not a finding, unless the expected load already crosses it."
       ],
       "rejectedUpstreamRules": [
-        "Ponytail 5's full quality review (bug, risk, scale, missing test, speed, then lean): correctness and risk are separate passes here, so Ponytail stays narrow.",
+        "Ponytail 5's full quality review (bug, risk, scale, missing test, speed, then lean), including 5.4.0's boundary-value check on the bug rung (try the values just below and above every limit): correctness and risk are separate passes here, so Ponytail stays narrow.",
         "The skill source's output format (plain-English four-part findings in Must/Should/Nice groups, numbered for \"fix 2 and 5\", `Verdict:` and `Lean: -N lines possible.` lines): the review contract's artifacts, severity and Bryan's drafting rules own the shape.",
         "The always-on authoring persona (`/ponytail lite|full|ultra|off`, triggering on any coding task, ending each reply with what was skipped): only the review pass is adopted.",
         "Authoring-only parts of the ladder (`ponytail:` / `shortcut:` authoring, comprehension-first bug fixing): the review side of \"comment only the why\" is accepted under Ponytail's cut/shrink rules.",
@@ -169,6 +169,21 @@
           "change": "An `off` level in the argument hint.",
           "decision": "rejected",
           "reason": "Levels belong to the persona, which is not adopted."
+        }
+      ]
+    },
+    {
+      "on": "2026-12-14",
+      "from": "96608e078b2d5ea607c5c3b8b5a54d1c1fba6846",
+      "to": "5cc61361772831d090f2f4c37129580d3be692ff",
+      "commitsBehind": 26,
+      "changes": [
+        {
+          "upstream": "c11c373",
+          "file": "skills/ponytail-review/SKILL.md",
+          "change": "The Bug rung of the full quality review: at every limit, try the values just below and just above it, and check each result against the rule the code follows, not only the ticket's examples.",
+          "decision": "rejected",
+          "reason": "A correctness check inside Ponytail 5's full quality review, which is already rejected: boundary bugs belong to the Correctness / Integration / Tests and Standards passes, and Ponytail stays on over-engineering. No local edit."
         }
       ]
     }
