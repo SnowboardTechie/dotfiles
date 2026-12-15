@@ -78,16 +78,17 @@ H="$(new_home)"
 TMP_HOMES+=("$H")
 out="$(HOME="$H" "$RECONCILER" --apply 2>&1)"; rc=$?
 check "t1: apply exits 0 on a fresh home" test "$rc" -eq 0
-check "t1: Shared receives 35 skill pool links" test "$(links_into_skill_pool "$H/.agents/skills")" -eq 35
+check "t1: Shared receives 36 skill pool links" test "$(links_into_skill_pool "$H/.agents/skills")" -eq 36
+check "t1: Shared gets manta-notes"            link_resolves_to "$H/.agents/skills/manta-notes" "$SKILL_POOL/manta-notes"
 check "t1: no harness gets a retired adapted or retired pool skill" bash -c 'for d in "$1/.agents/skills" "$1/.claude/skills" "$1/.config/opencode/skills" "$1/.pi/agent/skills" "$1/.gemini/config/skills"; do for n in grilling wayfinder tdd diagnosing-bugs codebase-architecture guided-learning bot-planning bot-reminders rex gamedev obsidian find-skills superwhisper-meetings weekly-planning hex-meeting-notes multiagent-pr-review; do [[ ! -e "$d/$n" && ! -L "$d/$n" ]] || exit 1; done; done' _ "$H"
 check "t1: Shared gets ADR coaching" link_resolves_to "$H/.agents/skills/adr-and-spec-coach" "$SKILL_POOL/adr-and-spec-coach"
 check "t1: Shared gets conforming specs" link_resolves_to "$H/.agents/skills/conforming-tech-specs" "$SKILL_POOL/conforming-tech-specs"
 check "t1: Shared gets shared handoff" link_resolves_to "$H/.agents/skills/session-handoff" "$SKILL_POOL/session-handoff"
 check "t1: Shared gets teammate PR review" link_resolves_to "$H/.agents/skills/teammate-pr-review" "$SKILL_POOL/teammate-pr-review"
 check "t1: Shared excludes Pi/Rex orchestration" test ! -e "$H/.agents/skills/coding-agent-handoff-supervision"
-check "t1: Claude receives 35 skill pool links"   test "$(links_into_skill_pool "$H/.claude/skills")" -eq 35
+check "t1: Claude receives 36 skill pool links"   test "$(links_into_skill_pool "$H/.claude/skills")" -eq 36
 check "t1: OpenCode receives 19 skill pool links" test "$(links_into_skill_pool "$H/.config/opencode/skills")" -eq 19
-check "t1: Pi receives 38 skill pool links"       test "$(links_into_skill_pool "$H/.pi/agent/skills")" -eq 38
+check "t1: Pi receives 39 skill pool links"       test "$(links_into_skill_pool "$H/.pi/agent/skills")" -eq 39
 check "t1: Antigravity receives 1 skill pool link" test "$(links_into_skill_pool "$H/.gemini/config/skills")" -eq 1
 check "t1: Antigravity gets dual-pr-review"   link_resolves_to "$H/.gemini/config/skills/dual-pr-review" "$SKILL_POOL/dual-pr-review"
 check "t1: other harnesses exclude dual-pr-review" bash -c 'for d in "$1/.agents/skills" "$1/.claude/skills" "$1/.config/opencode/skills" "$1/.pi/agent/skills"; do [[ ! -e "$d/dual-pr-review" && ! -L "$d/dual-pr-review" ]] || exit 1; done' _ "$H"
@@ -298,7 +299,7 @@ out="$(HOME="$H12" RECONCILE_OPENCODE_SKILLS=0 "$RECONCILER" --apply 2>&1)"; rc=
 check "t12: disabled OpenCode apply exits 0" test "$rc" -eq 0
 check "t12: OpenCode skill pool links are removed" test "$(links_into_skill_pool "$H12/.config/opencode/skills")" -eq 0
 check "t12: foreign OpenCode link survives" test -L "$H12/.config/opencode/skills/foreign"
-check "t12: Pi links are retained" test "$(links_into_skill_pool "$H12/.pi/agent/skills")" -eq 38
+check "t12: Pi links are retained" test "$(links_into_skill_pool "$H12/.pi/agent/skills")" -eq 39
 
 echo ""
 echo "$TESTS tests, $FAILURES failures"

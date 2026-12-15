@@ -117,16 +117,16 @@ COMMON_SKILLS=(ship worktrunk update-pr-description pr-self-review teammate-pr-r
 # No skill in the skill pool may share a name with one of his. Reviewing other people's PRs
 # is `teammate-pr-review` (in COMMON_SKILLS), which loads his `code-review`.
 
-# Shared (~/.agents/skills) serves both Pi and Antigravity parity (35 portable
+# Shared (~/.agents/skills) serves both Pi and Antigravity parity (36 portable
 # dev, SGG, VPS, and life-ops skills); Pi adds the 3 Pi/Rex-specific workflows
-# below (38 total).
+# below (39 total).
 SHARED_SKILLS=("${COMMON_SKILLS[@]}"
     manual-merge issue-create issue-plan issue-work loop-issue sync-hold-branch
     adr-and-spec-coach dx-target dx-preview conforming-tech-specs proven-cores
     catalog-review dependency-review dependency-triage sprint-deliverable-update
     pre-review-cleanup technical-demo-preparation voice-bryan
     server-update-checks yunohost-updates
-    meeting-notes personal-calendar mt-bachelor-conditions manta-review)
+    meeting-notes personal-calendar mt-bachelor-conditions manta-notes manta-review)
 
 PI_SKILLS=("${SHARED_SKILLS[@]}"
     next-session draw-it coding-agent-handoff-supervision)

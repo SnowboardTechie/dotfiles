@@ -33,7 +33,7 @@ one-line change to a curation array.
 
 ## Curation
 
-`~/.agents/skills` is the **Shared** pool for Pi + Antigravity parity (35 portable
+`~/.agents/skills` is the **Shared** pool for Pi + Antigravity parity (36 portable
 dev, SGG, VPS, and life-ops skills); Pi adds the 3 Pi/Rex-specific orchestration
 workflows in `~/.pi/agent/skills` (`next-session`, `draw-it`,
 `coding-agent-handoff-supervision`), and Antigravity keeps `dual-pr-review` in
