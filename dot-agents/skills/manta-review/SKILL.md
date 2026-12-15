@@ -29,10 +29,11 @@ The command (`manta-review` if it is on PATH):
 
 - `--workspace` is the workspace the document belongs to, in its own name
   (`durable-pi-workspace`, `sgg`, `second-brain`).
-- `--trailing-grid` adds a blank dot-grid page at the end, for a plan or
-  design where Bryan may want to sketch an alternative.
-- Markdown with Mermaid diagrams renders as diagrams. Push the document itself,
-  not a summary of it.
+- `--trailing-grid` (Markdown only) adds a blank dot-grid page at the end, for
+  a plan or design where Bryan may want to sketch an alternative.
+- Mermaid flowcharts render as diagrams (other Mermaid types render as boxed
+  source unless `MANTA_MERMAID_JS` is configured). Push the document itself, not
+  a summary of it.
 
 Report the `review_id` it prints, and tell Bryan it is waiting on the Manta
 under **Deadlines → Reviews**. Done when push exits 0 and printed a `review_id`.
@@ -41,6 +42,7 @@ under **Deadlines → Reviews**. Done when push exits 0 and printed a `review_id
 
     ... wait <review_id> [--timeout <sec>]  # polls up to 1 h by default; exits 3 on timeout
     ... status <review_id>                  # one look, without waiting
+    ... list [--status pending|returned]    # find a review_id in a fresh session
 
 Run `wait` in the background (or pass `--timeout` up to 7 days) if Bryan may take hours; on exit `3` (`timed_out: true`), re-run `wait` or `status`. When `status` is `returned`, open every path in `returned_page_paths` from the `wait` or `status` JSON output (for the default config, under `~/.local/state/pi-durable/manta-bridge/reviews/<review_id>/returned/page-<NN>.png`).
 
