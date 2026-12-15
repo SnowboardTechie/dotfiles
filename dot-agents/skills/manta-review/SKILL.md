@@ -19,7 +19,8 @@ Use it for a spec, an ADR, an architecture plan or a diagram that would
 otherwise be a wall of text in the terminal. Not for a quick question, and not
 when Bryan asked for an answer in chat.
 
-The command (`manta-review` if it is on PATH):
+The command runs on Studio only (it reads and writes Studio's bridge state
+directory; `manta-review` if on PATH):
 
     node ~/.local/share/pi-durable/sgg-deployment/dist/workspaces/manta/src/cli.js <subcommand> ...
 
@@ -44,7 +45,13 @@ under **Deadlines → Reviews**. Done when push exits 0 and printed a `review_id
     ... status <review_id>                  # one look, without waiting
     ... list [--status pending|returned]    # find a review_id in a fresh session
 
-Run `wait` in the background (or pass `--timeout` up to 7 days) if Bryan may take hours; on exit `3` (`timed_out: true`), re-run `wait` or `status`. When `status` is `returned`, open every path in `returned_page_paths` from the `wait` or `status` JSON output (for the default config, under `~/.local/state/pi-durable/manta-bridge/reviews/<review_id>/returned/page-<NN>.png`).
+Run `wait` in the background, with `--timeout` up to 7 days if Bryan may take
+hours; in a session that cannot background a command, stop after `push` and
+check later with `status` (or `list --status returned`). On exit `3`
+(`timed_out: true`), re-run `wait` or `status`. When `status` is `returned`, open
+every path in `returned_page_paths` from the `wait` or `status` JSON output
+(for the default config, under
+`~/.local/state/pi-durable/manta-bridge/reviews/<review_id>/returned/page-<NN>.png`).
 
 ## 3. Read the ink
 
