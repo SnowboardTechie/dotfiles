@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Start the next Hermes or Pi session beside the calling session, or in a new tab.
+"""Start the next Hermes, Pi or Antigravity session beside the calling session, or in a new tab.
 
 Works inside Rex; ``dot-agents/lib/terminal_host.py`` detects it.
 
@@ -28,11 +28,19 @@ Pi finds its own skills, so ``--skills`` is not passed on.
 (``pi --fork``), so it carries the conversation so far. For Pi the prompt file is
 optional: without one the new session waits for input.
 
+``--agent agy`` starts the Antigravity CLI instead:
+``agy [--model M] [--effort T] -i <prompt text>``, which runs the prompt as the
+first turn and keeps the session open. ``--thinking`` maps to agy's
+``--effort`` (``none|low|medium|high|xhigh|max``). agy has no prompt-file
+option, so the pane's shell reads the file into the argument
+(``-i "$(cat <prompt>)"``); only the quoted path is typed. ``--fork`` and
+``--skills`` do not apply.
+
 Commands:
   whoami                       print this session's id and Rex pane
   launch [--prompt-file F] --name N [--cwd D] [--skills S] [--focus] [--dry-run]
          [--tab] [--tab-label L]
-         [--agent hermes|pi] [--model M] [--thinking T]
+         [--agent hermes|pi|agy] [--model M] [--thinking T]
          [--fork SESSION_FILE]
 
 Gateway: when this process has no REX_* variables (the agent's commands run
@@ -194,6 +202,17 @@ def is_pi(process: dict | None) -> bool:
     return any(Path(n).name == "pi" for n in names if n)
 
 
+def is_agy(process: dict | None) -> bool:
+    """The Antigravity CLI is a native binary named ``agy``."""
+    if not process:
+        return False
+    names = (process.get("name", ""), process.get("argv0", ""), process.get("path", ""))
+    return any(Path(n).name == "agy" for n in names if n)
+
+
+AGY_EFFORTS = ("none", "low", "medium", "high", "xhigh", "max")
+
+
 def fork_source(path: str) -> Path:
     source = Path(path).expanduser().resolve()
     if not source.is_file() or source.suffix != ".jsonl":
@@ -206,6 +225,19 @@ def agent_argv(args: argparse.Namespace, prompt: Path | None) -> list[str]:
         if args.model or args.thinking or args.fork:
             raise Refused("--model, --thinking and --fork apply only to a Pi session")
         return ["hermes", "chat", "--query-file", str(prompt)] + (["--skills", args.skills] if args.skills else [])
+    if args.agent == "agy":
+        if args.fork or args.skills:
+            raise Refused("--fork and --skills do not apply to an Antigravity session")
+        argv = ["agy"]
+        if args.model:
+            argv += ["--model", args.model]
+        if args.thinking:
+            if args.thinking not in AGY_EFFORTS:
+                raise Refused("--thinking for agy must be one of " + "|".join(AGY_EFFORTS), thinking=args.thinking)
+            argv += ["--effort", args.thinking]
+        if prompt is not None:
+            argv += ["-i", str(prompt)]
+        return argv
     argv = ["pi", "--name", args.name]
     if args.fork:
         argv += ["--fork", str(fork_source(args.fork))]
@@ -216,6 +248,17 @@ def agent_argv(args: argparse.Namespace, prompt: Path | None) -> list[str]:
     if prompt is not None:
         argv.append(f"@{prompt}")
     return argv
+
+
+def typed_command(agent: str, argv: list[str]) -> str:
+    """The line typed into the new pane's shell.
+
+    For agy the last argument is the prompt file, which the shell reads into
+    ``-i``'s value; everything else is quoted as is.
+    """
+    if agent == "agy" and len(argv) >= 2 and argv[-2] == "-i":
+        return shlex.join(argv[:-1]) + ' "$(cat ' + shlex.quote(argv[-1]) + ')"'
+    return shlex.join(argv)
 
 
 def rex_session_id(host: terminal_host.Host) -> str:
@@ -276,7 +319,7 @@ def rex_launch(args: argparse.Namespace, session: str, host: terminal_host.Host)
     if not cwd or not Path(cwd).is_dir():
         raise Refused("working directory does not exist", cwd=cwd)
     argv = agent_argv(args, prompt)
-    started = is_hermes if args.agent == "hermes" else is_pi
+    started = {"hermes": is_hermes, "agy": is_agy}.get(args.agent, is_pi)
     plan = {"host": "rex", "agent": args.agent, "caller_pane": me["pane_id"], "cwd": cwd, "name": args.name,
             "prompt_file": str(prompt) if prompt else None, "argv": argv,
             "placement": "tab" if use_tab else "split"}
@@ -286,7 +329,7 @@ def rex_launch(args: argparse.Namespace, session: str, host: terminal_host.Host)
         return {"launched": False, "dry_run": True, **plan}
 
     layout = {"block": {"flavor": SHELL_FLAVOR, "label": args.name,
-                        "options": {"cwd": cwd, "initial_input": shlex.join(argv) + "\n"}}}
+                        "options": {"cwd": cwd, "initial_input": typed_command(args.agent, argv) + "\n"}}}
     # No session_id in the request: -s attaches to the session holding the
     # given block (or session) and adds it, so a block ID works here too.
     window_id = None
@@ -317,8 +360,8 @@ def rex_launch(args: argparse.Namespace, session: str, host: terminal_host.Host)
             break
         if time.monotonic() >= deadline:
             # The new pane is left open: it is visible and the start is the retryable step.
-            raise Refused(f"{args.agent.capitalize()} did not start in the new pane", pane=pane, foreground=foreground,
-                          manual=shlex.join(argv))
+            raise Refused(f"{AGENT_NAMES[args.agent]} did not start in the new pane", pane=pane, foreground=foreground,
+                          manual=typed_command(args.agent, argv))
         time.sleep(0.5)
     result = {"launched": True, **plan, "pane": pane, "foreground_pid": foreground.get("pid")}
     if use_tab:
@@ -326,8 +369,11 @@ def rex_launch(args: argparse.Namespace, session: str, host: terminal_host.Host)
     return result
 
 
+AGENT_NAMES = {"hermes": "Hermes", "pi": "Pi", "agy": "Antigravity"}
+
+
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Start the next Hermes or Pi session in a Rex split or a new Rex tab.")
+    parser = argparse.ArgumentParser(description="Start the next Hermes, Pi or Antigravity session in a Rex split or a new Rex tab.")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("whoami")
     start = sub.add_parser("launch")
@@ -340,7 +386,7 @@ def main(argv: list[str] | None = None) -> int:
                        help="open in a new Rex tab instead of splitting beside the caller")
     start.add_argument("--tab-label", help="name for the new tab (implies --tab); omit to let Pi name it")
     start.add_argument("--dry-run", action="store_true")
-    start.add_argument("--agent", choices=("hermes", "pi"))
+    start.add_argument("--agent", choices=("hermes", "pi", "agy"))
     start.add_argument("--model")
     start.add_argument("--thinking")
     start.add_argument("--fork")

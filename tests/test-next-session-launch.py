@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import os
+import shlex
 import subprocess
 import tempfile
 import textwrap
@@ -247,6 +248,40 @@ class RexLaunchTest(unittest.TestCase):
         code, out = self.run_script("launch", "--prompt-file", str(self.prompt), "--name", "wf-9", "--fork", "x.jsonl")
         self.assertEqual(code, 1)
         self.assertIn("only to a Pi session", out["reason"])
+
+    def agy_launch(self, *extra: str) -> tuple[int, dict, str]:
+        agy_fg = {"pid": 88, "name": "agy", "argv0": "agy", "cwd": str(self.cwd)}
+        self.state["blocks"]["block:new"] = [{"pid": 40, "name": "zsh", "argv0": "-zsh"}, agy_fg]
+        code, out = self.run_script("launch", "--prompt-file", str(self.prompt), "--name", "neon-plan", "--agent", "agy",
+                                    *extra, env_extra={"HERMES_SESSION_ID": "", "PI_SESSION_ID": "pi-1"})
+        typed = self.split_request()["layout"]["block"]["options"]["initial_input"] if code == 0 else ""
+        return code, out, typed
+
+    def test_agy_launch_reads_the_prompt_file_in_the_pane_shell(self) -> None:
+        code, out, typed = self.agy_launch("--model", "gemini-4-neon-xhigh", "--thinking", "xhigh")
+        self.assertEqual(code, 0, out)
+        self.assertEqual((out["agent"], out["foreground_pid"]), ("agy", 88))
+        quoted = shlex.quote(str(self.prompt.resolve()))
+        self.assertEqual(typed, f'agy --model gemini-4-neon-xhigh --effort xhigh -i "$(cat {quoted})"\n')
+        # The shell expands it to the prompt's text as one argument ($(...) drops trailing newlines).
+        argv = subprocess.run(["sh", "-c", typed.replace("agy ", "printf '%s\\0' ", 1)], capture_output=True,
+                              text=True, check=True).stdout.split("\0")[:-1]
+        self.assertEqual(argv, ["--model", "gemini-4-neon-xhigh", "--effort", "xhigh", "-i", self.prompt.read_text().rstrip("\n")])
+
+    def test_agy_refuses_an_unknown_effort_and_pi_only_flags(self) -> None:
+        for extra, reason in ((["--thinking", "huge"], "--thinking for agy"), (["--skills", "x"], "do not apply"),
+                              (["--fork", str(self.prompt)], "do not apply")):
+            code, out, _ = self.agy_launch(*extra)
+            self.assertEqual(code, 1, extra)
+            self.assertIn(reason, out["reason"])
+
+    def test_agy_waits_for_agy_not_a_shell(self) -> None:
+        self.state["blocks"]["block:new"] = [{"pid": 40, "name": "zsh", "argv0": "-zsh"}]
+        code, out = self.run_script("launch", "--prompt-file", str(self.prompt), "--name", "neon-plan", "--agent", "agy",
+                                    env_extra={"HERMES_SESSION_ID": "", "PI_SESSION_ID": "pi-1"})
+        self.assertEqual(code, 1)
+        self.assertIn("Antigravity did not start", out["reason"])
+        self.assertIn('-i "$(cat ', out["manual"])
 
     def test_pi_waits_for_pi_not_hermes(self) -> None:
         code, out = self.run_script("launch", "--prompt-file", str(self.prompt), "--name", "wf-9",

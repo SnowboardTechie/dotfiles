@@ -5,7 +5,7 @@ description: 'Use when Bryan asks to launch a next session or a fresh session ("
 
 # Next session
 
-Many sessions end by suggesting what Bryan should say to the next agent. A Wayfinder ticket, for example, names the next decision on the map. This skill launches that session for him: it splits this session's Rex pane to the right (a vertical divider), or with `--tab` opens a new Rex tab in the same Rex session, starts a fresh Pi session in the new pane, and seeds it with the suggested prompt as its first turn. Bryan then closes this session and carries on in the new one.
+Many sessions end by suggesting what Bryan should say to the next agent. A Wayfinder ticket, for example, names the next decision on the map. This skill launches that session for him: it splits this session's Rex pane to the right (a vertical divider), or with `--tab` opens a new Rex tab in the same Rex session, starts a fresh Pi session (or, with `--agent agy`, an Antigravity CLI session) in the new pane, and seeds it with the suggested prompt as its first turn. Bryan then closes this session and carries on in the new one.
 
 It hands over the **conversation**, not a background agent. The new session is Bryan's to drive; nothing here supervises it, reads its pane, or waits on it.
 
@@ -45,6 +45,7 @@ python3 "$S" launch --agent pi --prompt-file "$TMPDIR/next-session-<name>.md" --
 - `--tab`: open a new Rex tab instead of splitting beside this pane, when Bryan asks for a tab. The tab gets Rex's placeholder name, which `pi-rex` replaces with one drawn from the prompt.
 - `--tab-label <label>`: name the tab yourself (implies `--tab`); only when Bryan gives a name. Empty labels, labels starting with `-` and labels with control characters are refused.
 - `--model <provider/model>` and `--thinking <level>`: override Pi defaults if needed.
+- `--agent agy`: start the Antigravity CLI (`agy`) instead of Pi, e.g. `--agent agy --model gemini-4-neon-xhigh --thinking xhigh`. `--model` takes an `agy models` slug; `--thinking` becomes agy's `--effort` (`none|low|medium|high|xhigh|max`). The pane's shell reads the prompt file into `agy -i`, so the prompt is the first turn and the session stays open. `--fork` and `--skills` don't apply.
 - `--fork <session.jsonl>`: start on a copy of that Pi session instead of a fresh one (`--prompt-file` optional; used by `/split` and `/split-fork` in `dot-pi/agent/extensions/pi-split.ts`).
 
 The helper reads `REX_BLOCK` (`dot-agents/lib/terminal_host.py`; a legacy `REX_SESSION` is used when an older pane still has one) and passes it to `rex api call -s`, which attaches to the session holding that pane. Never scrape `ps eww` for Rex variables (`REX_BIN_DIR` contains spaces). If the split or tab opens but the start fails, leave the new pane open and print the manual command rather than opening a second one.
