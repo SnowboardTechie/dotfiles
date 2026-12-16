@@ -11,63 +11,32 @@
 //   starts a new turn, even if the orchestrator is idle.
 // - Before a run settles, if it started or prompted a background agent (a bash call that opens a Rex pane
 //   with `--session-id`, types into one with `rex send`, or runs pr-self-review's
-//   `dual_review_runner.py launch|send` without `--dry-run` or `--headless`) and no watch is running, or a
-//   watch ended without settling and was neither re-armed nor released, the run is continued once with
-//   an instruction to arm one.
-// Watches live in this Pi process; quitting Pi ends them.
+//   `dual_review_runner.py launch|send` for a Rex-hosted reviewer without `--dry-run` or `--headless`) and
+//   no watch is running, or a watch ended without settling and was neither re-armed nor released, the
+//   run is continued once with an instruction to arm one. Reviewers configured as headless in
+//   dot-agents/agent-config.json run inside the runner and need no watch.
+// Watches live in this Pi process; quitting Pi ends them. Detection and message text live in
+// dot-agents/lib/background-watch-core.ts, shared with the Antigravity CLI hook.
 import { spawn, type ChildProcess } from "node:child_process";
-import { realpathSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import {
+	runsWait,
+	startsOrPromptsBackgroundAgent,
+	UNWATCHED_NEED,
+	unsettledNeed,
+	waitScript,
+	watchNudge,
+	watchResultMessage,
+} from "../../../dot-agents/lib/background-watch-core.ts";
 
-export function waitScript(extensionFile: string): string {
-	// <repo>/dot-pi/agent/extensions/background-agent-watch.ts -> <repo>/dot-agents/...
-	const repo = resolve(dirname(realpathSync(extensionFile)), "..", "..", "..");
-	return join(repo, "dot-agents", "skills", "coding-agent-handoff-supervision", "scripts", "rex_wait.sh");
-}
-
-/** A bash command that starts a background agent in a Rex pane or types a turn into one. */
-export function startsOrPromptsBackgroundAgent(command: string): boolean {
-	if (runsDualReviewer(command)) return true;
-	const rex = /(\brex\b|\$\{?REX\}?)/.test(command);
-	if (!rex) return false;
-	const opensPane = /--session-id\b/.test(command) && /\b(window new|split)\b/.test(command);
-	return opensPane || typesIntoPane(command);
-}
-
-// `rex send` (or `"$REX" send`, never `send-key`), with or without `-s`, `-b`, `-w` and a `--` before the text.
-const REX_SEND = /(?:\brex\b|\$\{?REX\}?)["']?\s+send(?![-\w])/g;
-const SEND_OPTIONS = /^(?:\s+(?:-[sbwS]|--(?:session|block|window|server))(?:=|\s+)(?:"[^"]*"|'[^']*'|\S+))*(?:\s+--(?=\s))?\s+/;
-
-/** A `rex send` that types a turn, not `/quit` or `/exit` to close the pane. */
-function typesIntoPane(command: string): boolean {
-	for (const match of command.matchAll(REX_SEND)) {
-		const rest = command.slice((match.index ?? 0) + match[0].length);
-		const options = SEND_OPTIONS.exec(rest);
-		const text = options ? rest.slice(options[0].length) : rest.trimStart();
-		if (!/^["']?\/(quit|exit)\b/.test(text)) return true;
-	}
-	return false;
-}
-
-/** pr-self-review's `dual_review_runner.py launch` or `send` that opens or types into a live Rex pane. */
-function runsDualReviewer(command: string): boolean {
-	const unfolded = command.replace(/\\\r?\n/g, " ");
-	const runners = ["dual_review_runner\\.py[\"']?"];
-	for (const [, name] of unfolded.matchAll(/\b([A-Za-z_]\w*)=["']?[^\s;&|"']*dual_review_runner\.py["']?(?=$|[\s;&|])/g)) {
-		runners.push(`\\$\\{?${name}\\}?["']?`);
-	}
-	const calls = unfolded.matchAll(new RegExp(`(?:${runners.join("|")})\\s+(launch|send)\\b([^\\n;&|]*)`, "g"));
-	return [...calls].some(([, , rest]) => !/(^|\s)--(dry-run|headless)\b/.test(rest));
-}
-
-export const OUTCOMES: Record<number, string> = {
-	0: "settled: the turn ended and the completion report's last section has its Divergence: line. Read the completion report and the changes now.",
-	1: "reached its cap without settling. Read the background agent's pane and decide; arm a new watch if it is still working.",
-	2: "the turn ended with no finished completion report for ten minutes: the background agent is asking something or stopped early. Read its pane.",
-	3: "the turn halted without ending (unanswered for eight minutes, often a safety-filter stop). Read its pane and send one short continuation.",
-};
+export {
+	OUTCOMES,
+	runsDualReviewer,
+	startsOrPromptsBackgroundAgent,
+	typesIntoPane,
+	waitScript,
+} from "../../../dot-agents/lib/background-watch-core.ts";
 
 export interface WatchRequest {
 	label: string;
@@ -107,14 +76,14 @@ export default function (pi: ExtensionAPI, spawnWait: Spawn = (s, a) => spawn(s,
 		if (!command) return;
 		if (startsOrPromptsBackgroundAgent(command)) promptedThisRun = true;
 		// A foreground wait in the same or a later call stays attached to the background agent until it returns.
-		if (/\b(rex_wait|wait[-_][\w-]*)\.sh\b/.test(command)) promptedThisRun = false;
+		if (runsWait(command)) promptedThisRun = false;
 	});
 
 	pi.on("agent_before_settle", async (event) => {
 		if (nudgedThisRun) return;
 		const needs: string[] = [];
-		if (promptedThisRun && running.size === 0) needs.push("This run started or prompted a background agent, and no watch_background_agent is running.");
-		if (unsettled.size > 0) needs.push(`A watch ended without the background agent settling and was not re-armed or released: ${[...unsettled.values()].join(", ")}.`);
+		if (promptedThisRun && running.size === 0) needs.push(UNWATCHED_NEED);
+		if (unsettled.size > 0) needs.push(unsettledNeed([...unsettled.values()]));
 		if (needs.length === 0) return;
 		nudgedThisRun = true;
 		return {
@@ -123,7 +92,7 @@ export default function (pi: ExtensionAPI, spawnWait: Spawn = (s, a) => spawn(s,
 				{
 					type: "custom_message",
 					customType: "background-agent-watch",
-					content: `${needs.join(" ")}\nBefore you stop, call watch_background_agent for every background agent with a turn in flight (one call each: its transcript, its completion report path and, for a correction, the correction's heading as marker). It returns at once and wakes you when the background agent settles, so you can still reply to Bryan. For a background agent that is closed or settled and accepted, call watch_background_agent with release: true. Never tell Bryan nothing will wake you.`,
+					content: watchNudge(needs),
 					display: false,
 				},
 			],
@@ -175,11 +144,10 @@ export default function (pi: ExtensionAPI, spawnWait: Spawn = (s, a) => spawn(s,
 				const exit = code ?? 1;
 				if (exit === 0) unsettled.delete(params.transcript);
 				else unsettled.set(params.transcript, params.label);
-				const outcome = OUTCOMES[exit] ?? `exited ${exit}.`;
 				pi.sendMessage(
 					{
 						customType: "background-agent-watch",
-						content: `Background agent ${params.label}: ${outcome}\nCompletion report: ${params.completion_report}\nTranscript: ${params.transcript}\n${out.trim()}`,
+						content: watchResultMessage(params.label, exit, params.completion_report, params.transcript, out),
 						display: true,
 						details: { label: params.label, exit },
 					},

@@ -4,11 +4,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
-import { existsSync, mkdtempSync, mkdirSync, symlinkSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-import init, { startsOrPromptsBackgroundAgent, waitScript, type Spawn } from "../dot-pi/agent/extensions/background-agent-watch.ts";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import init, { runsDualReviewer, startsOrPromptsBackgroundAgent, waitScript, type Spawn } from "../dot-pi/agent/extensions/background-agent-watch.ts";
+import { getReviewers, SURFACES } from "../dot-agents/lib/agent-config.ts";
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const extension = join(repo, "dot-pi", "agent", "extensions", "background-agent-watch.ts");
@@ -107,24 +108,130 @@ test("background agent starts and typed turns are recognised; quitting and other
 
 const RUNNER = `python3 "$HOME/.agents/skills/pr-self-review/scripts/dual_review_runner.py"`;
 
-test("dual_review_runner.py launch and send are recognised; dry runs, headless runs and read-only calls are not", () => {
-	const launch = `${RUNNER} launch --reviewer opus --worktree "$W" --prompt-file "$S/opus-review-prompt.md" --report-file "$S/review-opus.md" --identity-file "$S/opus.json" --name pr-12-opus`;
-	const send = `${RUNNER} send --identity-file "$S/neon.json" --text "Finish the report."`;
-	const both = `${launch} && ${RUNNER} launch --reviewer neon --worktree "$W2" --prompt-file p --report-file r --identity-file i --name pr-12-neon`;
-	const headlessThenLive = `${RUNNER} launch --headless --reviewer neon --name a && ${launch}`;
-	for (const c of [launch, send, both, headlessThenLive, `./dual_review_runner.py launch --reviewer neon --name x`]) {
-		assert.ok(startsOrPromptsBackgroundAgent(c), c);
+// A copy of the repository's agent config with each reviewer's surface set explicitly, so these tests
+// never depend on which surface dot-agents/agent-config.json gives a reviewer today.
+type SurfaceMap = Record<string, "rex" | "headless">;
+function configFixture(surfaces: SurfaceMap): string {
+	const config = JSON.parse(readFileSync(join(repo, "dot-agents", "agent-config.json"), "utf8"));
+	const template = Object.values<any>(config.roles.reviewers)[0];
+	config.roles.reviewers = Object.fromEntries(Object.entries(surfaces).map(([name, surface]) => [name, { ...template, surface }]));
+	const path = join(mkdtempSync(join(tmpdir(), "background-agent-watch-config-")), "agent-config.json");
+	writeFileSync(path, JSON.stringify(config));
+	return path;
+}
+
+/** Run `fn` with AGENT_CONFIG_PATH pointing at a fixture, the way the extension reads its config. */
+async function withConfig<T>(surfaces: SurfaceMap, fn: () => T | Promise<T>): Promise<T> {
+	const saved = process.env.AGENT_CONFIG_PATH;
+	process.env.AGENT_CONFIG_PATH = configFixture(surfaces);
+	try {
+		return await fn();
+	} finally {
+		if (saved === undefined) delete process.env.AGENT_CONFIG_PATH;
+		else process.env.AGENT_CONFIG_PATH = saved;
 	}
-	for (const c of [
-		`${RUNNER} doctor --check-capacity`,
-		`${RUNNER} status --identity-file "$S/opus.json"`,
-		`${RUNNER} close --identity-file "$S/opus.json"`,
-		`${launch} --dry-run`,
-		`${RUNNER} launch --headless --reviewer neon --worktree "$W" --prompt-file p --report-file r --identity-file i --name x`,
-		`cat dual_review_runner.py`,
-	]) {
-		assert.ok(!startsOrPromptsBackgroundAgent(c), c);
+}
+
+const FIXTURE: SurfaceMap = { opus: "rex", neon: "headless" };
+
+test("dual_review_runner.py launch and send are recognised; dry runs, headless runs, headless reviewers and read-only calls are not", () =>
+	withConfig(FIXTURE, () => {
+		const launch = `${RUNNER} launch --reviewer opus --worktree "$W" --prompt-file "$S/opus-review-prompt.md" --report-file "$S/review-opus.md" --identity-file "$S/opus.json" --name pr-12-opus`;
+		const send = `${RUNNER} send --identity-file "$S/neon.json" --text "Finish the report."`;
+		const both = `${launch} && ${RUNNER} launch --reviewer neon --worktree "$W2" --prompt-file p --report-file r --identity-file i --name pr-12-neon`;
+		const headlessThenLive = `${RUNNER} launch --headless --reviewer neon --name a && ${launch}`;
+		for (const c of [launch, send, both, headlessThenLive, `./dual_review_runner.py launch --reviewer opus --name x`]) {
+			assert.ok(startsOrPromptsBackgroundAgent(c), c);
+		}
+		for (const c of [
+			`${RUNNER} doctor --check-capacity`,
+			`${RUNNER} status --identity-file "$S/opus.json"`,
+			`${RUNNER} close --identity-file "$S/opus.json"`,
+			`${launch} --dry-run`,
+			`${RUNNER} launch --headless --reviewer neon --worktree "$W" --prompt-file p --report-file r --identity-file i --name x`,
+			`cat dual_review_runner.py`,
+			`./dual_review_runner.py launch --reviewer neon --name x`,
+			`${RUNNER} launch --reviewer=neon --worktree "$W" --prompt-file p --report-file r --identity-file i --name pr-12-neon`,
+		]) {
+			assert.ok(!startsOrPromptsBackgroundAgent(c), c);
+		}
+	}));
+
+test("the configured surface decides, read from AGENT_CONFIG_PATH: the same reviewer flips with its config", async () => {
+	const launch = (name: string) => `${RUNNER} launch --reviewer ${name} --worktree w --prompt-file p --report-file r --identity-file i --name x`;
+	await withConfig({ opus: "rex", neon: "headless" }, () => {
+		assert.equal(startsOrPromptsBackgroundAgent(launch("opus")), true);
+		assert.equal(startsOrPromptsBackgroundAgent(launch("neon")), false);
+	});
+	await withConfig({ opus: "headless", neon: "rex" }, () => {
+		assert.equal(startsOrPromptsBackgroundAgent(launch("opus")), false);
+		assert.equal(startsOrPromptsBackgroundAgent(launch("neon")), true);
+	});
+	await withConfig({ opus: "rex", neon: "rex" }, () => {
+		assert.equal(startsOrPromptsBackgroundAgent(launch("neon")), true);
+		assert.equal(startsOrPromptsBackgroundAgent(`${launch("neon")} --headless`), false, "--headless still wins");
+	});
+});
+
+test("the repository's agent config: every reviewer has a valid surface, and its launch needs a watch exactly when that surface is rex", () => {
+	const reviewers = getReviewers();
+	assert.ok(Object.keys(reviewers).length > 0);
+	for (const [name, reviewer] of Object.entries(reviewers)) {
+		assert.ok((SURFACES as readonly string[]).includes(reviewer.surface), `${name}: ${reviewer.surface}`);
+		const launch = `${RUNNER} launch --reviewer ${name} --worktree w --prompt-file p --report-file r --identity-file i --name x`;
+		assert.equal(runsDualReviewer(launch), reviewer.surface === "rex", name);
+		assert.equal(startsOrPromptsBackgroundAgent(launch), reviewer.surface === "rex", name);
 	}
+});
+
+test("a reviewer's configured surface decides whether its launch needs a watch", () => {
+	const reviewers = { opus: { surface: "rex" as const }, neon: { surface: "headless" as const }, other: { surface: "headless" as const } };
+	const launch = (who: string) => `${RUNNER} launch ${who} --worktree w --prompt-file p --report-file r --identity-file i --name x`;
+	assert.equal(runsDualReviewer(launch("--reviewer opus"), reviewers), true);
+	assert.equal(runsDualReviewer(launch("--reviewer=opus"), reviewers), true);
+	assert.equal(runsDualReviewer(launch("--reviewer neon"), reviewers), false);
+	assert.equal(runsDualReviewer(launch("--reviewer=neon"), reviewers), false);
+	assert.equal(runsDualReviewer(launch(`--reviewer "other"`), reviewers), false);
+	assert.equal(runsDualReviewer(launch("--reviewer unknown"), reviewers), true, "an unrecognised reviewer may be in a pane");
+	assert.equal(runsDualReviewer(launch(""), reviewers), true, "no reviewer named");
+	assert.equal(runsDualReviewer(`${launch("--reviewer neon")} && ${launch("--reviewer opus")}`, reviewers), true);
+	assert.equal(runsDualReviewer(`${launch("--reviewer opus")} --dry-run`, reviewers), false);
+	assert.equal(runsDualReviewer(`${launch("--reviewer opus")} --headless`, reviewers), false);
+	assert.equal(runsDualReviewer(`${RUNNER} send --identity-file x --text hi`, reviewers), true);
+	// A Rex-hosted neon (a different config) needs a watch again.
+	assert.equal(runsDualReviewer(launch("--reviewer neon"), { neon: { surface: "rex" } }), true);
+});
+
+test("at settle time a headless reviewer launch is left alone and a Rex-hosted one is continued", async () => {
+	const launch = `${RUNNER} launch --reviewer neon --worktree w --prompt-file p --report-file r --identity-file i --name pr-12-neon`;
+	await withConfig({ opus: "rex", neon: "headless" }, async () => {
+		const { emit } = setup();
+		await emit("before_agent_start");
+		await emit("tool_call", bash(launch));
+		assert.equal(await settle(emit), undefined);
+	});
+	await withConfig({ opus: "rex", neon: "rex" }, async () => {
+		const { emit } = setup();
+		await emit("before_agent_start");
+		await emit("tool_call", bash(launch));
+		assert.equal(((await settle(emit)) as any)?.continue, true);
+	});
+});
+
+test("the extension and its shared core import cleanly through a ~/.pi symlink", async () => {
+	const home = mkdtempSync(join(tmpdir(), "background-agent-watch-import-"));
+	mkdirSync(join(home, "extensions"));
+	for (const name of ["background-agent-watch.ts", "stream-rules.ts", "self-review-gate.ts", "vault-capture.ts"]) {
+		const link = join(home, "extensions", name);
+		symlinkSync(join(repo, "dot-pi", "agent", "extensions", name), link);
+		// Pi's loader canonicalizes the path (realpath) before importing, which is what makes the
+		// ../../../dot-agents/lib imports resolve; import the real path the way it does, then the link.
+		const viaReal = await import(pathToFileURL(realpathSync(link)).href);
+		assert.equal(typeof viaReal.default, "function", name);
+	}
+	const linked = await import(pathToFileURL(join(home, "extensions", "background-agent-watch.ts")).href + "?linked");
+	assert.equal(typeof linked.startsOrPromptsBackgroundAgent, "function");
+	assert.equal(linked.waitScript(join(home, "extensions", "background-agent-watch.ts")), waitScript(extension));
 });
 
 test("dual_review_runner.py through a shell variable and backslash-continued calls are judged by their own flags", () => {
@@ -151,13 +258,13 @@ test("dual_review_runner.py through a shell variable and backslash-continued cal
 	}
 });
 
-test("a dual reviewer launch without a watch is continued once", async () => {
+test("a Rex-hosted dual reviewer launch without a watch is continued once", () => withConfig(FIXTURE, async () => {
 	const { emit } = setup();
 	await emit("before_agent_start");
-	await emit("tool_call", bash(`${RUNNER} launch --reviewer neon --worktree w --prompt-file p --report-file r --identity-file i --name pr-12-neon`));
+	await emit("tool_call", bash(`${RUNNER} launch --reviewer opus --worktree w --prompt-file p --report-file r --identity-file i --name pr-12-opus`));
 	const r: any = await settle(emit);
 	assert.equal(r.continue, true);
-});
+}));
 
 test("a run that starts a background agent and stops without a watch is continued once", async () => {
 	const { emit } = setup();
