@@ -3,8 +3,9 @@ name: manta-notes
 description: >
   Use when checking Bryan's handwritten Supernote Manta daily work or personal
   notes, tasks, checkboxes, or book notes synced to Mac Studio through
-  Supernote Partner. Lists notebooks and renders pages to PNG images to read
-  directly with your file-reading tool.
+  Studio's Supernote Open Private Cloud mirror (or Supernote Partner fallback).
+  Lists notebooks and renders pages to PNG images to read directly with your
+  file-reading tool.
 ---
 
 # Manta notes
@@ -13,9 +14,12 @@ Bryan keeps daily handwritten work and personal notes on his Supernote Manta as
 monthly rolling `.note` notebooks (`Work Daily.note` and `Personal Daily.note`
 while active, renamed to `YYYY-MM.note`, `YYYY-MM Work.note`, or
 `YYYY-MM Personal.note` at month-end — one page per day on `8 mm` dot grid with
-top checkboxes and free-form notes below), plus book/learning notebooks. macOS
-**Supernote Partner** mirrors those under `~/Documents/Supernote Sync` (or the
-legacy Partner container) via Supernote Cloud.
+top checkboxes and free-form notes below), plus book/learning notebooks. Studio
+runs **Supernote Open Private Cloud** (`:8795` behind Tailscale Serve) and
+mirrors active VFS files automatically into
+`~/.local/state/supernote-private-cloud/mirror` (`manta-review notes` prefers
+that populated mirror first and falls back to `~/Documents/Supernote Sync` or
+the legacy Partner container).
 
 Run the Studio CLI (needs Studio access; no running bridge server required):
 
