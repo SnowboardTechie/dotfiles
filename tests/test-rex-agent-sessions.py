@@ -62,6 +62,8 @@ class RexAgentSessionsTest(unittest.TestCase):
         self.rex.write_text(FAKE_REX)
         self.rex.chmod(0o755)
         self.state = self.tmp / "rex-state.json"
+        self.xdg = self.tmp / "xdg"
+        self.agy = self.xdg / "rex-agent-sessions/agy"
         # Agent registries, keyed by PID, exactly where each agent writes them.
         sessions = self.home / ".claude-other/sessions"
         sessions.mkdir(parents=True)
@@ -85,7 +87,7 @@ class RexAgentSessionsTest(unittest.TestCase):
 
     def run_tool(self, command):
         env = dict(os.environ, REX_AGENT_SESSIONS_HOME=str(self.home), REX_AGENT_SESSIONS_REX=str(self.rex),
-                   FAKE_REX_STATE=str(self.state))
+                   FAKE_REX_STATE=str(self.state), XDG_STATE_HOME=str(self.xdg))
         return subprocess.run([sys.executable, str(TOOL), command], env=env, capture_output=True,
                               text=True, check=True)
 
@@ -145,6 +147,70 @@ class RexAgentSessionsTest(unittest.TestCase):
         self.set_rex(up=False)
         self.run_tool("restore")
         self.assertEqual(self.snapshot(), before)
+
+
+    # ---- Antigravity CLI (agy), recorded by dot-agents/hooks/agy-rex-hook.ts -----------------
+
+    def agy_record(self, pid, conversation, cwd="/repo/agy", overrides=None):
+        self.agy.mkdir(parents=True, exist_ok=True)
+        record = {"schema_version": 1, "agent": "agy", "pid": pid, "conversation_id": conversation,
+                  "cwd": cwd, "rex_block": "b5", "updated_at": "2026-12-16T00:00:00Z", **(overrides or {})}
+        (self.agy / f"{pid}.json").write_text(json.dumps(record))
+
+    def dead_pid(self):
+        proc = subprocess.Popen([sys.executable, "-c", "pass"])
+        proc.wait()
+        return proc.pid
+
+    def test_agy_conversation_is_snapshotted_and_resumed(self):
+        live = os.getpid()  # alive while the tool runs, so it is not pruned
+        self.agy_record(live, "conv-123")
+        self.set_rex(instance="old", sessions={"S": ["b5"]}, processes={"b5": agent(live, "agy")})
+        self.run_tool("snapshot")
+        [pane] = self.snapshot()["panes"]
+        self.assertEqual((pane["agent"], pane["session"], pane["cwd"]), ("agy", "conv-123", "/repo/agy"))
+        self.restart({"b5": shell()})
+        self.set_rex(instance="new", sessions={"S": ["b5"]}, processes={"b5": shell()})
+        self.run_tool("restore")
+        typed = [text for kind, _, text in self.rex_state()["sent"] if kind == "send"]
+        self.assertEqual(typed, ["cd -- /repo/agy && command agy --conversation conv-123"])
+
+    def test_agy_conversation_id_is_quoted_for_the_shell(self):
+        live = os.getpid()
+        self.agy_record(live, "c'1; rm -rf ~", cwd="/repo/a b")
+        self.set_rex(instance="old", sessions={"S": ["b5"]}, processes={"b5": agent(live, "agy")})
+        self.run_tool("snapshot")
+        self.set_rex(instance="new", sessions={"S": ["b5"]}, processes={"b5": shell()})
+        self.run_tool("restore")
+        [typed] = [text for kind, _, text in self.rex_state()["sent"] if kind == "send"]
+        self.assertEqual(typed, "cd -- '/repo/a b' && command agy --conversation 'c'\"'\"'1; rm -rf ~'")
+
+    def test_dead_agy_records_are_pruned_at_snapshot(self):
+        live, dead = os.getpid(), self.dead_pid()
+        self.agy_record(live, "conv-live")
+        self.agy_record(dead, "conv-dead")
+        (self.agy / "notes.json").write_text("{}")
+        self.set_rex(instance="old", sessions={"S": []}, processes={})
+        self.run_tool("snapshot")
+        self.assertTrue((self.agy / f"{live}.json").exists())
+        self.assertFalse((self.agy / f"{dead}.json").exists())
+        self.assertTrue((self.agy / "notes.json").exists(), "files that aren't PID records are left alone")
+
+    def test_malformed_or_mismatched_agy_records_are_ignored(self):
+        live = os.getpid()
+        self.agy.mkdir(parents=True)
+        (self.agy / f"{live}.json").write_text("not json")
+        self.set_rex(instance="old", sessions={"S": ["b5", "b6", "b7"]}, processes={
+            "b5": agent(live, "agy"),  # malformed record
+            "b6": agent(4_000_001, "agy"),  # no record at all
+            "b7": agent(live, "vim")})  # a record, but the process isn't agy
+        self.run_tool("snapshot")
+        self.assertEqual(self.snapshot()["panes"], [])
+        for bad in ({"conversation_id": ""}, {"pid": live + 1}, {"agent": "pi"}, {"conversation_id": None}):
+            self.agy_record(live, "conv", overrides=bad)
+            self.set_rex(instance="old", sessions={"S": ["b5"]}, processes={"b5": agent(live, "agy")})
+            self.run_tool("snapshot")
+            self.assertEqual(self.snapshot()["panes"], [], bad)
 
 
 if __name__ == "__main__":

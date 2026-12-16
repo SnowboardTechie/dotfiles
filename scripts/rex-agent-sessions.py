@@ -16,6 +16,8 @@ Session discovery is read-only and keyed by the agent's PID:
   Hermes       ~/.hermes[/profiles/<p>]/runtime/active_sessions.json
   Pi           ~/.pi/agent/runtime/rex-agent-sessions/<pid>.json, written by
                dot-pi/agent/extensions/rex-agent-sessions.ts
+  Antigravity  ${XDG_STATE_HOME:-~/.local/state}/rex-agent-sessions/agy/<pid>.json, written by
+               dot-agents/hooks/agy-rex-hook.ts; records of exited processes are pruned at snapshot
 
 Every rex call passes --autostart=false so this tool never starts a server by itself.
 """
@@ -31,6 +33,8 @@ from pathlib import Path
 HOME = Path(os.environ.get("REX_AGENT_SESSIONS_HOME") or Path.home())
 STATE = Path(os.environ.get("REX_AGENT_SESSIONS_STATE") or HOME / ".local/state/rex-agent-sessions")
 SNAPSHOT = STATE / "snapshot.json"
+AGY_STATE = Path(os.environ.get("XDG_STATE_HOME") or HOME / ".local/state") / "rex-agent-sessions/agy"
+AGY_NAMES = {"agy", "antigravity-cli"}
 SHELLS = {"zsh", "bash", "fish", "sh"}
 INTERVAL = 30
 RESTORE_WINDOW = 600  # seconds after a restart to keep waiting for panes to reach a shell
@@ -110,13 +114,56 @@ def pi_session(pid):
     return None
 
 
+def agy_session(pid, name=None):
+    """The Antigravity conversation recorded for this agy PID, when the process is agy."""
+    if name and os.path.basename(name) not in AGY_NAMES:
+        return None
+    data = read_json(AGY_STATE / f"{pid}.json")
+    if not isinstance(data, dict) or data.get("agent") != "agy" or data.get("pid") != pid:
+        return None
+    conversation = data.get("conversation_id")
+    if not isinstance(conversation, str) or not conversation:
+        return None
+    cwd = data.get("cwd") if isinstance(data.get("cwd"), str) else None
+    return {"agent": "agy", "session": conversation, "cwd": cwd or None,
+            "command": f"command agy --conversation {shlex.quote(conversation)}"}
+
+
+def alive(pid):
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True  # someone else's process, but it exists
+    except (OverflowError, ValueError):
+        return False
+    return True
+
+
+def prune_agy():
+    """Remove agy records whose process has exited; leave files that aren't records alone."""
+    for path in AGY_STATE.glob("*.json"):
+        if not path.stem.isdigit():
+            continue
+        pid = int(path.stem)
+        if pid > 1 and alive(pid):
+            continue
+        try:
+            path.unlink()
+        except OSError:
+            pass
+
+
 def agent_in(process):
     """The agent session a pane's process tree is running, foreground first."""
     chain = [process.get("foreground")] + list(process.get("ancestors") or [])
     for proc in chain:
         if not proc or not proc.get("pid"):
             continue
-        for finder in (claude_session, hermes_session, pi_session):
+        finders = (claude_session, hermes_session, pi_session,
+                   lambda pid: agy_session(pid, proc.get("name")))
+        for finder in finders:
             found = finder(proc["pid"])
             if found:
                 found["pid"] = proc["pid"]
@@ -143,6 +190,7 @@ def process_of(sid, bid):
 
 
 def snapshot(instance):
+    prune_agy()
     entries = []
     for sid, label, block in panes():
         process = process_of(sid, block["block_id"])

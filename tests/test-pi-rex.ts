@@ -2,9 +2,10 @@
 // Run: node --test tests/test-pi-rex.ts
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
+import { mkdirSync, mkdtempSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import init, { applyNames, briefing, fileClaims, findReference, locate, namerPrompt, ollamaNamer, withReference, renameRule, placeholder, requestText, rexCommand, shortSlug, slug, title, wordsNames, type Claims, type Namer, type Run, type TitleReader, type Wanted } from "../dot-pi/agent/extensions/pi-rex.ts";
 
 const S = "session:1";
@@ -447,4 +448,30 @@ test("PI_REX_NO_RENAME=1 keeps a shared placeholder-shaped session label intact"
 	await ctl?.naming();
 	assert.equal(namerCalled, false);
 	assert.deepEqual(rex.renames(), []);
+});
+
+test("a symlinked pi-rex.ts loads the shared namer and its model from agent-config.json", async () => {
+	// Pi links ~/.pi/agent/extensions/pi-rex.ts to this repository; the relative import of
+	// dot-agents/lib/rex-namer.ts must resolve from the real file, not from the link.
+	const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+	const extensions = join(mkdtempSync(join(tmpdir(), "pi-rex-link-")), ".pi/agent/extensions");
+	mkdirSync(extensions, { recursive: true });
+	symlinkSync(join(repo, "dot-pi/agent/extensions/pi-rex.ts"), join(extensions, "pi-rex.ts"));
+	const linked = await import(join(extensions, "pi-rex.ts"));
+	assert.equal(typeof linked.default, "function");
+	assert.equal(linked.renameRule, renameRule);
+	const { getNamer } = await import("../dot-agents/lib/agent-config.ts");
+	assert.deepEqual(linked.namerSettings({}), { url: getNamer(undefined, {}).url.replace(/\/+$/, ""), model: getNamer(undefined, {}).model });
+});
+
+test("Pi's default claims use the shared directory and still honour Pi's old one", () => {
+	const root = mkdtempSync(join(tmpdir(), "pi-rex-claims-"));
+	const env = { HOME: join(root, "home"), XDG_STATE_HOME: join(root, "state") };
+	const legacy = join(env.HOME, ".pi/agent/runtime/pi-rex/sessions");
+	fileClaims(legacy).take("session:old", "Old");
+	const claims = fileClaims(undefined, undefined, env);
+	assert.equal(claims.has("session:old"), true);
+	assert.equal(claims.take("session:old", "New"), false);
+	assert.equal(claims.take("session:new", "New"), true);
+	assert.equal(fileClaims(join(env.XDG_STATE_HOME, "rex-namer/sessions")).has("session:new"), true);
 });
