@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "primary_harness": "agy",
+  "roles": {
+    "implementer": {
+      "harness": "pi",
+      "model": "claude-code/claude-opus-5-5",
+      "thinking": "medium",
+      "requires_claude_capacity": true
+    },
+    "reviewers": {
+      "opus": {
+        "harness": "pi",
+        "surface": "rex",
+        "model": "claude-code/claude-opus-5-5",
+        "thinking": "high",
+        "model_match": "claude-opus",
+        "requires_claude_capacity": true
+      },
+      "neon": {
+        "harness": "agy",
+        "surface": "headless",
+        "model": "gemini-4-neon-high",
+        "thinking": "high",
+        "mode": "auto",
+        "model_match": "gemini-4-neon",
+        "requires_claude_capacity": false
+      }
+    },
+    "namer": {
+      "provider": "ollama",
+      "url": "http://127.0.0.1:11434",
+      "model": "qwen4-35b-a3b-obliterated:mxfp8"
+    },
+    "classifier": {
+      "provider": "typesafe",
+      "model": "jev-latest"
+    }
+  }
+}
