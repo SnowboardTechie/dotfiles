@@ -20,21 +20,35 @@ label Rex gives the tab a placeholder name, which Pi's ``pi-rex`` extension
 replaces with one drawn from the prompt. Focus stays where it was unless
 ``--focus`` is given.
 
-From a Pi session (``PI_SESSION_ID`` set, no ``HERMES_SESSION_ID``) the new
-session is ``pi --name N [--model M] [--thinking T] @<prompt>``: the file is the
-first message. There is one Claude login, so nothing picks a subscription.
-Pi finds its own skills, so ``--skills`` is not passed on.
-``--fork <session file>`` starts the new Pi on a copy of that session
-(``pi --fork``), so it carries the conversation so far. For Pi the prompt file is
-optional: without one the new session waits for input.
+The caller is the session running this helper: a Hermes session
+(``HERMES_SESSION_ID``), a Pi session (``PI_SESSION_ID``) or an Antigravity CLI
+session (``ANTIGRAVITY_CONVERSATION_ID``), checked in that order. The caller
+only proves the helper runs inside an agent session; the session it starts is
+``--agent``. When ``--agent`` is omitted it is ``primary_harness`` from
+``dot-agents/agent-config.json`` (``dot-agents/lib/agent_config.py``; set
+``AGENT_CONFIG_PATH`` to read another file). A missing or invalid file, or a
+``primary_harness`` this helper can't start, is a refusal: there is no fallback.
 
-``--agent agy`` starts the Antigravity CLI instead:
+``--agent pi`` starts ``pi --name N [--model M] [--thinking T] @<prompt>``: the
+file is the first message. There is one Claude login, so nothing picks a
+subscription. Pi finds its own skills, so ``--skills`` is not passed on.
+``--fork <session file>`` starts the new Pi on a copy of that session
+(``pi --fork``), so it carries the conversation so far; only a Pi caller can
+fork, since only a Pi conversation is a Pi session file. For Pi the prompt file
+is optional: without one the new session waits for input.
+
+``--agent agy`` starts the Antigravity CLI:
 ``agy [--model M] [--effort T] -i <prompt text>``, which runs the prompt as the
 first turn and keeps the session open. ``--thinking`` maps to agy's
 ``--effort`` (``none|low|medium|high|xhigh|max``). agy has no prompt-file
 option, so the pane's shell reads the file into the argument
-(``-i "$(cat <prompt>)"``); only the quoted path is typed. ``--fork`` and
-``--skills`` do not apply.
+(``-i "$(command cat <prompt>)"``, so an interactive ``cat`` alias can't change
+the text); only the quoted path is typed. ``--fork`` and ``--skills`` do not
+apply.
+
+``--agent hermes`` starts ``hermes chat --query-file <prompt>`` (above); it needs
+a prompt file and takes ``--skills`` but not ``--model``, ``--thinking`` or
+``--fork``.
 
 Commands:
   whoami                       print this session's id and Rex pane
@@ -43,15 +57,16 @@ Commands:
          [--agent hermes|pi|agy] [--model M] [--thinking T]
          [--fork SESSION_FILE]
 
-Gateway: when this process has no REX_* variables (the agent's commands run
+Gateway: when a Hermes caller has no REX_* variables (the agent's commands run
 under the Hermes gateway, not in the pane), they are adopted from the one
 Hermes process on this session's recorded TTY (``$HERMES_HOME/terminal-sessions``),
 read exactly from the kernel. ``host_env_from`` in the output names that TTY and
 pid.
 
-Environment: HERMES_SESSION_ID or PI_SESSION_ID (one required), HERMES_HOME (default ~/.hermes),
-REX_BIN (default ``rex`` on PATH, then ``$REX_BIN_DIR/rex``). Exit 0 on success,
-1 on a refusal or a failed step, with one JSON object on stdout either way.
+Environment: HERMES_SESSION_ID, PI_SESSION_ID or ANTIGRAVITY_CONVERSATION_ID (one
+required), AGENT_CONFIG_PATH, HERMES_HOME (default ~/.hermes), REX_BIN (default
+``rex`` on PATH, then ``$REX_BIN_DIR/rex``). Exit 0 on success, 1 on a refusal or
+a failed step, with one JSON object on stdout either way.
 """
 
 from __future__ import annotations
@@ -67,6 +82,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
+import agent_config  # noqa: E402
 import terminal_host  # noqa: E402
 
 NAME = re.compile(r"^[a-z][a-z0-9_-]{0,31}$")
@@ -74,6 +90,12 @@ TTY_RECORD = re.compile(r"^tty-dev-(tty[A-Za-z0-9]+)$")
 MAX_PROMPT_BYTES = 64 * 1024
 REX_START_TIMEOUT_S = float(os.environ.get("NEXT_SESSION_REX_START_TIMEOUT", "60"))
 SHELL_FLAVOR = "com.superlogical.terminal.shell"
+# The sessions this helper starts, and the names its messages use for them.
+AGENT_NAMES = {"hermes": "Hermes", "pi": "Pi", "agy": "Antigravity"}
+AGY_EFFORTS = ("none", "low", "medium", "high", "xhigh", "max")
+# Caller session variables, in the order they are checked, and the harness each names.
+CALLER_SESSION_VARS = (("HERMES_SESSION_ID", "hermes"), ("PI_SESSION_ID", "pi"),
+                       ("ANTIGRAVITY_CONVERSATION_ID", "agy"))
 
 
 class Refused(Exception):
@@ -210,9 +232,6 @@ def is_agy(process: dict | None) -> bool:
     return any(Path(n).name == "agy" for n in names if n)
 
 
-AGY_EFFORTS = ("none", "low", "medium", "high", "xhigh", "max")
-
-
 def fork_source(path: str) -> Path:
     source = Path(path).expanduser().resolve()
     if not source.is_file() or source.suffix != ".jsonl":
@@ -223,7 +242,8 @@ def fork_source(path: str) -> Path:
 def agent_argv(args: argparse.Namespace, prompt: Path | None) -> list[str]:
     if args.agent == "hermes":
         if args.model or args.thinking or args.fork:
-            raise Refused("--model, --thinking and --fork apply only to a Pi session")
+            raise Refused("--model, --thinking and --fork do not apply to a Hermes session: --model and --thinking"
+                          " apply to a Pi or Antigravity session, --fork only to a Pi session")
         return ["hermes", "chat", "--query-file", str(prompt)] + (["--skills", args.skills] if args.skills else [])
     if args.agent == "agy":
         if args.fork or args.skills:
@@ -254,10 +274,11 @@ def typed_command(agent: str, argv: list[str]) -> str:
     """The line typed into the new pane's shell.
 
     For agy the last argument is the prompt file, which the shell reads into
-    ``-i``'s value; everything else is quoted as is.
+    ``-i``'s value with ``command cat`` (so an alias such as ``cat=bat`` is
+    bypassed); everything else is quoted as is.
     """
     if agent == "agy" and len(argv) >= 2 and argv[-2] == "-i":
-        return shlex.join(argv[:-1]) + ' "$(cat ' + shlex.quote(argv[-1]) + ')"'
+        return shlex.join(argv[:-1]) + ' "$(command cat ' + shlex.quote(argv[-1]) + ')"'
     return shlex.join(argv)
 
 
@@ -322,14 +343,14 @@ def rex_launch(args: argparse.Namespace, session: str, host: terminal_host.Host)
     started = {"hermes": is_hermes, "agy": is_agy}.get(args.agent, is_pi)
     plan = {"host": "rex", "agent": args.agent, "caller_pane": me["pane_id"], "cwd": cwd, "name": args.name,
             "prompt_file": str(prompt) if prompt else None, "argv": argv,
-            "placement": "tab" if use_tab else "split"}
+            "command": typed_command(args.agent, argv), "placement": "tab" if use_tab else "split"}
     if args.tab_label is not None:
         plan["tab_label"] = args.tab_label
     if args.dry_run:
         return {"launched": False, "dry_run": True, **plan}
 
     layout = {"block": {"flavor": SHELL_FLAVOR, "label": args.name,
-                        "options": {"cwd": cwd, "initial_input": typed_command(args.agent, argv) + "\n"}}}
+                        "options": {"cwd": cwd, "initial_input": plan["command"] + "\n"}}}
     # No session_id in the request: -s attaches to the session holding the
     # given block (or session) and adds it, so a block ID works here too.
     window_id = None
@@ -361,7 +382,7 @@ def rex_launch(args: argparse.Namespace, session: str, host: terminal_host.Host)
         if time.monotonic() >= deadline:
             # The new pane is left open: it is visible and the start is the retryable step.
             raise Refused(f"{AGENT_NAMES[args.agent]} did not start in the new pane", pane=pane, foreground=foreground,
-                          manual=typed_command(args.agent, argv))
+                          manual=plan["command"])
         time.sleep(0.5)
     result = {"launched": True, **plan, "pane": pane, "foreground_pid": foreground.get("pid")}
     if use_tab:
@@ -369,7 +390,17 @@ def rex_launch(args: argparse.Namespace, session: str, host: terminal_host.Host)
     return result
 
 
-AGENT_NAMES = {"hermes": "Hermes", "pi": "Pi", "agy": "Antigravity"}
+def default_agent() -> str:
+    """``primary_harness`` from agent-config.json, if this helper can start it; never a fallback."""
+    try:
+        harness = agent_config.get_primary_harness()
+    except ValueError as exc:
+        raise Refused("--agent omitted and the agent config is invalid", error=str(exc),
+                      config=str(agent_config.default_config_path())) from exc
+    if harness not in AGENT_NAMES:
+        raise Refused(f"--agent omitted and primary_harness {harness!r} is not one this helper starts",
+                      supported=list(AGENT_NAMES), config=str(agent_config.default_config_path()))
+    return harness
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -384,24 +415,29 @@ def main(argv: list[str] | None = None) -> int:
     start.add_argument("--focus", action="store_true")
     start.add_argument("--tab", action="store_true",
                        help="open in a new Rex tab instead of splitting beside the caller")
-    start.add_argument("--tab-label", help="name for the new tab (implies --tab); omit to let Pi name it")
+    start.add_argument("--tab-label", help="name for the new tab (implies --tab); omit to let Pi's pi-rex name it")
     start.add_argument("--dry-run", action="store_true")
-    start.add_argument("--agent", choices=("hermes", "pi", "agy"))
+    start.add_argument("--agent", choices=tuple(AGENT_NAMES),
+                       help="session to start; default: primary_harness in dot-agents/agent-config.json")
     start.add_argument("--model")
     start.add_argument("--thinking")
     start.add_argument("--fork")
     args = parser.parse_args(argv)
 
-    hermes_session = os.environ.get("HERMES_SESSION_ID", "")
-    pi_session = os.environ.get("PI_SESSION_ID", "")
-    agent = getattr(args, "agent", None) or ("hermes" if hermes_session or not pi_session else "pi")
-    args.agent = agent
-    session = hermes_session or pi_session
+    caller, session = next(((harness, os.environ[var]) for var, harness in CALLER_SESSION_VARS if os.environ.get(var)),
+                           (None, ""))
+    hermes_session = session if caller == "hermes" else ""
     home = Path(os.environ.get("HERMES_HOME") or Path.home() / ".hermes")
     try:
         if not session:
-            raise Refused("HERMES_SESSION_ID is not set: not running inside a Hermes session"
-                          if agent == "hermes" else "PI_SESSION_ID is not set: not running inside a Pi session")
+            raise Refused("no caller session: HERMES_SESSION_ID, PI_SESSION_ID and ANTIGRAVITY_CONVERSATION_ID"
+                          " are all unset, so this is not running inside a Hermes, Pi or Antigravity session")
+        if args.command == "launch":
+            if not args.agent:
+                args.agent = default_agent()
+            if args.fork and caller == "agy":
+                raise Refused("--fork copies a Pi session file; an Antigravity caller has none to fork",
+                              caller=AGENT_NAMES[caller], agent=args.agent)
         host = terminal_host.detect()
         adopted = None
         if host is None:

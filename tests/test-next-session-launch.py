@@ -21,6 +21,15 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = REPO_ROOT / "dot-agents" / "skills" / "next-session" / "scripts" / "launch_next_session.py"
 SESSION = "local-abc123"
+REAL_CONFIG = json.loads((REPO_ROOT / "dot-agents" / "agent-config.json").read_text())
+# Ambient variables that would change which caller or config the helper sees.
+AMBIENT = ("REX_", "PI_", "HERMES_", "ANTIGRAVITY_", "AGENT_CONFIG_PATH")
+
+
+def write_config(path: Path, primary: str) -> Path:
+    """A valid agent-config.json naming primary as primary_harness."""
+    path.write_text(json.dumps({**REAL_CONFIG, "primary_harness": primary}))
+    return path
 
 FAKE_REX = textwrap.dedent(
     """\
@@ -89,11 +98,13 @@ class RexLaunchTest(unittest.TestCase):
         self.prompt = self.tmp / "prompt's file.md"
         self.prompt.write_text("Work the map.\n")
         self.log = self.tmp / "rex.log"
+        # Hermes callers here predate the central config; the default-agent tests set their own.
+        self.config = write_config(self.tmp / "agent-config.json", "hermes")
 
     def run_script(self, *args: str, env_extra: dict | None = None) -> tuple[int, dict]:
         state = self.tmp / "state.json"
         state.write_text(json.dumps(self.state))
-        env = {k: v for k, v in os.environ.items() if not k.startswith(("REX_", "PI_"))}
+        env = {k: v for k, v in os.environ.items() if not k.startswith(AMBIENT)}
         env.update({
             # Not on PATH: found through REX_BIN_DIR, as the Rex app sets it up.
             "PATH": "/usr/bin:/bin",
@@ -102,6 +113,7 @@ class RexLaunchTest(unittest.TestCase):
             "REX_BLOCK": "block:me",
             "HERMES_SESSION_ID": SESSION,
             "HERMES_HOME": str(self.tmp / "hermes"),
+            "AGENT_CONFIG_PATH": str(self.config),
             "FAKE_STATE": str(state),
             "FAKE_LOG": str(self.log),
             "NEXT_SESSION_REX_START_TIMEOUT": "3",
@@ -192,15 +204,13 @@ class RexLaunchTest(unittest.TestCase):
         self.assertEqual(block["options"]["cwd"], str(self.cwd))
         typed = block["options"]["initial_input"]
         self.assertTrue(typed.endswith("\n"))
-        import shlex
         self.assertEqual(shlex.split(typed), ["hermes", "chat", "--query-file", str(self.prompt.resolve()), "--skills", "wayfinder"])
 
     def pi_launch(self, *extra: str, prompt: bool = True) -> tuple[int, dict, list[str]]:
-        import shlex
         pi_fg = {"pid": 77, "name": "node", "argv0": "pi", "cwd": str(self.cwd)}
         self.state["blocks"]["block:new"] = [{"pid": 40, "name": "zsh", "argv0": "-zsh"}, pi_fg]
         prompt_args = ["--prompt-file", str(self.prompt)] if prompt else []
-        code, out = self.run_script("launch", *prompt_args, "--name", "wf-9", *extra,
+        code, out = self.run_script("launch", *prompt_args, "--name", "wf-9", "--agent", "pi", *extra,
                                     env_extra={"HERMES_SESSION_ID": "", "PI_SESSION_ID": "pi-1"})
         typed = self.split_request()["layout"]["block"]["options"]["initial_input"] if code == 0 else ""
         return code, out, shlex.split(typed)
@@ -262,9 +272,9 @@ class RexLaunchTest(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertEqual((out["agent"], out["foreground_pid"]), ("agy", 88))
         quoted = shlex.quote(str(self.prompt.resolve()))
-        self.assertEqual(typed, f'agy --model gemini-4-neon-xhigh --effort xhigh -i "$(cat {quoted})"\n')
+        self.assertEqual(typed, f'agy --model gemini-4-neon-xhigh --effort xhigh -i "$(command cat {quoted})"\n')
         # The shell expands it to the prompt's text as one argument ($(...) drops trailing newlines).
-        argv = subprocess.run(["sh", "-c", typed.replace("agy ", "printf '%s\\0' ", 1)], capture_output=True,
+        argv = subprocess.run(["sh", "-c", typed.replace("agy ", "cat() { echo aliased; }; printf '%s\\0' ", 1)], capture_output=True,
                               text=True, check=True).stdout.split("\0")[:-1]
         self.assertEqual(argv, ["--model", "gemini-4-neon-xhigh", "--effort", "xhigh", "-i", self.prompt.read_text().rstrip("\n")])
 
@@ -274,6 +284,7 @@ class RexLaunchTest(unittest.TestCase):
             code, out, _ = self.agy_launch(*extra)
             self.assertEqual(code, 1, extra)
             self.assertIn(reason, out["reason"])
+            self.assertFalse(self.made_any_pane(), extra)
 
     def test_agy_waits_for_agy_not_a_shell(self) -> None:
         self.state["blocks"]["block:new"] = [{"pid": 40, "name": "zsh", "argv0": "-zsh"}]
@@ -281,10 +292,10 @@ class RexLaunchTest(unittest.TestCase):
                                     env_extra={"HERMES_SESSION_ID": "", "PI_SESSION_ID": "pi-1"})
         self.assertEqual(code, 1)
         self.assertIn("Antigravity did not start", out["reason"])
-        self.assertIn('-i "$(cat ', out["manual"])
+        self.assertIn('-i "$(command cat ', out["manual"])
 
     def test_pi_waits_for_pi_not_hermes(self) -> None:
-        code, out = self.run_script("launch", "--prompt-file", str(self.prompt), "--name", "wf-9",
+        code, out = self.run_script("launch", "--prompt-file", str(self.prompt), "--name", "wf-9", "--agent", "pi",
                                     env_extra={"HERMES_SESSION_ID": "", "PI_SESSION_ID": "pi-1"})
         self.assertEqual(code, 1)
         self.assertIn("Pi did not start", out["reason"])
@@ -292,7 +303,96 @@ class RexLaunchTest(unittest.TestCase):
     def test_hermes_refuses_pi_only_flags(self) -> None:
         code, out = self.run_script("launch", "--prompt-file", str(self.prompt), "--name", "wf-9", "--thinking", "high")
         self.assertEqual(code, 1)
-        self.assertIn("only to a Pi session", out["reason"])
+        self.assertIn("do not apply to a Hermes session", out["reason"])
+        self.assertIn("Pi or Antigravity session", out["reason"])
+        self.assertFalse(self.made_any_pane())
+
+    # An Antigravity CLI orchestrator in Rex: ANTIGRAVITY_CONVERSATION_ID is its session.
+    AGY_CALLER = {"HERMES_SESSION_ID": "", "PI_SESSION_ID": "", "ANTIGRAVITY_CONVERSATION_ID": "agy-conv-1"}
+
+    def test_an_antigravity_caller_launches_agy(self) -> None:
+        self.state["blocks"]["block:new"] = [{"pid": 40, "name": "zsh", "argv0": "-zsh"},
+                                             {"pid": 88, "name": "agy", "argv0": "agy", "cwd": str(self.cwd)}]
+        code, out = self.run_script("launch", "--prompt-file", str(self.prompt), "--name", "neon-plan", "--agent", "agy",
+                                    env_extra=self.AGY_CALLER)
+        self.assertEqual(code, 0, out)
+        self.assertEqual((out["agent"], out["foreground_pid"]), ("agy", 88))
+
+    def test_an_antigravity_caller_launches_pi(self) -> None:
+        self.state["blocks"]["block:new"] = [{"pid": 40, "name": "zsh", "argv0": "-zsh"},
+                                             {"pid": 77, "name": "node", "argv0": "pi", "cwd": str(self.cwd)}]
+        code, out = self.run_script("launch", "--prompt-file", str(self.prompt), "--name", "wf-9", "--agent", "pi",
+                                    env_extra=self.AGY_CALLER)
+        self.assertEqual(code, 0, out)
+        self.assertEqual((out["agent"], out["foreground_pid"]), ("pi", 77))
+        typed = self.split_request()["layout"]["block"]["options"]["initial_input"]
+        self.assertEqual(shlex.split(typed), ["pi", "--name", "wf-9", f"@{self.prompt.resolve()}"])
+
+    def test_an_antigravity_caller_whoami(self) -> None:
+        code, out = self.run_script("whoami", env_extra=self.AGY_CALLER)
+        self.assertEqual(code, 0, out)
+        self.assertEqual((out["session_id"], out["pane_id"]), ("agy-conv-1", "block:me"))
+
+    def test_an_antigravity_caller_cannot_fork(self) -> None:
+        session = self.tmp / "s.jsonl"
+        session.write_text('{"type":"session"}\n')
+        for agent in ("pi", "agy"):
+            with self.subTest(agent=agent):
+                code, out = self.run_script("launch", "--name", "wf-9", "--agent", agent, "--fork", str(session),
+                                            env_extra=self.AGY_CALLER)
+                self.assertEqual(code, 1, out)
+                self.assertIn("--fork", out["reason"])
+                self.assertIn("Antigravity caller", out["reason"])
+        self.assertFalse(self.made_any_pane())
+
+    def test_no_caller_session_names_all_three_variables(self) -> None:
+        code, out = self.run_script("whoami", env_extra={"HERMES_SESSION_ID": ""})
+        self.assertEqual(code, 1)
+        for var in ("HERMES_SESSION_ID", "PI_SESSION_ID", "ANTIGRAVITY_CONVERSATION_ID"):
+            self.assertIn(var, out["reason"])
+        self.assertEqual(self.calls(), [])
+
+    def test_omitted_agent_is_the_primary_harness(self) -> None:
+        fg = {"agy": {"pid": 88, "name": "agy", "argv0": "agy"}, "pi": {"pid": 77, "name": "node", "argv0": "pi"}}
+        for primary in ("agy", "pi"):
+            with self.subTest(primary=primary):
+                write_config(self.config, primary)
+                self.state["blocks"]["block:new"] = [{"pid": 40, "name": "zsh", "argv0": "-zsh"}, fg[primary]]
+                code, out = self.run_script("launch", "--prompt-file", str(self.prompt), "--name", "wf-9",
+                                            env_extra=self.AGY_CALLER)
+                self.assertEqual(code, 0, out)
+                self.assertEqual((out["agent"], out["argv"][0]), (primary, primary))
+
+    def test_omitted_agent_refuses_a_missing_invalid_or_unsupported_config(self) -> None:
+        bad = self.tmp / "bad.json"
+        bad.write_text("{not json")
+        unsupported = write_config(self.tmp / "claude.json", "claude")
+        for path, reason in ((self.tmp / "missing.json", "agent config is invalid"),
+                             (bad, "agent config is invalid"),
+                             (unsupported, "'claude' is not one this helper starts")):
+            with self.subTest(path=path.name):
+                code, out = self.run_script("launch", "--prompt-file", str(self.prompt), "--name", "wf-9",
+                                            env_extra={**self.AGY_CALLER, "AGENT_CONFIG_PATH": str(path)})
+                self.assertEqual(code, 1, out)
+                self.assertIn(reason, out["reason"])
+        self.assertEqual(self.calls(), [])
+
+    def test_an_explicit_agent_ignores_a_broken_config(self) -> None:
+        code, out = self.run_script("launch", "--prompt-file", str(self.prompt), "--name", "wf-9", "--agent", "hermes",
+                                    "--dry-run", env_extra={"AGENT_CONFIG_PATH": str(self.tmp / "missing.json")})
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out["agent"], "hermes")
+
+    def test_dry_run_plan_includes_the_typed_command(self) -> None:
+        code, out = self.run_script("launch", "--prompt-file", str(self.prompt), "--name", "neon-plan", "--agent", "agy",
+                                    "--dry-run", env_extra=self.AGY_CALLER)
+        self.assertEqual(code, 0, out)
+        quoted = shlex.quote(str(self.prompt.resolve()))
+        self.assertEqual(out["command"], f'agy -i "$(command cat {quoted})"')
+        self.assertFalse(self.made_any_pane())
+        code, out = self.run_script("launch", "--prompt-file", str(self.prompt), "--name", "wf-9", "--dry-run")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(shlex.split(out["command"]), out["argv"])
 
     def test_focus_flag(self) -> None:
         self.run_script("launch", "--prompt-file", str(self.prompt), "--name", "wf-9", "--focus")
@@ -445,8 +545,9 @@ class GatewayAdoptionTest(unittest.TestCase):
     def run_script(self, *args: str, env_extra: dict | None = None) -> tuple[int, dict]:
         state = self.tmp / "state.json"
         state.write_text(json.dumps(self.state))
-        env = {k: v for k, v in os.environ.items() if not k.startswith("REX_")}
+        env = {k: v for k, v in os.environ.items() if not k.startswith(AMBIENT)}
         env.update({"PATH": f"{self.bin_dir}:/usr/bin:/bin", "HERMES_SESSION_ID": SESSION, "HERMES_HOME": str(self.home),
+                    "AGENT_CONFIG_PATH": str(write_config(self.tmp / "agent-config.json", "hermes")),
                     "FAKE_STATE": str(state), "FAKE_LOG": str(self.log), "NEXT_SESSION_REX_START_TIMEOUT": "3",
                     **(env_extra or {})})
         done = subprocess.run(["python3", str(SCRIPT), *args], capture_output=True, text=True, env=env, timeout=60)

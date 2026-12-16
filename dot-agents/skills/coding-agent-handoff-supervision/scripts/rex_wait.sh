@@ -1,18 +1,20 @@
 #!/bin/sh
-# Wait for a Rex-hosted Pi or Claude background agent's turn to settle (references/rex-claude-handoff.md).
+# Wait for a Rex-hosted Pi, Claude or Antigravity CLI (agy) background agent's turn to settle (references/rex-claude-handoff.md).
 #
 # usage: rex_wait.sh <transcript.jsonl> <completion-report.md> <cap seconds> [marker regex]
 #
-# The transcript is a Pi session file (~/.pi/agent/sessions/<cwd>/<time>_<session id>.jsonl) or a Claude one; both
-# are read as the same two states. Turn ended: the last assistant message stopped without a tool call (Pi `stop`,
-# `error` or `aborted`; Claude `end_turn`). Unanswered: the last message is the user's or a tool result.
+# The transcript is a Pi session file (~/.pi/agent/sessions/<cwd>/<time>_<session id>.jsonl), a Claude one or an
+# Antigravity CLI transcript.jsonl; all are read as the same states. Turn ended: the last assistant message stopped
+# without a tool call (Pi `stop`, `error` or `aborted`; Claude `end_turn`; agy a PLANNER_RESPONSE with no tool_calls).
+# Unanswered: the last message is the user's or a tool result (agy USER_INPUT or GENERIC).
 #
 # Settled: the turn ended, the completion report's last section has its `Divergence:` line and, when a marker is given (a correction
 # turn's new section heading, e.g. "Correction 1"), the completion report contains it. Exit 0 settled; 2 when the turn has
 # stayed ended ~10 polls with no completion report (a background agent waiting on a question or stopped early: read the pane); 3 when
 # the last record is unanswered and the transcript has been silent ~8 min: the turn halted without ending (a
 # safety-filter stop leaves the pane idle at its prompt), so read the pane; 1 on the cap. A running tool shows an
-# assistant tool call last, so a long foreground test never trips 3. From Pi, start it with the watch_background_agent tool
+# assistant tool call last, so a long foreground test never trips 3. From the Antigravity CLI, start it through
+# run_command with WaitMsBeforeAsync=500, which wakes the session when it exits. From Pi, start it with the watch_background_agent tool
 # (dot-pi/agent/extensions/background-agent-watch.ts), which wakes the session when it exits; from Hermes, with
 # terminal(background=true, notify=true). Use `test -f`, never `ls`, in such shells: an interactive alias can turn `ls` into another tool.
 T=$1; H=$2; end=$(( $(date +%s) + $3 )); M=${4:-}; n=0; st=""
@@ -33,6 +35,10 @@ for l in sys.stdin:
     elif d.get("type")=="assistant":  # Claude
         st="ended" if m.get("stop_reason")=="end_turn" else "working"
     elif d.get("type")=="user":
+        st="unanswered"
+    elif d.get("type")=="PLANNER_RESPONSE":  # Antigravity CLI
+        st="working" if d.get("tool_calls") else "ended"
+    elif d.get("type") in ("USER_INPUT","GENERIC"):
         st="unanswered"
 print(st)')
   fi

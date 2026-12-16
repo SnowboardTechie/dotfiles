@@ -1,7 +1,8 @@
-# Visible Pi background agents in Rex
+# Visible background agents in Rex
 
-A Pi or Hermes CLI session in a Rex pane starts and supervises its Pi background agent with the `rex` CLI
-directly, and does these checks by hand: identity record, capacity limit, one
+A Pi, Antigravity CLI (`agy`) or Hermes CLI session in a Rex pane starts and supervises its
+background agent (`roles.implementer` in `dot-agents/agent-config.json`, at present Pi) with the
+`rex` CLI directly, and does these checks by hand: identity record, capacity limit, one
 turn per session, settlement, close. Everything else in the skill (assignment file,
 one-line prompt, permissions, orchestrator acceptance, correction bound) is unchanged.
 Verified end to end (start, settle, close) on durable-pi-workspace#278's
@@ -9,8 +10,8 @@ layout prototype, 2026-11-02.
 
 ## Which harness you are in
 
-Pi's tool shell carries `REX_BLOCK`, `REX_SERVER` and `REX_BIN_DIR` directly:
-`echo $REX_BLOCK` answers it, and empty means no caller pane. Rex no longer
+Pi's and the Antigravity CLI's tool shells carry `REX_BLOCK`, `REX_SERVER` and `REX_BIN_DIR`
+directly: `echo $REX_BLOCK` answers it, and empty means no caller pane. Rex no longer
 exports `REX_SESSION` (dropped in Server & CLI 0.1.0-preview.23); nothing here
 needs it. The rest of this section applies only to Hermes.
 
@@ -64,6 +65,10 @@ start, never from a cached layout:
 ```sh
 S=<issue state directory>; W=<worktree>; NAME=<agent name, e.g. sgg-278-layout>
 SK=~/code/dotfiles/dot-agents/skills/coding-agent-handoff-supervision
+# Model and thinking come from roles.implementer in dot-agents/agent-config.json; never restate them here.
+read -r MODEL THINKING < <(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import agent_config as c
+i = c.get_implementer(); print(i["model"], i["thinking"])' ~/code/dotfiles/dot-agents/lib)
+[ -n "$MODEL" ] && [ -n "$THINKING" ] || { echo "agent config unreadable: stop"; exit 1; }
 # One Claude login everywhere (the default; the personal subscription was retired 2026-12).
 usage=$(env -u CLAUDE_CONFIG_DIR "$SK/scripts/claude-usage.sh")
 cap=$(printf %s "$usage" | grep -oE '[0-9]+%' | head -1 | tr -d %)
@@ -72,7 +77,7 @@ case "$usage" in *weekly*) threshold=90 ;; *) threshold=75 ;; esac
 [ -n "$cap" ] && [ "$cap" -lt "$threshold" ] || { echo "capacity $cap (usage threshold $threshold): stop"; exit 1; }
 UUID=$(uuidgen | tr A-Z a-z)
 AGENT=(env -u PI_CLAUDE_CODE_CONFIG_DIR -u CLAUDE_CONFIG_DIR PI_PROGRAM_STATUS=0 pi --name "$NAME" --session-id "$UUID"
-  --model claude-code/claude-opus-5-5 --thinking medium "@$S/<workstream>-prompt.md")
+  --model "$MODEL" --thinking "$THINKING" "@$S/<workstream>-prompt.md")
 PANE=$("$REX" window ls --json |
   python3 "$SK/scripts/rex_background_agent_pane.py" --caller-block "$REX_BLOCK")
 get() { python3 -c 'import json,sys;print(json.loads(sys.argv[1])[sys.argv[2]])' "$PANE" "$1"; }
@@ -95,10 +100,12 @@ the same layout can pick the same anchor. Verified in a scratch Rex session,
 "Background Agents 2" tab, a closed quadrant was refilled, and closing a tab's last
 background agent removes the tab.
 
-- **Pi is the background agent for everything** (Bryan, 2026-11-10): implementers,
-  reviewers, read-only research, from a Pi or a Hermes orchestrator. Claude or Hermes
-  runs only when Bryan explicitly selects it for that run (see "Other harnesses for
-  background agents" below).
+- **The `roles.implementer` harness is the background agent for everything** (Bryan,
+  2026-11-10; Pi at present): implementers, reviewers, read-only research, from a Pi, an
+  Antigravity CLI or a Hermes orchestrator. The command above is Pi's; if the config names
+  another harness, stop and ask before improvising its command. Claude or Hermes runs only when
+  Bryan explicitly selects it for that run (see "Other harnesses for background agents" below).
+  The capacity check applies when `roles.implementer.requires_claude_capacity` is true.
 - `@$S/<workstream>-prompt.md` makes the prompt file the first turn, so the turn
   starts with the pane; no typing into it. `--session-id` fixes the Pi
   session ID up front (Pi warns that no session with that ID exists yet and
@@ -132,9 +139,9 @@ background agent removes the tab.
   so an anchored `^ *[0-9]+` never matches; parse it with `grep -oE '[0-9]+%'`
   as above, and make any wait for capacity fail at once on an empty reading
   instead of looping.
-- `claude-code/claude-opus-5-5` at `medium` thinking is the default (Bryan,
-  2026-10-23). Set another model only when Bryan explicitly selects it, and a
-  higher thinking level only when he asks; never add a fallback model.
+- `roles.implementer`'s `model` and `thinking` in `dot-agents/agent-config.json` are the
+  default (medium thinking set by Bryan, 2026-10-23). Set another model only when Bryan
+  explicitly selects it, and a higher thinking level only when he asks; never add a fallback model.
 - If the background agent doesn't reach a running turn, `capture` its pane before doing
   anything else, so a login or trust prompt isn't lost behind a generic
   failure. Startup prompts remain blockers unless the plan settles them. Never
@@ -177,8 +184,9 @@ predicted next prompt into the input line (`capture --format=html` shows it at
 `next-session` starts Hermes in Rex. It has no transcript `rex_wait.sh` reads,
 so settle it on the completion report file plus `capture`. Wait for a `Divergence:` line in the completion report's
 last section, with `rex_wait.sh`'s test, as a background job with `notify=true` (from
-a Pi orchestrator, run this loop in the foreground with a `bash` timeout; `watch_background_agent`
-needs a transcript):
+a Pi orchestrator, run this loop in the foreground with a `bash` timeout, since `watch_background_agent`
+needs a transcript; from an Antigravity CLI orchestrator, run it through `run_command` with
+`WaitMsBeforeAsync=500`):
 `until test -f "$H" && awk '/^[ \t]*(```|~~~)/{fence=!fence; next} !fence && /^#{1,6}[ \t]/{found=0; next} !fence && /^(\*\*)?Divergence:/{found=1} END{exit !found}' "$H"; do sleep 60; done`
 (add a cap). Independently check its smart approvals and no yolo mode first. A
 Hermes background agent still notifies Bryan: OSC 7501, the bell and an OSC 9 desktop
@@ -206,10 +214,12 @@ accepted that for rare Hermes background agents (2026-11-03).
   `assistant stop` means the turn ended; `assistant toolUse`, `toolResult` or
   `user` means working.
 - Wait with `scripts/rex_wait.sh <transcript> <completion report> <cap seconds>
-  [marker]`, armed so settlement wakes the orchestrator: from Pi, the
+  [marker]` (it reads Pi, Claude and Antigravity CLI `transcript.jsonl` transcripts alike), armed so settlement wakes the orchestrator: from Pi, the
   `watch_background_agent` tool (it runs this script in the background and wakes the
-  session with its exit code and output); from Hermes,
-  `terminal(background=true, notify=true)`. Arm it after every start and every
+  session with its exit code and output); from the Antigravity CLI, `run_command` with
+  `WaitMsBeforeAsync=500` and `NotificationTimeoutSeconds` just above the cap (the command
+  backgrounds after half a second and its exit wakes the session reactively; never poll it in a
+  loop); from Hermes, `terminal(background=true, notify=true)`. Arm it after every start and every
   typed turn, before ending your own turn. It polls every 60 s and also exits (code 2) when
   the turn has stayed ended about ten minutes with no completion report: a background agent waiting on a
   question or one that stopped early, so read the pane. It exits 3 when the
@@ -277,11 +287,11 @@ for a resend instead of acting.
 
 Confirm a new `user` record in the transcript that it was accepted before you
 report it delivered; `capture` can still show an empty prompt for several
-seconds after a good submit. Then arm the watch with the marker (`watch_background_agent` from Pi), before ending your turn.
+seconds after a good submit. Then arm the watch with the marker (`watch_background_agent` from Pi, a backgrounded `rex_wait.sh` `run_command` from the Antigravity CLI), before ending your turn.
 
 ## Close
 
-When no concrete next turn remains, quit Pi and close only the recorded
+When no concrete next turn remains, quit the background agent (Pi: `/quit`) and close only the recorded
 pane, then confirm it is gone:
 
 ```sh

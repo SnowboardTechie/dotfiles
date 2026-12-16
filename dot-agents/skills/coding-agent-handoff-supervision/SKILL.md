@@ -17,13 +17,16 @@ it, and so this session would know when it finished (Bryan, 2026-11-18).
 
 ## Overview
 
-The orchestrator (a Pi session) leads; a Pi background agent implements. Hand decision-complete
-implementation to a visible Pi background agent, including small changes, fixtures, harnesses, tooling,
+The orchestrator (a Pi or Antigravity CLI session in a Rex pane) leads; a background agent
+implements. The default background agent is `roles.implementer` in
+`dot-agents/agent-config.json` (read it with `python3 dot-agents/lib/agent_config.py`, or
+`agent_config.get_implementer()`): its `harness`, `model` and `thinking`. Hand decision-complete
+implementation to a visible background agent, including small changes, fixtures, harnesses, tooling,
 and repairs discovered during verification. Task size and background agent startup cost
-are not exceptions. Pi is the background agent for everything (Bryan, 2026-11-10):
+are not exceptions. The implementer is the background agent for everything (Bryan, 2026-11-10):
 implementers, reviewers and requested read-only work alike; simple questions
 stay with the orchestrator unless Bryan asks for a background agent. Only Bryan's explicit
-selection changes the implementation role or harness (Claude). The orchestrator owns scope,
+selection, or an edit to `agent-config.json`, changes the implementation role or harness. The orchestrator owns scope,
 dependencies, handoffs, supervision, independent acceptance, authorized Git
 integration/publication, and live verification. A background agent produces changes,
 not an accepted deliverable.
@@ -36,12 +39,12 @@ procedure rather than improvising pane commands in chat.
 
 ## Select the execution surface first
 
-Visible background agents run from an interactive Pi CLI session in a Rex pane, using
-the Rex procedure below. Select the transport before checking its environment.
+Visible background agents run from an interactive Pi or Antigravity CLI (`agy`) session in a
+Rex pane, using the Rex procedure below. Select the transport before checking its environment.
 
 A gateway-only conversation (Matrix and similar) has no caller pane and no
 visible background-agent transport. Report that blocker and the way to unblock it
-(continue from a Pi CLI session in a Rex pane in the project); do not offer
+(continue from a Pi or Antigravity CLI session in a Rex pane in the project); do not offer
 a background fallback. Do not fabricate context bindings, caller-pane variables
 or authorization to make a transport work.
 
@@ -53,9 +56,9 @@ reporting, prohibit edits/publication, and start the background agent. Ask a que
 when that changes the work or a required project/permission is genuinely unknown.
 Implementation still needs the governing issue/approved plan and the role,
 acceptance, correction, capacity and cleanup rules below. The default background agent,
-for either orchestrator and every role, is a visible Pi background agent on
-`claude-code/claude-opus-5-5` with medium thinking on the one Claude login.
-Bryan's explicit harness selection overrides this
+for either orchestrator and every role, is a visible background agent on
+`roles.implementer`'s harness, model and thinking from `dot-agents/agent-config.json`
+(at present Pi on the one Claude login). Bryan's explicit harness selection overrides this
 policy. Do not expand a simple question into an audit: keep the assignment and
 verification proportional to the requested answer.
 
@@ -70,7 +73,7 @@ Use for repository implementation of any size when all of these are true:
 
 Delegate a `single-loop` change too; right-size its assignment and verification, not
 its implementation owner. For issue work, use `issue-work`'s router with the
-standing Pi selection. Do not turn a fixture or tooling repair into orchestrator
+standing `roles.implementer` selection. Do not turn a fixture or tooling repair into orchestrator
 implementation by calling it verification.
 
 Do not use this workflow for open architecture, live incident diagnosis,
@@ -224,16 +227,18 @@ approval-eligible: forbid `git reset`, `git clean`, checkout-discard operations,
 rebase, amend, every other history rewrite, force-push, delete or overwrite any
 local ref or branch, branch deletion, and update-ref deletion.
 
-Pi background agents are not approval-gated and not sandbox-confined: Pi runs every tool
+Pi background agents (the current `roles.implementer` harness) are not approval-gated and not
+sandbox-confined: Pi runs every tool
 call, so a background agent's limits rest on its assignment's prohibitions only. That fits
 work in Bryan's own repositories. When a task requires an approval gate or hard
 confinement, stop and ask Bryan; he may select a Claude background agent
 (`--permission-mode auto`) for it. Stop when hard confinement is required
 but cannot be proved.
 
-Use `claude-code/claude-opus-5-5` at `medium` thinking for implementers and
-reviewers alike (Bryan, 2026-10-23). The orchestrator's own thinking level does
-not carry over to background agents. Use a higher level only when Bryan asks for it.
+Use `roles.implementer`'s `model` and `thinking` from `dot-agents/agent-config.json` for
+implementers and reviewers alike (Bryan set medium thinking on 2026-10-23). The orchestrator's
+own thinking level does not carry over to background agents. Use a higher level only when Bryan
+asks for it; change the default by editing the config, not by restating a model in prose.
 
 For an explicitly selected Claude background agent, starting it in the inspected worktree
 created for Bryan's authorized task already authorizes Claude's ordinary **Yes,
@@ -252,8 +257,8 @@ background agent through the `rex` CLI as
 [references/rex-claude-handoff.md](references/rex-claude-handoff.md) describes.
 Visible work has no silent Agent View, print-mode, tmux, or background fallback.
 
-Pi's tool shell carries `REX_BLOCK`, `REX_SERVER` and `REX_BIN_DIR` directly
-(Rex stopped exporting `REX_SESSION` in new panes): on Pi, `echo $REX_BLOCK`
+Pi's and the Antigravity CLI's tool shells carry `REX_BLOCK`, `REX_SERVER` and `REX_BIN_DIR`
+directly (Rex stopped exporting `REX_SESSION` in new panes): `echo $REX_BLOCK`
 settles it, and an empty result means the session is outside Rex. For Hermes,
 read the CLI process with `terminal_host.py PID` and check for `REX_BLOCK`.
 `"$REX" whoami --json` confirms the pane still exists and gives its
@@ -289,9 +294,9 @@ After the start, the orchestrator computes Git identity and records, once:
 - `background_agent_session_id`; and
 - `background_agent_worktree_identity`.
 
-Check the capacity limit live before the pane is created. A Pi background agent on
-`claude-code/...` spends the Claude subscription, so the check reads it with
-`CLAUDE_CONFIG_DIR` unset (there is one Claude login). Any nonzero
+Check the capacity limit live before the pane is created when `roles.implementer` has
+`requires_claude_capacity: true` (a Pi background agent on `claude-code/...` spends the Claude
+subscription), reading it with `CLAUDE_CONFIG_DIR` unset (there is one Claude login). Any nonzero
 capacity result stops before a provider turn. An empty capacity reading is a stop, never a pass.
 
 **Bryan's usage threshold depends on the usage window the check reads: 75% consumed
@@ -359,7 +364,7 @@ timed out. Do not invent which actor resolved it.
 
 Wait on the completion report, not on a turn's end alone. A background agent turn can end while its
 own background test shell is still running and its completion report is unwritten.
-`scripts/rex_wait.sh` settles only when the transcript shows the turn ended
+`scripts/rex_wait.sh` (it reads Pi, Claude and Antigravity CLI transcripts) settles only when the transcript shows the turn ended
 *and* the last section of the assignment's completion report has its `Divergence:` line. Never
 re-send a prompt to recover a completion signal.
 
@@ -381,6 +386,14 @@ that nothing will wake you or that you can't monitor it. How to arm it:
   prompted a background agent without one. Without the tool (an older Pi, the extension
   not linked), block in the foreground on `rex_wait.sh` with a `bash` timeout
   just above its cap; that is the only other way to stay attached.
+- **Antigravity CLI orchestrator:** run
+  `rex_wait.sh <transcript.jsonl> <completion-report.md> <cap-seconds> [marker]` through
+  `run_command` with `WaitMsBeforeAsync=500` and `NotificationTimeoutSeconds` just above the
+  cap, right after each start and each typed turn. The command goes to the background after
+  half a second and Antigravity wakes this session reactively when it exits, with its exit code
+  and output; don't poll it in a loop. Exit codes and the re-arm rule are the same as Pi's:
+  on exit 1, 2 or 3 read the pane, act, and run it again. Several background agents get
+  one command each. Put the `REX_*` exports (or the literal paths) inside the command.
 
 Complete when the original background agent settles and its identity still matches the
 record.
@@ -452,7 +465,8 @@ batch), follow this shape:
   `<workstream>-completion-report.md`, `<workstream>-background-agent-identity.json`), and make the assignment
   name that exact completion report path, because the background agent writes wherever the assignment
   says. Watch every workstream as "Wait on the completion report" in step 4 says (Pi:
-  `watch_background_agent`, one per workstream), so each settlement wakes the orchestrator.
+  `watch_background_agent`; Antigravity CLI: a backgrounded `rex_wait.sh` `run_command`; one per
+  workstream), so each settlement wakes the orchestrator.
 - **Integrate before the full test run.** Merge the current `origin/main` into the feature
   branch (a signed merge commit, never a rebase) before the full test run. The
   test run and final review then judge the integrated candidate.
@@ -547,7 +561,7 @@ batch), follow this shape:
   closes" for experiments that needed nothing from the window cost a day of
   back-and-forth before Bryan ended it (2026-11-09, #21).
 - **Absolute scratch paths across calls.** Write PR bodies and comment drafts to
-  an absolute path, never `$TMPDIR`: on Pi, with the `write` tool into the issue's
+  an absolute path, never `$TMPDIR`: with the harness's file-write tool (Pi's `write`) into the issue's
   state directory (`<state directory>/<name>.md`). Tool
   calls can see different `TMPDIR` values, and a missing body file makes
   `tea pr create` publish an empty description silently. Read the body back
@@ -630,7 +644,7 @@ resume a visible Rex background agent's identity.
 
 ## Verification Checklist
 
-- [ ] A Pi background agent owns implementation regardless of task size; any alternate harness has Bryan's explicit selection
+- [ ] The `roles.implementer` background agent from `dot-agents/agent-config.json` owns implementation regardless of task size; any alternate harness has Bryan's explicit selection
 - [ ] One verified issue or approved plan governs the handoff
 - [ ] Prompt contains locator, worktree, authority, and delivery permissions only
 - [ ] Destructive/history-rewriting Git operations remain prohibited
@@ -640,7 +654,7 @@ resume a visible Rex background agent's identity.
 - [ ] Subscription capacity passed (below the usage threshold: 75% of a 5-hour usage window, or 90% of a weekly one) and no other turn was in flight in the background agent's session
 - [ ] No overlapping turn targeted the same session; unrelated sessions were not blocked
 - [ ] Delivery claims have acknowledgement evidence, not merely a background process handle
-- [ ] Every background agent turn in flight had a watch that wakes the orchestrator (Pi: `watch_background_agent`) until its completion report was read
+- [ ] Every background agent turn in flight had a watch that wakes the orchestrator (Pi: `watch_background_agent`; Antigravity CLI: `rex_wait.sh` via `run_command` with `WaitMsBeforeAsync=500`) until its completion report was read
 - [ ] Rejected or uncertain submissions were inspected and recovered without bypass or duplicate delivery
 - [ ] Orchestrator read a substantive completion report, worked through remaining gates in order, and tested the actual changes
 - [ ] `pr-self-review` was loaded and run, and `check_self_review.py` exited 0 for the exact candidate before publication
@@ -651,6 +665,6 @@ resume a visible Rex background agent's identity.
 
 ## References
 
-- [Visible Pi background agents in Rex](references/rex-claude-handoff.md)
+- [Visible background agents in Rex](references/rex-claude-handoff.md)
 - [Design-preview promotion](references/design-preview-handoff.md)
 - [Explicit background Agent View](references/claude-agent-view.md)

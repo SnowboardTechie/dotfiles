@@ -1,4 +1,4 @@
-"""rex_wait.sh settles Pi and Claude background agent turns the same way."""
+"""rex_wait.sh settles Pi, Claude and Antigravity CLI background agent turns the same way."""
 
 import json
 import os
@@ -20,6 +20,13 @@ def pi(role, stop=None):
 
 def claude(kind, stop=None):
     return {"type": kind, "message": {"stop_reason": stop} if stop else {}}
+
+
+def agy(kind, tool_calls=None):
+    record = {"type": kind}
+    if tool_calls is not None:
+        record["tool_calls"] = tool_calls
+    return record
 
 
 class RexWaitTest(unittest.TestCase):
@@ -64,6 +71,35 @@ class RexWaitTest(unittest.TestCase):
     def test_claude_unanswered_user_record_stalls(self):
         got = self.run_wait([claude("assistant", "end_turn"), claude("user")], REX_WAIT_STALL_SECONDS="0")
         self.assertEqual(got.returncode, 3, got.stdout)
+
+    def test_agy_turn_that_ended_with_completion_report_settles(self):
+        got = self.run_wait([agy("USER_INPUT"), agy("PLANNER_RESPONSE", [{"name": "run_command"}]), agy("GENERIC"),
+                             agy("PLANNER_RESPONSE")], COMPLETION_REPORT)
+        self.assertEqual(got.returncode, 0, got.stdout)
+        self.assertIn("SETTLED", got.stdout)
+
+    def test_agy_settles_on_the_marker_section(self):
+        report = COMPLETION_REPORT + "\n## Correction 1\n\nFixed.\n\nDivergence: None\n"
+        got = self.run_wait([agy("USER_INPUT"), agy("PLANNER_RESPONSE", [])], report, marker="Correction 1")
+        self.assertEqual(got.returncode, 0, got.stdout)
+
+    def test_agy_turn_still_calling_tools_does_not_settle_or_stall(self):
+        got = self.run_wait([agy("USER_INPUT"), agy("PLANNER_RESPONSE", [{"name": "run_command"}])], COMPLETION_REPORT,
+                            cap=1, REX_WAIT_STALL_SECONDS="0")
+        self.assertEqual(got.returncode, 1, got.stdout)
+        self.assertIn("last=working", got.stdout)
+
+    def test_agy_turn_ended_without_completion_report_exits_2(self):
+        got = self.run_wait([agy("USER_INPUT"), agy("PLANNER_RESPONSE")])
+        self.assertEqual(got.returncode, 2, got.stdout)
+        self.assertIn("ENDTURN-NO-COMPLETION-REPORT", got.stdout)
+
+    def test_agy_unanswered_records_stall(self):
+        for kind in ("USER_INPUT", "GENERIC"):
+            with self.subTest(kind=kind):
+                got = self.run_wait([agy("PLANNER_RESPONSE"), agy(kind)], REX_WAIT_STALL_SECONDS="0")
+                self.assertEqual(got.returncode, 3, got.stdout)
+                self.assertIn("STALLED", got.stdout)
 
     def test_divergence_heading_followed_by_a_list_settles(self):
         # A background agent wrote this shape on 2026-11-24 and the watch never settled.
