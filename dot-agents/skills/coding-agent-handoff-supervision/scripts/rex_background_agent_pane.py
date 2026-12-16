@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Choose where the next visible background agent opens in Rex.
 
-Reads `rex window ls -s SESSION --json` on stdin and prints one JSON object:
+Reads `rex window ls --json` (the session holding $REX_BLOCK) on stdin and prints one JSON object:
 
   {"action": "new", "tab_label": "<caller tab> Background Agents[ N]"}
   {"action": "split", "window_id": ..., "tab_label": ..., "anchor": ..., "direction": "right"|"below", "background_agents": n}

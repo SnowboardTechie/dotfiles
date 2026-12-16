@@ -1,17 +1,24 @@
 #!/usr/bin/env python3
-"""Start the next Hermes or Pi session in a split beside the calling session.
+"""Start the next Hermes or Pi session beside the calling session, or in a new tab.
 
 Works inside Rex; ``dot-agents/lib/terminal_host.py`` detects it.
 
 Every Rex pane exports its own ``REX_BLOCK``, so the caller is that block. It
-must still exist on the server. The new pane is a shell with the hermes command
+must still exist on the server. ``REX_SESSION`` is not needed: Rex stopped
+exporting it in new panes, and ``rex api call -s BLOCK`` attaches to the session
+holding that block and adds its ``session_id`` to the request. ``whoami`` reads
+the real session ID from ``rex whoami --json``. The new pane is a shell with the hermes command
 typed into it, so a shell remains when Hermes exits. The launch is confirmed
 only once a Hermes process is the new pane's foreground.
 
 The new session is ``hermes chat --query-file <prompt>``: on a real TTY the file
 seeds the interactive session as its first turn, verbatim. Only the file's path
-reaches a shell, quoted. The pane is split to the right (a vertical divider) and
-focus stays where it was unless ``--focus`` is given.
+reaches a shell, quoted. By default the pane is split to the right (a vertical
+divider). ``--tab`` opens the session in a new Rex tab of the same Rex session
+instead; ``--tab-label L`` names that tab (and implies ``--tab``). Without a
+label Rex gives the tab a placeholder name, which Pi's ``pi-rex`` extension
+replaces with one drawn from the prompt. Focus stays where it was unless
+``--focus`` is given.
 
 From a Pi session (``PI_SESSION_ID`` set, no ``HERMES_SESSION_ID``) the new
 session is ``pi --name N [--model M] [--thinking T] @<prompt>``: the file is the
@@ -24,6 +31,7 @@ optional: without one the new session waits for input.
 Commands:
   whoami                       print this session's id and Rex pane
   launch [--prompt-file F] --name N [--cwd D] [--skills S] [--focus] [--dry-run]
+         [--tab] [--tab-label L]
          [--agent hermes|pi] [--model M] [--thinking T]
          [--fork SESSION_FILE]
 
@@ -210,6 +218,28 @@ def agent_argv(args: argparse.Namespace, prompt: Path | None) -> list[str]:
     return argv
 
 
+def rex_session_id(host: terminal_host.Host) -> str:
+    """The caller's Rex session ID.
+
+    ``host.session`` is already one when a legacy ``REX_SESSION`` was set;
+    otherwise it is the block ID, and ``rex whoami --json`` (which resolves the
+    session holding ``$REX_BLOCK``) supplies the real one. Falls back to the
+    block ID, which every rex ``-s`` option accepts, when that can't be read.
+    """
+    if host.session.startswith("session:"):
+        return host.session
+    try:
+        info = rex(host, "whoami", "--json")
+    except CannotRun:
+        raise
+    except Refused:
+        return host.session
+    found = info.get("session_id")
+    if isinstance(found, str) and found.startswith("session:") and info.get("block_id") in (None, host.pane):
+        return found
+    return host.session
+
+
 def rex_caller(session: str, host: terminal_host.Host) -> dict:
     try:
         info = rex_process(host, host.pane)
@@ -219,8 +249,17 @@ def rex_caller(session: str, host: terminal_host.Host) -> dict:
         raise Refused("this session's Rex pane is not on the connected server", block=host.pane,
                       rex_session=host.session, **exc.detail) from exc
     foreground = info.get("foreground") or {}
-    return {"session_id": session, "host": "rex", "pane_id": host.pane, "rex_session": host.session,
+    return {"session_id": session, "host": "rex", "pane_id": host.pane, "rex_session": rex_session_id(host),
             "cwd": foreground.get("cwd") or os.getcwd()}
+
+
+def check_tab_label(label: str) -> None:
+    if not label.strip():
+        raise Refused("--tab-label must not be empty")
+    if label.startswith("-"):
+        raise Refused("--tab-label must not start with '-'", tab_label=label)
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in label):
+        raise Refused("--tab-label must not contain control characters", tab_label=label)
 
 
 def rex_launch(args: argparse.Namespace, session: str, host: terminal_host.Host) -> dict:
@@ -228,6 +267,9 @@ def rex_launch(args: argparse.Namespace, session: str, host: terminal_host.Host)
         raise Refused("agent name must match [a-z][a-z0-9_-]{0,31}", name=args.name)
     if args.prompt_file is None and args.agent == "hermes":
         raise Refused("--prompt-file is required for a Hermes session")
+    if args.tab_label is not None:
+        check_tab_label(args.tab_label)
+    use_tab = bool(args.tab or args.tab_label is not None)
     prompt = read_prompt(args.prompt_file) if args.prompt_file is not None else None
     me = rex_caller(session, host)
     cwd = str(Path(args.cwd).expanduser().resolve()) if args.cwd else me["cwd"]
@@ -236,23 +278,33 @@ def rex_launch(args: argparse.Namespace, session: str, host: terminal_host.Host)
     argv = agent_argv(args, prompt)
     started = is_hermes if args.agent == "hermes" else is_pi
     plan = {"host": "rex", "agent": args.agent, "caller_pane": me["pane_id"], "cwd": cwd, "name": args.name,
-            "prompt_file": str(prompt) if prompt else None, "argv": argv}
+            "prompt_file": str(prompt) if prompt else None, "argv": argv,
+            "placement": "tab" if use_tab else "split"}
+    if args.tab_label is not None:
+        plan["tab_label"] = args.tab_label
     if args.dry_run:
         return {"launched": False, "dry_run": True, **plan}
 
-    request = {
-        "session_id": host.session,
-        "anchor_id": host.pane,
-        "direction": "horizontal",
-        "side": "after",
-        "focus": bool(args.focus),
-        "layout": {"block": {"flavor": SHELL_FLAVOR, "label": args.name,
-                             "options": {"cwd": cwd, "initial_input": shlex.join(argv) + "\n"}}},
-    }
-    split = rex(host, "api", "call", "session.new_split", json.dumps(request))
-    blocks = [b for b in split.get("block_ids") or [] if b]
+    layout = {"block": {"flavor": SHELL_FLAVOR, "label": args.name,
+                        "options": {"cwd": cwd, "initial_input": shlex.join(argv) + "\n"}}}
+    # No session_id in the request: -s attaches to the session holding the
+    # given block (or session) and adds it, so a block ID works here too.
+    window_id = None
+    if use_tab:
+        request: dict = {"focus": bool(args.focus), "layout": layout}
+        if args.tab_label is not None:
+            request["window_label"] = args.tab_label
+        made = rex(host, "api", "call", "-s", host.session, "session.new_window", json.dumps(request))
+        window_id = made.get("window_id")
+        what = "rex new tab"
+    else:
+        request = {"anchor_id": host.pane, "direction": "horizontal", "side": "after",
+                   "focus": bool(args.focus), "layout": layout}
+        made = rex(host, "api", "call", "-s", host.session, "session.new_split", json.dumps(request))
+        what = "rex split"
+    blocks = [b for b in made.get("block_ids") or [] if b]
     if len(blocks) != 1:
-        raise Refused("rex split did not return exactly one new pane", result=split)
+        raise Refused(f"{what} did not return exactly one new pane", result=made)
     pane = blocks[0]
     deadline = time.monotonic() + REX_START_TIMEOUT_S
     foreground: dict = {}
@@ -264,15 +316,18 @@ def rex_launch(args: argparse.Namespace, session: str, host: terminal_host.Host)
         if started(foreground):
             break
         if time.monotonic() >= deadline:
-            # The split pane is left open: it is visible and the start is the retryable step.
+            # The new pane is left open: it is visible and the start is the retryable step.
             raise Refused(f"{args.agent.capitalize()} did not start in the new pane", pane=pane, foreground=foreground,
                           manual=shlex.join(argv))
         time.sleep(0.5)
-    return {"launched": True, **plan, "pane": pane, "foreground_pid": foreground.get("pid")}
+    result = {"launched": True, **plan, "pane": pane, "foreground_pid": foreground.get("pid")}
+    if use_tab:
+        result["window"] = window_id
+    return result
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Start the next Hermes or Pi session in a Rex split.")
+    parser = argparse.ArgumentParser(description="Start the next Hermes or Pi session in a Rex split or a new Rex tab.")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("whoami")
     start = sub.add_parser("launch")
@@ -281,6 +336,9 @@ def main(argv: list[str] | None = None) -> int:
     start.add_argument("--cwd")
     start.add_argument("--skills")
     start.add_argument("--focus", action="store_true")
+    start.add_argument("--tab", action="store_true",
+                       help="open in a new Rex tab instead of splitting beside the caller")
+    start.add_argument("--tab-label", help="name for the new tab (implies --tab); omit to let Pi name it")
     start.add_argument("--dry-run", action="store_true")
     start.add_argument("--agent", choices=("hermes", "pi"))
     start.add_argument("--model")

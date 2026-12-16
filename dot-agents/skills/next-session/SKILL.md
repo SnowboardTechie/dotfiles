@@ -1,11 +1,11 @@
 ---
 name: next-session
-description: 'Use when Bryan asks to launch a next session or a fresh session ("launch it", "launch the next session", "start a fresh session"). Starts a Pi he drives in a Rex split beside this one, with the prompt as its first turn. Not for "hand off": that is a background agent this session starts and watches (coding-agent-handoff-supervision).'
+description: 'Use when Bryan asks to launch a next session or a fresh session ("launch it", "launch the next session", "start a fresh session"). Starts a Pi he drives in a Rex split beside this one, or in a new Rex tab when he asks for one, with the prompt as its first turn. Not for "hand off": that is a background agent this session starts and watches (coding-agent-handoff-supervision).'
 ---
 
 # Next session
 
-Many sessions end by suggesting what Bryan should say to the next agent. A Wayfinder ticket, for example, names the next decision on the map. This skill launches that session for him: it splits this session's Rex pane to the right (a vertical divider), starts a fresh Pi session in the new pane, and seeds it with the suggested prompt as its first turn. Bryan then closes this session and carries on in the new one.
+Many sessions end by suggesting what Bryan should say to the next agent. A Wayfinder ticket, for example, names the next decision on the map. This skill launches that session for him: it splits this session's Rex pane to the right (a vertical divider), or with `--tab` opens a new Rex tab in the same Rex session, starts a fresh Pi session in the new pane, and seeds it with the suggested prompt as its first turn. Bryan then closes this session and carries on in the new one.
 
 It hands over the **conversation**, not a background agent. The new session is Bryan's to drive; nothing here supervises it, reads its pane, or waits on it.
 
@@ -21,7 +21,7 @@ It hands over the **conversation**, not a background agent. The new session is B
 
 - Only when Bryan asks for it ("launch it", "start the next one", "split and start it"). Suggesting the prompt is the default ending; launching is his call, because the new session starts working (and, on a map, claims a ticket) at once.
 - Never for "hand off" or "handoff": see the table above.
-- Only from a Pi session inside Rex (`REX_BLOCK` and `REX_SESSION` set). If the helper can't find this session's pane or you're outside Rex, give him the prompt to paste and say why.
+- Only from a Pi session inside Rex (`REX_BLOCK` set; Rex no longer exports `REX_SESSION`, and the helper doesn't need it). If the helper can't find this session's pane or you're outside Rex, give him the prompt to paste and say why.
 
 ## The prompt
 
@@ -42,11 +42,13 @@ python3 "$S" launch --agent pi --prompt-file "$TMPDIR/next-session-<name>.md" --
 - `--name`: short pane label (`[a-z][a-z0-9_-]{0,31}`), e.g. `wf-182`.
 - `--cwd`: only when the next session belongs in another directory.
 - `--focus`: only if Bryan asks (default keeps focus here so he reads the final report).
+- `--tab`: open a new Rex tab instead of splitting beside this pane, when Bryan asks for a tab. The tab gets Rex's placeholder name, which `pi-rex` replaces with one drawn from the prompt.
+- `--tab-label <label>`: name the tab yourself (implies `--tab`); only when Bryan gives a name. Empty labels, labels starting with `-` and labels with control characters are refused.
 - `--model <provider/model>` and `--thinking <level>`: override Pi defaults if needed.
 - `--fork <session.jsonl>`: start on a copy of that Pi session instead of a fresh one (`--prompt-file` optional; used by `/split` and `/split-fork` in `dot-pi/agent/extensions/pi-split.ts`).
 
-The helper reads `REX_BLOCK` and `REX_SESSION` (`dot-agents/lib/terminal_host.py`). Never scrape `ps eww` for Rex variables (`REX_BIN_DIR` contains spaces). If the split succeeds but the start fails, leave the new pane open and print the manual command rather than splitting a second pane.
+The helper reads `REX_BLOCK` (`dot-agents/lib/terminal_host.py`; a legacy `REX_SESSION` is used when an older pane still has one) and passes it to `rex api call -s`, which attaches to the session holding that pane. Never scrape `ps eww` for Rex variables (`REX_BIN_DIR` contains spaces). If the split or tab opens but the start fails, leave the new pane open and print the manual command rather than opening a second one.
 
 ## Finish
 
-Report the new pane, its name, and the prompt it started with, then end the turn. Never close either pane. A launched session proves the first turn was submitted, not that its work completed.
+Report the new pane (and tab, with `--tab`), its name, and the prompt it started with, then end the turn. Never close either pane. A launched session proves the first turn was submitted, not that its work completed.

@@ -9,7 +9,7 @@ const dir = join(homedir(), ".pi/agent/runtime/rex-agent-sessions");
 const file = join(dir, `${process.pid}.json`);
 
 export default function (pi: ExtensionAPI) {
-	if (!process.env.REX_SESSION) return;
+	if (!process.env.REX_BLOCK) return;
 
 	pi.on("session_start", async (_event, ctx) => {
 		const sessionFile = ctx.sessionManager.getSessionFile();

@@ -43,9 +43,27 @@ FAKE_REX = textwrap.dedent(
         json.dump(state, open(path, "w"))
         sequence = state["blocks"][block]
         out({"foreground": sequence[min(polls[block], len(sequence)) - 1]})
-    if args[:3] == ["api", "call", "session.new_split"]:
-        out({"anchor_id": json.loads(args[3])["anchor_id"], "block_ids": ["block:new"],
-             "split_ids": ["split:1"], "revision": 7})
+    if args[:2] == ["whoami", "--json"]:
+        block = os.environ.get("REX_BLOCK", "")
+        if block not in state["blocks"]:
+            print("Error: no pane", file=sys.stderr)
+            sys.exit(1)
+        out({"rex_version": "1.0.1", "session_id": "session:s1", "window_id": "window:w1", "block_id": block})
+    # rex api call -s SESSION|BLOCK METHOD ARGS: -s attaches to the session and
+    # adds session_id when ARGS lacks it; a block: session_id in ARGS is refused.
+    if args[:3] == ["api", "call", "-s"] and len(args) == 6:
+        target, method, request = args[3], args[4], json.loads(args[5])
+        if target not in ("session:s1", *state["blocks"]):
+            print(f'Error: session "{target}" not found', file=sys.stderr)
+            sys.exit(1)
+        if "session_id" in request and not request["session_id"].startswith("session:"):
+            print('Error: invalid session_id: session ID must start with "session:"', file=sys.stderr)
+            sys.exit(2)
+        if method == "session.new_split":
+            out({"anchor_id": request["anchor_id"], "block_ids": ["block:new"],
+                 "split_ids": ["split:1"], "revision": 7})
+        if method == "session.new_window":
+            out({"window_id": "window:new", "block_ids": ["block:new"], "revision": 8})
     sys.exit(9)
     """
 )
@@ -94,15 +112,45 @@ class RexLaunchTest(unittest.TestCase):
     def calls(self) -> list[list[str]]:
         return [json.loads(line) for line in self.log.read_text().splitlines()] if self.log.exists() else []
 
+    def api_call(self, method: str) -> list[str]:
+        return next(c for c in self.calls() if c[:3] == ["api", "call", "-s"] and c[4] == method)
+
+    def made_any_pane(self) -> bool:
+        return any(c[:3] == ["api", "call", "-s"] and c[4] in ("session.new_split", "session.new_window")
+                   for c in self.calls())
+
     def split_request(self) -> dict:
-        call = next(c for c in self.calls() if c[:3] == ["api", "call", "session.new_split"])
-        return json.loads(call[3])
+        return json.loads(self.api_call("session.new_split")[5])
+
+    def tab_request(self) -> dict:
+        return json.loads(self.api_call("session.new_window")[5])
 
     def test_whoami_is_this_rex_block(self) -> None:
         code, out = self.run_script("whoami")
         self.assertEqual(code, 0, out)
         self.assertEqual((out["host"], out["pane_id"], out["rex_session"]), ("rex", "block:me", "session:s1"))
         self.assertEqual(out["cwd"], str(self.cwd))
+
+    def test_whoami_without_rex_session_reads_the_session_from_rex(self) -> None:
+        # Rex 1.0.1 panes export REX_BLOCK only.
+        code, out = self.run_script("whoami", env_extra={"REX_SESSION": ""})
+        self.assertEqual(code, 0, out)
+        self.assertEqual((out["pane_id"], out["rex_session"]), ("block:me", "session:s1"))
+        self.assertIn(["whoami", "--json"], self.calls())
+
+    def test_whoami_with_a_legacy_rex_session_does_not_ask_rex(self) -> None:
+        code, out = self.run_script("whoami")
+        self.assertEqual(code, 0, out)
+        self.assertNotIn(["whoami", "--json"], self.calls())
+
+    def test_launch_without_rex_session_attaches_through_the_block(self) -> None:
+        code, out = self.run_script("launch", "--prompt-file", str(self.prompt), "--name", "wf-9",
+                                    env_extra={"REX_SESSION": ""})
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out["pane"], "block:new")
+        call = self.api_call("session.new_split")
+        self.assertEqual(call[3], "block:me")
+        self.assertNotIn("session_id", json.loads(call[5]))
 
     def test_refuses_a_stale_block(self) -> None:
         code, out = self.run_script("whoami", env_extra={"REX_BLOCK": "block:gone"})
@@ -124,14 +172,19 @@ class RexLaunchTest(unittest.TestCase):
         code, out = self.run_script("launch", "--prompt-file", str(self.prompt), "--name", "wf-9", "--dry-run")
         self.assertEqual(code, 0, out)
         self.assertFalse(out["launched"])
-        self.assertFalse(any(c[:3] == ["api", "call", "session.new_split"] for c in self.calls()))
+        self.assertEqual(out["placement"], "split")
+        self.assertFalse(self.made_any_pane())
 
     def test_launch_splits_right_unfocused_and_waits_for_hermes(self) -> None:
         code, out = self.run_script("launch", "--prompt-file", str(self.prompt), "--name", "wf-9", "--skills", "wayfinder")
         self.assertEqual(code, 0, out)
         self.assertEqual((out["launched"], out["pane"], out["foreground_pid"]), (True, "block:new", 42))
+        self.assertEqual(out["placement"], "split")
+        self.assertNotIn("window", out)
+        self.assertEqual(self.api_call("session.new_split")[3], "session:s1")
         req = self.split_request()
-        self.assertEqual((req["session_id"], req["anchor_id"]), ("session:s1", "block:me"))
+        self.assertNotIn("session_id", req)
+        self.assertEqual(req["anchor_id"], "block:me")
         self.assertEqual((req["direction"], req["side"], req["focus"]), ("horizontal", "after", False))
         block = req["layout"]["block"]
         self.assertEqual((block["flavor"], block["label"]), ("com.superlogical.terminal.shell", "wf-9"))
@@ -185,7 +238,7 @@ class RexLaunchTest(unittest.TestCase):
         code, out, _ = self.pi_launch("--fork", str(self.tmp / "gone.jsonl"))
         self.assertEqual(code, 1)
         self.assertIn("not a Pi session file", out["reason"])
-        self.assertFalse(any(c[:3] == ["api", "call", "session.new_split"] for c in self.calls()))
+        self.assertFalse(self.made_any_pane())
 
     def test_hermes_still_needs_a_prompt_and_refuses_fork(self) -> None:
         code, out = self.run_script("launch", "--name", "wf-9")
@@ -209,6 +262,58 @@ class RexLaunchTest(unittest.TestCase):
     def test_focus_flag(self) -> None:
         self.run_script("launch", "--prompt-file", str(self.prompt), "--name", "wf-9", "--focus")
         self.assertTrue(self.split_request()["focus"])
+
+    def test_tab_opens_a_new_window_left_for_pi_to_name(self) -> None:
+        code, out = self.run_script("launch", "--prompt-file", str(self.prompt), "--name", "wf-9", "--tab",
+                                    env_extra={"REX_SESSION": ""})
+        self.assertEqual(code, 0, out)
+        self.assertEqual((out["placement"], out["window"], out["pane"], out["foreground_pid"]),
+                         ("tab", "window:new", "block:new", 42))
+        self.assertNotIn("tab_label", out)
+        call = self.api_call("session.new_window")
+        self.assertEqual(call[3], "block:me")
+        req = self.tab_request()
+        self.assertEqual(set(req), {"focus", "layout"})
+        self.assertFalse(req["focus"])
+        block = req["layout"]["block"]
+        self.assertEqual((block["flavor"], block["label"], block["options"]["cwd"]),
+                         ("com.superlogical.terminal.shell", "wf-9", str(self.cwd)))
+        self.assertTrue(block["options"]["initial_input"].endswith("\n"))
+        self.assertFalse(any(c[:3] == ["api", "call", "-s"] and c[4] == "session.new_split" for c in self.calls()))
+
+    def test_tab_label_names_the_tab(self) -> None:
+        code, out = self.run_script("launch", "--prompt-file", str(self.prompt), "--name", "wf-9", "--tab",
+                                    "--tab-label", "My Tab")
+        self.assertEqual(code, 0, out)
+        self.assertEqual((out["placement"], out["tab_label"]), ("tab", "My Tab"))
+        self.assertEqual(self.tab_request()["window_label"], "My Tab")
+
+    def test_tab_label_alone_implies_a_tab(self) -> None:
+        code, out = self.run_script("launch", "--prompt-file", str(self.prompt), "--name", "wf-9", "--tab-label", "My Tab")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out["placement"], "tab")
+        self.assertEqual(self.tab_request()["window_label"], "My Tab")
+
+    def test_tab_focus(self) -> None:
+        code, out = self.run_script("launch", "--prompt-file", str(self.prompt), "--name", "wf-9", "--tab", "--focus")
+        self.assertEqual(code, 0, out)
+        self.assertTrue(self.tab_request()["focus"])
+
+    def test_tab_dry_run_opens_nothing(self) -> None:
+        code, out = self.run_script("launch", "--prompt-file", str(self.prompt), "--name", "wf-9", "--tab",
+                                    "--tab-label", "My Tab", "--dry-run")
+        self.assertEqual(code, 0, out)
+        self.assertEqual((out["launched"], out["placement"], out["tab_label"]), (False, "tab", "My Tab"))
+        self.assertFalse(self.made_any_pane())
+
+    def test_refuses_bad_tab_labels_before_opening_anything(self) -> None:
+        for label, reason in (("", "empty"), ("  ", "empty"), ("-x", "start with"), ("a\tb", "control"), ("a\nb", "control")):
+            with self.subTest(label=label):
+                code, out = self.run_script("launch", "--prompt-file", str(self.prompt), "--name", "wf-9",
+                                            f"--tab-label={label}")
+                self.assertEqual(code, 1, out)
+                self.assertIn(reason, out["reason"])
+        self.assertEqual(self.calls(), [])
 
     def test_cwd_override(self) -> None:
         other = self.tmp / "other"
@@ -320,8 +425,9 @@ class GatewayAdoptionTest(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertEqual(out["host_env_from"], {"tty": "ttys003", "pid": chat})
         self.assertEqual((out["host"], out["caller_pane"], out["pane"]), ("rex", "block:me", "block:new"))
-        split = next(c for c in [json.loads(l) for l in self.log.read_text().splitlines()] if c[:3] == ["api", "call", "session.new_split"])
-        self.assertEqual(json.loads(split[3])["session_id"], "session:s1")
+        split = next(c for c in [json.loads(l) for l in self.log.read_text().splitlines()]
+                     if c[:3] == ["api", "call", "-s"] and c[4] == "session.new_split")
+        self.assertEqual(split[3], "session:s1")
 
     def test_refuses_two_hermes_processes_on_the_tty(self) -> None:
         first, second = self.chat_process(self.rex_env()), self.chat_process(self.rex_env())
@@ -362,10 +468,17 @@ class TerminalHostTest(unittest.TestCase):
     def test_only_rex_variables_identify_a_host(self) -> None:
         self.assertEqual(self.th.HOST_PREFIXES, ("REX_",))
 
-    def test_rex_needs_both_block_and_session(self) -> None:
-        self.assertIsNone(self.th.detect({"REX_BLOCK": "block:b", "PATH": ""}))
+    def test_rex_needs_only_the_block(self) -> None:
+        self.assertEqual(self.th.detect({"REX_BLOCK": "block:b", "REX_BIN": "/r/rex"}),
+                         self.th.Host("rex", "block:b", "block:b", "/r/rex"))
+
+    def test_a_legacy_rex_session_takes_precedence(self) -> None:
         host = self.th.detect({"REX_BLOCK": "block:b", "REX_SESSION": "session:s", "REX_BIN": "/r/rex"})
         self.assertEqual((host.kind, host.pane, host.session, host.binary), ("rex", "block:b", "session:s", "/r/rex"))
+
+    def test_no_block_no_host(self) -> None:
+        self.assertIsNone(self.th.detect({"REX_SESSION": "session:s", "REX_BIN": "/r/rex"}))
+        self.assertIsNone(self.th.detect({"REX_BLOCK": "", "REX_SESSION": "session:s"}))
 
     def test_nothing(self) -> None:
         self.assertIsNone(self.th.detect({}))

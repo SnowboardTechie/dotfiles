@@ -174,9 +174,9 @@ it autoloads. A second copy of the specification is the copy that goes stale.
 ### Default: start it with a status watch
 
 Start the background agent; that is what Bryan asked for. It needs this harness
-sitting in a Rex pane. Check first: non-empty `REX_BLOCK` and `REX_SESSION`
-(found as `coding-agent-handoff-supervision` describes when the tool shell
-lacks them). Without them there is no way to start it: print the prompt, say
+sitting in a Rex pane. Check first: non-empty `REX_BLOCK` (Rex no longer exports `REX_SESSION`;
+found as `coding-agent-handoff-supervision` describes when the tool shell
+lacks it). Without it there is no way to start it: print the prompt, say
 why, and stop. That is the only time the prompt goes to Bryan, apart from his
 asking for the prompt itself.
 

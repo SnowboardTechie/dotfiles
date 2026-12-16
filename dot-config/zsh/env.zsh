@@ -29,7 +29,7 @@ fi
 # A Rex pane may be served by another Mac's Rex server without SSH variables,
 # so Pi's selection copy otherwise reaches only the server's pasteboard. OSC 52
 # lets the attached Rex app update the viewer's clipboard too.
-if [[ -n "${REX_SESSION:-}" ]]; then
+if [[ -n "${REX_BLOCK:-}" ]]; then
   export PI_CLIPBOARD_OSC52=1
 fi
 

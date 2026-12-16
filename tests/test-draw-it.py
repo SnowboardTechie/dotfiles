@@ -111,13 +111,15 @@ class ShowTest(unittest.TestCase):
         self.blocks.write_text(json.dumps({"blocks": blocks}))
 
     def run_show(self, *args: str, rex: bool = True, reply: str | None = '{"ok": true}',
-                 sizes: dict | None = None):
+                 sizes: dict | None = None, rex_session: str | None = "session:1"):
         env = {k: v for k, v in os.environ.items() if not k.startswith("REX_")}
         env.update(FAKE_LOG=str(self.log), FAKE_BLOCKS=str(self.blocks))
         if sizes:
             env["FAKE_SIZES"] = json.dumps(sizes)
         if rex:
-            env.update(REX_BLOCK="block:me", REX_SESSION="session:1", REX_BIN=str(self.rex))
+            env.update(REX_BLOCK="block:me", REX_BIN=str(self.rex))
+            if rex_session:
+                env["REX_SESSION"] = rex_session
         if reply:
             env["FAKE_REPLY"] = reply
         done = subprocess.run([sys.executable, str(SCRIPT), *args], capture_output=True, text=True, env=env)
@@ -132,6 +134,13 @@ class ShowTest(unittest.TestCase):
         self.assertIn("not in a Rex pane", out["error"])
         self.assertEqual(out["image"], str(self.image.resolve()))
         self.assertEqual(self.calls(), [])
+
+    def test_draws_with_only_rex_block_as_rex_1_0_panes_have(self) -> None:
+        code, out = self.run_show(str(self.image), rex_session=None)
+        self.assertEqual((code, out["ok"], out["pane_id"]), (0, True, "block:new"), out)
+        split = next(c for c in self.calls() if c[0] == "split")
+        self.assertEqual(split[split.index("-s") + 1], "block:me")
+        self.assertEqual(split[split.index("-b") + 1], "block:me")
 
     def test_refuses_a_file_that_is_not_a_png(self) -> None:
         other = self.tmp / "a.svg"

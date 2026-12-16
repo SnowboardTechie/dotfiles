@@ -9,20 +9,28 @@ layout prototype, 2026-11-02.
 
 ## Which harness you are in
 
-Pi's tool shell carries `REX_SESSION`, `REX_BLOCK` and `REX_BIN_DIR` directly:
-`echo $REX_SESSION $REX_BLOCK` answers it, and empty means no caller pane. The
-rest of this section applies only to Hermes.
+Pi's tool shell carries `REX_BLOCK`, `REX_SERVER` and `REX_BIN_DIR` directly:
+`echo $REX_BLOCK` answers it, and empty means no caller pane. Rex no longer
+exports `REX_SESSION` (dropped in Server & CLI 0.1.0-preview.23); nothing here
+needs it. The rest of this section applies only to Hermes.
 
 Hermes tools run under the gateway, so the tool shell may have no `REX_*` of
 its own. Hermes's `terminal.client_env_passthrough` usually puts the `REX_*`
-values in the tool shell already; check `echo $REX_SESSION $REX_BLOCK` first.
+values in the tool shell already; check `echo $REX_BLOCK` first.
 Otherwise find this session's CLI process as SKILL.md describes and read it with
-`python3 ~/code/dotfiles/dot-agents/lib/terminal_host.py PID`: `REX_BLOCK` and
-`REX_SESSION` present means Rex; use this page. Without them there is no caller
+`python3 ~/code/dotfiles/dot-agents/lib/terminal_host.py PID`: a non-empty
+`REX_BLOCK` means Rex; use this page. Without it there is no caller
 pane and no visible background-agent route.
 
 The binary is not on PATH: `REX="$REX_BIN_DIR/rex"`. `"$REX" whoami --json`
-confirms the session and pane still exist.
+confirms the pane still exists and gives its `session_id` (record it as
+`background_agent_rex_session`).
+
+Every command below runs in the orchestrator's own Rex session, so none passes
+`-s`: with no `-s`, `rex` uses the session holding `$REX_BLOCK` (as
+`rex skill show` does). Pass `-s "$REX_BLOCK"` only to make that explicit; a
+block ID works anywhere a session does. Put `--` before the text of every
+`rex send`, so text starting with `-` is never read as a flag.
 
 ## Start
 
@@ -45,7 +53,7 @@ session, without taking focus:
   once while Bryan talks only to them. Read-only research and briefing agents
   also run as visible background agents here, not as hidden background delegations.
 - **Never** `split -b "$REX_BLOCK"`. A background agent started in the wrong place can be
-  moved without stopping it: `"$REX" block move -s "$REX_SESSION" <block> right
+  moved without stopping it: `"$REX" block move <block> right
   <a block in the "Background Agents" tab>`.
 
 `scripts/rex_background_agent_pane.py` makes the choice from the live layout (tested in
@@ -65,16 +73,16 @@ case "$usage" in *weekly*) threshold=90 ;; *) threshold=75 ;; esac
 UUID=$(uuidgen | tr A-Z a-z)
 AGENT=(env -u PI_CLAUDE_CODE_CONFIG_DIR -u CLAUDE_CONFIG_DIR PI_PROGRAM_STATUS=0 pi --name "$NAME" --session-id "$UUID"
   --model claude-code/claude-opus-5-5 --thinking medium "@$S/<workstream>-prompt.md")
-PANE=$("$REX" window ls -s "$REX_SESSION" --json |
+PANE=$("$REX" window ls --json |
   python3 "$SK/scripts/rex_background_agent_pane.py" --caller-block "$REX_BLOCK")
 get() { python3 -c 'import json,sys;print(json.loads(sys.argv[1])[sys.argv[2]])' "$PANE" "$1"; }
 if [ "$(get action)" = new ]; then
-  "$REX" window new -s "$REX_SESSION" "$(get tab_label)" --focus=false \
+  "$REX" window new "$(get tab_label)" --focus=false \
     --keep-open -c "$W" --json -- "${AGENT[@]}" > "$S/<workstream>-rex-split.json"
-  "$REX" block rename -s "$REX_SESSION" \
+  "$REX" block rename \
     "$(python3 -c 'import json,sys;print(json.load(sys.stdin)["block_ids"][0])' < "$S/<workstream>-rex-split.json")" "$NAME"
 else
-  "$REX" split -s "$REX_SESSION" -b "$(get anchor)" --split="$(get direction)" \
+  "$REX" split -b "$(get anchor)" --split="$(get direction)" \
     --focus=false --keep-open --label "$NAME" -c "$W" --json -- "${AGENT[@]}" \
     > "$S/<workstream>-rex-split.json"
 fi
@@ -158,7 +166,7 @@ AGENT=(env -u CLAUDE_CONFIG_DIR CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1
 2026-11-03 with Claude Code 2.1.318). A new worktree may show Claude's "Yes, I
 trust this folder" prompt: starting in the authorized worktree covers it, so
 confirm the shown path in `capture`, then
-`"$REX" send-key -s "$REX_SESSION" -b <block> down enter`. Nothing else is
+`"$REX" send-key -b <block> down enter`. Nothing else is
 answered this way. Close it with `/exit`; `claude --resume <UUID>` under the
 same `CLAUDE_CONFIG_DIR` reopens it. Claude's prompt suggestions grey a
 predicted next prompt into the input line (`capture --format=html` shows it at
@@ -179,7 +187,7 @@ accepted that for rare Hermes background agents (2026-11-03).
 
 ## Watch and settle
 
-- Read the pane: `"$REX" capture -s "$REX_SESSION" -b <block> --trim | tail -40`.
+- Read the pane: `"$REX" capture -b <block> --trim | tail -40`.
 - **Settled** means both: the transcript's last message is an assistant one
   that stopped without a tool call (`stopReason` `stop`; `error` and `aborted`
   also end the turn), and the last section of the assignment's completion report file
@@ -253,7 +261,7 @@ accepted that for rare Hermes background agents (2026-11-03).
 
 One turn at a time per session: only after settlement, rerun the capacity
 check, then type into the same pane and submit. Clear the input line first
-(`"$REX" send-key -s "$REX_SESSION" -b <block> ctrl+u`): leftover text would
+(`"$REX" send-key -b <block> ctrl+u`): leftover text would
 join the prompt. Afterwards, read the newest `user` message in the transcript
 and check it is exactly your prompt.
 
@@ -263,8 +271,8 @@ reached a background agent as only its last ~500 characters, and the background 
 for a resend instead of acting.
 
 ```sh
-"$REX" send -s "$REX_SESSION" -b <block> "Read $S/<workstream>-correction-1-prompt.md in full and carry out Correction 1 exactly as written there."
-"$REX" send-key -s "$REX_SESSION" -b <block> enter
+"$REX" send -b <block> -- "Read $S/<workstream>-correction-1-prompt.md in full and carry out Correction 1 exactly as written there."
+"$REX" send-key -b <block> enter
 ```
 
 Confirm a new `user` record in the transcript that it was accepted before you
@@ -277,10 +285,10 @@ When no concrete next turn remains, quit Pi and close only the recorded
 pane, then confirm it is gone:
 
 ```sh
-"$REX" send -s "$REX_SESSION" -b <block> "/quit"
-"$REX" send-key -s "$REX_SESSION" -b <block> enter
-"$REX" block close -s "$REX_SESSION" <block>
-"$REX" block ls -s "$REX_SESSION" --json | grep -c <block>    # expect 0
+"$REX" send -b <block> -- "/quit"
+"$REX" send-key -b <block> enter
+"$REX" block close <block>
+"$REX" block ls --json | grep -c <block>    # expect 0
 ```
 
 Mark the identity record `closed: true` with the end capacity. The transcript

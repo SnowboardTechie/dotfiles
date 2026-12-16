@@ -35,7 +35,7 @@ HOST_PREFIXES = ("REX_",)
 class Host:
     kind: str  # always "rex"
     pane: str  # Rex pane ID (block ID) of the caller
-    session: str  # Rex session ID
+    session: str  # Rex session ID, or the pane's block ID (Rex resolves either)
     binary: str  # executable to run for this host
 
 
@@ -52,12 +52,19 @@ def _rex_binary(env: Mapping[str, str]) -> str:
 
 
 def detect(env: Mapping[str, str] | None = None) -> Host | None:
-    """The host this process runs in, or None outside Rex."""
+    """The host this process runs in, or None outside Rex.
+
+    Only ``REX_BLOCK`` is required. Rex stopped exporting ``REX_SESSION`` in
+    new panes (Server & CLI 0.1.0-preview.23), and every rex command that
+    takes ``-s SESSION`` also takes a block ID and uses the session holding
+    it. A legacy ``REX_SESSION`` still left in an older pane is preferred.
+    """
     env = os.environ if env is None else env
-    block, session = env.get("REX_BLOCK", ""), env.get("REX_SESSION", "")
-    if block and session:
-        return Host("rex", block, session, env.get("REX_BIN") or _rex_binary(env))
-    return None
+    block = env.get("REX_BLOCK", "")
+    if not block:
+        return None
+    session = env.get("REX_SESSION", "") or block
+    return Host("rex", block, session, env.get("REX_BIN") or _rex_binary(env))
 
 
 def process_environment(pid: int) -> dict[str, str]:

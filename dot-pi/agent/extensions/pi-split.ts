@@ -53,7 +53,7 @@ export default function (pi: ExtensionAPI) {
 			handler: async (args, ctx) => {
 				const say = (msg: string, level: "info" | "warning" | "error") =>
 					ctx.hasUI ? ctx.ui.notify(msg, level) : console.log(msg);
-				if (!process.env.REX_BLOCK || !process.env.REX_SESSION) {
+				if (!process.env.REX_BLOCK) {
 					say(`/${command} needs a Pi running in a Rex pane.`, "warning");
 					return;
 				}

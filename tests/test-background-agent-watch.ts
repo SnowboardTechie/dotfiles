@@ -18,6 +18,11 @@ const START = `"$REX" window new -s "$REX_SESSION" "$(get tab_label)" --focus=fa
 const SPLIT = `"$REX" split -s "$REX_SESSION" -b "$(get anchor)" --split=right --focus=false --keep-open --label x -c "$W" --json -- pi --session-id "$UUID"`;
 const PROMPT = `"$REX" send -s "$REX_SESSION" -b $B "Read $S1/correction-1.md in full and carry out Correction 1 exactly as written there."`;
 const QUIT = `"$REX" send -s "$REX_SESSION" -b block:1 "/quit"`;
+// Rex 1.0.1 panes have no REX_SESSION: same-session commands drop -s, and text follows `--`.
+const PROMPT_NO_SESSION = `"$REX" send -b $B -- "Read $S1/correction-1.md in full and carry out Correction 1 exactly as written there."`;
+const PROMPT_NO_SESSION_NO_DASHES = `"$REX" send -b $B "Continue from the test output."`;
+const QUIT_NO_SESSION = `"$REX" send -b block:1 "/quit"`;
+const EXIT_NO_SESSION = `"$REX" send -b block:1 -- "/exit"`;
 const WAIT = `$SK/scripts/rex_wait.sh "$T" "$S/completion-report.md" 3300 "Correction 1"`;
 
 function fakePi() {
@@ -56,6 +61,32 @@ function setup() {
 	init(p.pi as never, s.spawn);
 	return { ...p, ...s, watch: (args: any) => p.tools.get("watch_background_agent").execute("id", args) };
 }
+
+test("rex send without -s, with or without --, is a typed turn; /quit and /exit are not", () => {
+	for (const c of [
+		PROMPT_NO_SESSION,
+		PROMPT_NO_SESSION_NO_DASHES,
+		`"$REX" send -s "$REX_SESSION" -b $B -- "Continue."`,
+		`"$REX" send -s "$REX_BLOCK" -b $B "Continue."`,
+		`$REX_BIN_DIR/rex send --block=$B -- "-starts with a dash"`,
+		`${QUIT_NO_SESSION}; "$REX" send -b $B -- "Read the correction."`,
+		`"$REX" window new "Tab" --focus=false --keep-open -c "$W" --json -- pi --session-id "$UUID"`,
+		`"$REX" split -b "$A" --split=right --focus=false --json -- pi --session-id "$UUID"`,
+	]) {
+		assert.ok(startsOrPromptsBackgroundAgent(c), c);
+	}
+	for (const c of [
+		QUIT_NO_SESSION,
+		EXIT_NO_SESSION,
+		`"$REX" send -s "$REX_SESSION" -b block:1 -- "/quit"`,
+		`"$REX" send -b block:1 '/exit'`,
+		`"$REX" send-key -b block:1 enter`,
+		`"$REX" send-key -b block:1 ctrl+u`,
+		`"$REX" capture -b x --trim`,
+	]) {
+		assert.ok(!startsOrPromptsBackgroundAgent(c), c);
+	}
+});
 
 test("the wait script is found through the ~/.pi symlink", () => {
 	const home = mkdtempSync(join(tmpdir(), "background-agent-watch-test-"));

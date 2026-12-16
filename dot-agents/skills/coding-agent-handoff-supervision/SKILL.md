@@ -247,14 +247,17 @@ boundary without a second copy of the plan.
 
 ### 3. Start the background agent in Rex
 
-Require the caller's injected `REX_BLOCK` and `REX_SESSION`, and start the
+Require the caller's injected, non-empty `REX_BLOCK`, and start the
 background agent through the `rex` CLI as
 [references/rex-claude-handoff.md](references/rex-claude-handoff.md) describes.
 Visible work has no silent Agent View, print-mode, tmux, or background fallback.
 
-Pi's tool shell carries `REX_SESSION`, `REX_BLOCK` and `REX_BIN_DIR` directly:
-on Pi, `echo $REX_SESSION $REX_BLOCK` settles it, and an empty result means the
-session is outside Rex. Check the transport before writing the assignment so the blocker
+Pi's tool shell carries `REX_BLOCK`, `REX_SERVER` and `REX_BIN_DIR` directly
+(Rex stopped exporting `REX_SESSION` in new panes): on Pi, `echo $REX_BLOCK`
+settles it, and an empty result means the session is outside Rex. For Hermes,
+read the CLI process with `terminal_host.py PID` and check for `REX_BLOCK`.
+`"$REX" whoami --json` confirms the pane still exists and gives its
+`session_id`, which goes in the identity record as `background_agent_rex_session`. Check the transport before writing the assignment so the blocker
 surfaces early; the worktree and assignment stay useful for the resumed session.
 
 The background agent opens in the orchestrator's "<tab label> Background Agents" tab (then

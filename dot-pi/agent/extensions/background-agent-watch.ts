@@ -33,8 +33,22 @@ export function startsOrPromptsBackgroundAgent(command: string): boolean {
 	const rex = /(\brex\b|\$\{?REX\}?)/.test(command);
 	if (!rex) return false;
 	const opensPane = /--session-id\b/.test(command) && /\b(window new|split)\b/.test(command);
-	const types = /\bsend\s+-s\b/.test(command) && !/\bsend\s+-s\s+\S+\s+-b\s+\S+\s+["']?\/(quit|exit)\b/.test(command);
-	return opensPane || types;
+	return opensPane || typesIntoPane(command);
+}
+
+// `rex send` (or `"$REX" send`, never `send-key`), with or without `-s`, `-b`, `-w` and a `--` before the text.
+const REX_SEND = /(?:\brex\b|\$\{?REX\}?)["']?\s+send(?![-\w])/g;
+const SEND_OPTIONS = /^(?:\s+(?:-[sbwS]|--(?:session|block|window|server))(?:=|\s+)(?:"[^"]*"|'[^']*'|\S+))*(?:\s+--(?=\s))?\s+/;
+
+/** A `rex send` that types a turn, not `/quit` or `/exit` to close the pane. */
+function typesIntoPane(command: string): boolean {
+	for (const match of command.matchAll(REX_SEND)) {
+		const rest = command.slice((match.index ?? 0) + match[0].length);
+		const options = SEND_OPTIONS.exec(rest);
+		const text = options ? rest.slice(options[0].length) : rest.trimStart();
+		if (!/^["']?\/(quit|exit)\b/.test(text)) return true;
+	}
+	return false;
 }
 
 /** pr-self-review's `dual_review_runner.py launch` or `send` that opens or types into a live Rex pane. */

@@ -2,7 +2,7 @@
 """Launch, monitor, nudge, and close an independent Claude Opus reviewer in Rex.
 
 Designed for the temporary Antigravity-only `dual-pr-review` bridge skill:
-Antigravity runs outside Rex (so `REX_SESSION`/`REX_BLOCK` are absent), starts
+Antigravity runs outside Rex (so `REX_BLOCK` is absent), starts
 a Claude Opus 5.5 (`high` thinking by default) Pi background reviewer inside
 one shared `agy-reviews` Rex session (one unfocused tab per PR), waits for it
 to settle without polling loops, and closes only its recorded pane once done.

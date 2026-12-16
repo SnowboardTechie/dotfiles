@@ -111,8 +111,10 @@ def bot_window(program: str, session_id: str, name: str) -> str:
 
 def viewing_client(program: str, env) -> str | None:
     """The Rex app to switch: the calling pane's owner, else the only connected app, else none."""
-    block, session = env.get("REX_BLOCK"), env.get("REX_SESSION")
-    if block and session:
+    # Rex no longer exports REX_SESSION; -s takes the block and attaches to its session.
+    block = env.get("REX_BLOCK")
+    session = env.get("REX_SESSION") or block
+    if block:
         try:
             view = rex_json(program, "api", "call", "session.view", "-s", session)
         except Failure:

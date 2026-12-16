@@ -111,6 +111,13 @@ for sh in bash zsh; do
     contains "$sh: bot bob switches the app that owns the calling pane" \
         "-C client:mbp do session.select session_id=$SID window_id=window:bob" "$(cat "$TMP/rex.log")"
 
+    out="$(run "$sh" "$FX" 'bot bob' REX_BLOCK=block:me)"
+    check "$sh: bot bob succeeds in a pane with no REX_SESSION (Rex 1.0)" "rc=0" "$out"
+    contains "$sh: with no REX_SESSION, the pane's session is viewed through its block" \
+        "api call session.view -s block:me" "$(cat "$TMP/rex.log")"
+    contains "$sh: with no REX_SESSION, the app that owns the calling pane is switched" \
+        "-C client:mbp do session.select session_id=$SID window_id=window:bob" "$(cat "$TMP/rex.log")"
+
     out="$(run "$sh" "$FX" 'bot bob' REX_SESSION=session:desk REX_BLOCK=block:unowned)"
     contains "$sh: an unowned pane falls back to the only connected app (a lost one doesn't count)" \
         "-C client:studio do session.select session_id=$SID window_id=window:bob" "$(cat "$TMP/rex.log")"

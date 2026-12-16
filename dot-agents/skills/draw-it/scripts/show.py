@@ -181,7 +181,7 @@ def _claim_size(host: terminal_host.Host, pane: str, ratio: int, split: str) -> 
 def show(image: Path, ratio: int, split: str) -> tuple[int, dict]:
     host = terminal_host.detect()
     if host is None:
-        return 1, {"ok": False, "error": "not in a Rex pane (REX_BLOCK and REX_SESSION are unset)",
+        return 1, {"ok": False, "error": "not in a Rex pane (REX_BLOCK is unset)",
                    "image": str(image)}
     try:
         png_size(image)
