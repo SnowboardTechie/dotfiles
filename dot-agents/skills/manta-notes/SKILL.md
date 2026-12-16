@@ -10,9 +10,12 @@ description: >
 # Manta notes
 
 Bryan keeps daily handwritten work and personal notes on his Supernote Manta as
-monthly `.note` notebooks (one page per day, `8 mm` dot grid with top
-checkboxes and free-form notes below), plus book/learning notebooks. macOS
-**Supernote Partner** mirrors those files locally on Studio via Supernote Cloud.
+monthly rolling `.note` notebooks (`Work Daily.note` and `Personal Daily.note`
+while active, renamed to `YYYY-MM.note`, `YYYY-MM Work.note`, or
+`YYYY-MM Personal.note` at month-end — one page per day on `8 mm` dot grid with
+top checkboxes and free-form notes below), plus book/learning notebooks. macOS
+**Supernote Partner** mirrors those under `~/Documents/Supernote Sync` (or the
+legacy Partner container) via Supernote Cloud.
 
 Run the Studio CLI (needs Studio access; no running bridge server required):
 
@@ -20,15 +23,18 @@ Run the Studio CLI (needs Studio access; no running bridge server required):
 
 ## 1. Read today's or recent daily pages
 
-    ... notes read --area work              # latest 01-Work/Daily/YYYY/YYYY-MM.note
+    ... notes read --area work              # active Work Daily.note, else newest YYYY-MM*.note
     ... notes read --area work --recent 3   # last 3 pages (today + recent days)
-    ... notes read --area personal --recent 2  # latest 03-Personal/Daily/YYYY/YYYY-MM.note
+    ... notes read --area personal --recent 2  # active Personal Daily.note, else newest YYYY-MM*.note
     ... notes read --area work --month 2026-12 --page 4
 
-- When monthly `01-Work/Daily/YYYY/YYYY-MM.note` or
-  `03-Personal/Daily/YYYY/YYYY-MM.note` files do not exist yet, `notes read`
-  falls back automatically to `01-Work/Work Log.note` or
-  `03-Personal/Personal.note` (`"fallback": true` in JSON output).
+- Active rolling notebooks (`01-Work/Daily/YYYY/Work Daily.note`,
+  `03-Personal/Daily/YYYY/Personal Daily.note`, or `Daily/<Area> Daily.note`)
+  resolve automatically for current `--area` reads; `--month YYYY-MM` targets
+  archived monthly notebooks (`YYYY-MM.note`, `YYYY-MM Work.note`,
+  `YYYY-MM Personal.note`). When neither exists, `notes read` falls back
+  automatically to `01-Work/Work Log.note` or `03-Personal/Personal.note`
+  (`"fallback": true` in JSON output).
 
 ## 2. List and read any notebook
 
