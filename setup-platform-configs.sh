@@ -165,6 +165,12 @@ else
     echo "  Skipped (no ~/.gemini directory on $PLATFORM)"
 fi
 
+# Antigravity CLI settings (merges managed preferences and deny guardrails into
+# machine-local ~/.gemini/antigravity-cli/settings.json, preserving local state).
+echo ""
+"$REPO_ROOT/scripts/reconcile-antigravity-settings.sh" --apply || \
+    echo "  (Antigravity CLI settings incomplete; resolve the reported problem and re-run)"
+
 # Agent skills — the skill pool in dot-agents/skills, curated per harness.
 # Curation arrays and ownership logic live in scripts/reconcile-agent-skills.sh.
 echo ""

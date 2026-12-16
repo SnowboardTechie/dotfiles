@@ -83,6 +83,7 @@ RECONCILERS=(
     "$SCRIPT_DIR/reconcile-pi-claude-code.sh"
     "$SCRIPT_DIR/reconcile-pi-packages.sh"
     "$SCRIPT_DIR/reconcile-mattpocock-skills.sh"
+    "$SCRIPT_DIR/reconcile-antigravity-settings.sh"
     "$SCRIPT_DIR/retire-agent-memory.py"
     # Last: it exits 1 on a file it will not replace, which stops this loop.
     "$SCRIPT_DIR/reconcile-agent-commands.sh"
@@ -111,7 +112,9 @@ Ownership summary:
   extra usage), keeps a checkout of Matt Pocock's skills at the pinned
   commit under ~/.local/share/mattpocock-skills, lists its promoted skill
   directories in Pi's settings and links each promoted skill into
-  ~/.claude/skills and ~/.config/opencode/skills, links the repository's agent commands
+  ~/.claude/skills and ~/.config/opencode/skills, merges managed Antigravity CLI
+  settings and deny guardrails into ~/.gemini/antigravity-cli/settings.json
+  (preserving local state), links the repository's agent commands
   (forgejo-map) into ~/.local/bin, and removes only the
   retired Hindsight / context-mode / claude-mem entries from Claude, Pi, and
   OpenCode JSON settings (native memory and data untouched) — nothing else.
