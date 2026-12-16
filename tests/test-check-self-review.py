@@ -19,7 +19,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 VERIFIER = ROOT / "dot-agents" / "skills" / "pr-self-review" / "scripts" / "check_self_review.py"
-COLD_MODELS = {"opus": "claude-code/claude-opus-5-5", "neon": "google-ai-ultra/gemini-4-neon"}
+REPO_CONFIG = ROOT / "dot-agents" / "agent-config.json"
+# Report `model` values that satisfy the repository config's `model_match` (claude-opus, gemini-4-neon).
+COLD_MODELS = {"opus": "claude-code/claude-opus-5-5", "neon": "gemini-4-neon-high"}
 
 
 class CheckSelfReviewTests(unittest.TestCase):
@@ -31,7 +33,8 @@ class CheckSelfReviewTests(unittest.TestCase):
         self.state = self.directory / "state"
         self.repo.mkdir()
         self.state.mkdir()
-        self.env = dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
+        self.env = {k: v for k, v in os.environ.items() if k != "AGENT_CONFIG_PATH"}
+        self.env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
         self.git("init", "-b", "main")
         (self.repo / "a.txt").write_text("one\n")
         self.commit("Base")
@@ -131,7 +134,7 @@ class CheckSelfReviewTests(unittest.TestCase):
                           overrides: dict[str, str] | None = None, divergence: str = "Divergence: none\n") -> None:
         extra = (
             f"reviewer: {reviewer if reviewer_field is None else reviewer_field}\n"
-            f"model: {COLD_MODELS[reviewer] if model is None else model}\n"
+            f"model: {COLD_MODELS.get(reviewer, '') if model is None else model}\n"
             "mode: self-review\n"
         )
         fm = self.artifact_frontmatter(reviewed_paths, inline=inline, overrides=overrides, extra=extra)
@@ -259,6 +262,46 @@ class CheckSelfReviewTests(unittest.TestCase):
         self.write_cold_report("neon", model="Google-AI-Ultra/Gemini-4-Neon")
         code, report = self.run_verifier()
         self.assertEqual(code, 0, report)
+
+    def test_pi_route_neon_model_still_matches(self) -> None:
+        self.write_cold_report("neon", model="google-ai-ultra/gemini-4-neon")
+        code, report = self.run_verifier()
+        self.assertEqual(code, 0, report)
+
+    def write_config(self, reviewers: dict[str, dict[str, object]]) -> Path:
+        config = json.loads(REPO_CONFIG.read_text(encoding="utf-8"))
+        config["roles"]["reviewers"] = reviewers
+        path = self.directory / "agent-config.json"
+        path.write_text(json.dumps(config))
+        self.env["AGENT_CONFIG_PATH"] = str(path)
+        return path
+
+    def test_model_match_comes_from_agent_config(self) -> None:
+        base = json.loads(REPO_CONFIG.read_text(encoding="utf-8"))["roles"]["reviewers"]
+        self.write_config({**base, "neon": {**base["neon"], "model_match": "gemini-5-flare"}})
+        self.assert_fails("review-neon.md model is 'gemini-4-neon-high', which is not a gemini-5-flare model")
+        self.write_cold_report("neon", model="Gemini-5-Flare-High")
+        code, report = self.run_verifier()
+        self.assertEqual(code, 0, report)
+
+    def test_reviewer_set_comes_from_agent_config(self) -> None:
+        base = json.loads(REPO_CONFIG.read_text(encoding="utf-8"))["roles"]["reviewers"]
+        self.write_config({**base, "flare": {**base["neon"], "model_match": "gemini-5-flare"}})
+        self.assert_fails("review-flare.md is missing.")
+        self.write_cold_report("flare", model="gemini-5-flare-high")
+        code, report = self.run_verifier()
+        self.assertEqual(code, 0, report)
+
+    def test_missing_or_malformed_agent_config_fails_closed(self) -> None:
+        for label, text in (("missing", None), ("not json", "{nope"), ("no reviewers", "reviewers")):
+            with self.subTest(case=label):
+                path = self.directory / f"config-{label.replace(' ', '-')}.json"
+                if text == "reviewers":
+                    path = self.write_config({})
+                elif text is not None:
+                    path.write_text(text)
+                self.env["AGENT_CONFIG_PATH"] = str(path)
+                self.assert_fails("Could not read the cold reviewers from the agent config")
 
     def test_cold_reviewer_without_final_divergence_fails(self) -> None:
         cases = {

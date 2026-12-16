@@ -58,8 +58,9 @@ draft's state and the older drafts.
 ## 2. Re-review before rewording
 
 Run `teammate-pr-review` steps 1 to 3 against the current head first, on the draft path and the `--no-draft` path
-alike: two cold blind sessions, `opus` (`claude-code/claude-opus-5-5`) and `neon` (`google-ai-ultra/gemini-4-neon`),
-both at `high` thinking through `dual_review_runner.py`, each in its own Worktrunk worktree at the head. Neither
+alike: two cold blind sessions, `opus` and `neon`, with the harness, model and thinking `dot-agents/agent-config.json`
+gives them (today `claude-code/claude-opus-5-5` on Pi and `gemini-4-neon-high` on the Antigravity CLI, each on its configured
+`surface`, a visible Rex pane or headless), through `dual_review_runner.py`, each in its own Worktrunk worktree at the head. Neither
 reviewer's prompt names, quotes or links any pre-review draft (this head's or an older one), so the bot cannot anchor
 them. No silent downgrade: a failed route stops the review and is reported.
 

@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
 """Tests for pr-self-review's dual_review_runner.py and its blind review prompt.
 
-Fake `rex`, `pi` and `claude-usage.sh` binaries in a throwaway directory stand in
-for the live Rex server, Pi and the Claude plan, so nothing touches real Rex,
-the network or the real `$HOME`. The caller pane has only `REX_BLOCK`, as Rex
-0.1.0-preview.23+ sets it (no `REX_SESSION`).
+Fake `rex`, `pi`, `agy` and `claude-usage.sh` binaries in a throwaway directory
+stand in for the live Rex server, Pi, the Antigravity CLI and the Claude plan, so
+nothing touches real Rex, the network or the real `$HOME`. The caller pane has
+only `REX_BLOCK`, as Rex 0.1.0-preview.23+ sets it (no `REX_SESSION`).
+
+Reviewers come from an agent config named by `AGENT_CONFIG_PATH`. The Pi tests use
+one where both reviewers are Pi on Rex (the shape before `neon` moved to `agy`), so
+the Pi surfaces stay covered; the `agy` tests use the repository's own config.
 
 Run: python3 tests/test-dual-review-runner.py
 """
@@ -17,9 +21,14 @@ import re
 import subprocess
 import sys
 import tempfile
+import argparse
+import contextlib
+import importlib.util
+import io
 import textwrap
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SKILL = REPO_ROOT / "dot-agents" / "skills" / "pr-self-review"
@@ -31,6 +40,30 @@ CALLER_BLOCK = "block:caller"
 CALLER_TAB = "Dual Review"
 OPUS_MODEL = "claude-code/claude-opus-5-5"
 NEON_MODEL = "google-ai-ultra/gemini-4-neon"
+AGY_NEON_MODEL = "gemini-4-neon-high"
+REPO_CONFIG = REPO_ROOT / "dot-agents" / "agent-config.json"
+CONVERSATION = "11111111-2222-3333-4444-555555555555"
+
+
+def safe_path_dirs(path: str) -> list[str]:
+    """PATH entries with no `agy` in them, so no test can ever run the real Antigravity CLI.
+
+    The runner looks for agy at AGY_BIN, then PATH, then ~/.local/bin/agy. Every test sets AGY_BIN to the fake
+    (or to an explicit missing path), HOME is a throwaway directory, and this drops any real agy from PATH.
+    """
+    return [d for d in path.split(os.pathsep) if d and not (Path(d) / "agy").exists()]
+
+
+def pi_config() -> dict:
+    """The repository config with both reviewers as Pi on Rex, to keep the Pi paths under test."""
+    config = json.loads(REPO_CONFIG.read_text(encoding="utf-8"))
+    config["roles"]["reviewers"] = {
+        "opus": {"harness": "pi", "surface": "rex", "model": OPUS_MODEL, "thinking": "high",
+                 "model_match": "claude-opus", "requires_claude_capacity": True},
+        "neon": {"harness": "pi", "surface": "rex", "model": NEON_MODEL, "thinking": "high",
+                 "model_match": "gemini-4-neon", "requires_claude_capacity": False},
+    }
+    return config
 
 # State: {"windows": [{"window_id", "label", "blocks": [{"block_id", "label", "rect": [x, y, w, h]}]}], ...}
 FAKE_REX = textwrap.dedent(
@@ -65,7 +98,12 @@ FAKE_REX = textwrap.dedent(
         return {"split": {"before": layout(bs[:1]), "after": layout(bs[1:])}}
 
     def transcript(cmd):
-        if not state.get("create_transcript_on_launch"):
+        if state.get("exec_on_launch") and "sh" in cmd:  # agy on Rex: run it as the pane would
+            import subprocess
+            subprocess.run(cmd, cwd=args[args.index("-c") + 1], check=False,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            return
+        if not state.get("create_transcript_on_launch") or "--session-id" not in cmd:
             return
         sid = cmd[cmd.index("--session-id") + 1]
         tdir = Path(os.environ["PI_AGENT_DIR"]) / "sessions" / "--work--"
@@ -171,6 +209,67 @@ FAKE_PI = textwrap.dedent(
     """
 )
 
+# `agy usage` prints quota rows; `agy -p` prints stream-json, writes the Antigravity transcript and the report.
+FAKE_AGY = textwrap.dedent(
+    """\
+    #!/usr/bin/env python3
+    import json, os, sys, time
+    from pathlib import Path
+
+    args = sys.argv[1:]
+    if args[:1] == ["usage"]:
+        if os.environ.get("FAKE_AGY_USAGE_EXIT"):
+            print("offline", file=sys.stderr)
+            sys.exit(int(os.environ["FAKE_AGY_USAGE_EXIT"]))
+        print(os.environ.get("FAKE_AGY_USAGE", "Gemini Models\\tWeekly Limit Remaining\\t98%\\t2026-12-23T20:34:02Z\\n"
+                             "Gemini Models\\tFive Hour Limit Remaining\\t95%\\t2026-12-17T01:05:02Z\\n"
+                             "Claude and GPT models\\tWeekly Limit Remaining\\t50%\\t2026-12-18T17:22:28Z"))
+        sys.exit(0)
+
+    Path(os.environ["FAKE_AGY_LOG"]).write_text(json.dumps({
+        "args": args,
+        "cwd": os.getcwd(),
+        "env": {k: os.environ.get(k) for k in ("AGENT_HOOKS_DISABLE", "PI_REX_NO_RENAME", "ANTIGRAVITY_APP_DATA_DIR")},
+    }))
+    if "-i" in args:
+        import uuid
+        prompt = args[args.index("-i") + 1]
+        model = os.environ.get("FAKE_AGY_MODEL") or args[args.index("--model") + 1]
+        logs = Path(os.environ["ANTIGRAVITY_APP_DATA_DIR"]) / "brain" / str(uuid.uuid4()) / ".system_generated" / "logs"
+        logs.mkdir(parents=True, exist_ok=True)
+        steps = [{"step_index": 0, "type": "USER_INPUT", "content": prompt},
+                 {"step_index": 1, "type": "PLANNER_RESPONSE", "model": model,
+                  "tool_calls": [{"name": "view_file", "args": {}}]}]
+        (logs / "transcript_full.jsonl").write_text("".join(json.dumps(s) + "\\n" for s in steps))
+        # transcript.jsonl truncates long fields, as the real CLI does
+        short = [dict(steps[0], content=prompt[:10], truncated_fields=["content"]), steps[1]]
+        (logs / "transcript.jsonl").write_text("".join(json.dumps(s) + "\\n" for s in short))
+        sys.exit(0)
+    cid = os.environ.get("FAKE_AGY_CONVERSATION", "CONVERSATION")
+    model = os.environ.get("FAKE_AGY_MODEL") or args[args.index("--model") + 1]
+    print(json.dumps({"event": "init", "conversation_id": cid, "init": {"cwd": os.getcwd()}}))
+    print("not json")
+    if not os.environ.get("FAKE_AGY_NO_TRANSCRIPT"):
+        tdir = Path(os.environ["ANTIGRAVITY_APP_DATA_DIR"]) / "brain" / cid / ".system_generated" / "logs"
+        tdir.mkdir(parents=True, exist_ok=True)
+        steps = [{"step_index": 0, "source": "USER", "type": "USER_INPUT"}]
+        if not os.environ.get("FAKE_AGY_NO_PLANNER"):
+            steps.append({"step_index": 1, "source": "MODEL", "type": "PLANNER_RESPONSE", "model": model})
+        (tdir / "transcript.jsonl").write_text("".join(json.dumps(s) + "\\n" for s in steps))
+    if os.environ.get("FAKE_AGY_SLEEP"):
+        time.sleep(float(os.environ["FAKE_AGY_SLEEP"]))
+    report = os.environ.get("FAKE_AGY_REPORT")
+    if report:
+        Path(report).write_text(os.environ.get("FAKE_AGY_REPORT_TEXT", "# Review\\n\\n## Divergence\\n\\nDivergence: none\\n"))
+    usage = {"input_tokens": 100, "output_tokens": 20, "total_tokens": 120}
+    if not os.environ.get("FAKE_AGY_NO_RESULT"):
+        print(json.dumps({"event": "result", "result": {
+            "conversation_id": cid, "status": os.environ.get("FAKE_AGY_STATUS", "SUCCESS"), "response": "done",
+            "duration_seconds": 3.5, "num_turns": 4, "usage": usage}}))
+    sys.exit(int(os.environ.get("FAKE_AGY_EXIT", "0")))
+    """
+).replace("CONVERSATION", CONVERSATION)
+
 FAKE_USAGE = textwrap.dedent(
     """\
     #!/usr/bin/env bash
@@ -192,6 +291,11 @@ class RunnerTestCase(unittest.TestCase):
         self.rex = self.write_exec("rex", FAKE_REX)
         self.pi = self.write_exec("pi", FAKE_PI)
         self.usage = self.write_exec("claude-usage.sh", FAKE_USAGE)
+        self.agy = self.write_exec("agy", FAKE_AGY)
+        self.agy_log = self.dir / "agy-log.json"
+        self.app_data = self.dir / "antigravity-cli"
+        self.config_file = self.dir / "agent-config.json"
+        self.config_file.write_text(json.dumps(pi_config()))
         self.state_file = self.dir / "rex-state.json"
         self.rex_log = self.dir / "rex-log.jsonl"
         self.usage_log = self.dir / "usage.log"
@@ -210,9 +314,10 @@ class RunnerTestCase(unittest.TestCase):
             "create_transcript_on_launch": True,
         })
         env = {k: v for k, v in os.environ.items()
-               if not k.startswith(("REX_", "PI_", "DUAL_REVIEW_", "CLAUDE_", "FAKE_"))}
+               if not k.startswith(("REX_", "PI_", "DUAL_REVIEW_", "CLAUDE_", "FAKE_", "AGY_", "AGENT_",
+                                    "ANTIGRAVITY_"))}
         env.update({
-            "PATH": f"{self.bin}{os.pathsep}{env.get('PATH', '')}",
+            "PATH": os.pathsep.join([str(self.bin), *safe_path_dirs(env.get("PATH", ""))]),
             "HOME": str(self.dir / "home"),
             "TMPDIR": str(self.dir),
             "REX_BIN": str(self.rex),
@@ -225,6 +330,10 @@ class RunnerTestCase(unittest.TestCase):
             "FAKE_REX_LOG": str(self.rex_log),
             "FAKE_USAGE_LOG": str(self.usage_log),
             "FAKE_PI_LOG": str(self.pi_log),
+            "AGY_BIN": str(self.agy),
+            "FAKE_AGY_LOG": str(self.agy_log),
+            "ANTIGRAVITY_APP_DATA_DIR": str(self.app_data),
+            "AGENT_CONFIG_PATH": str(self.config_file),
             "CLAUDE_CONFIG_DIR": str(self.dir / "wrong-claude"),
             "PI_CLAUDE_CODE_CONFIG_DIR": str(self.dir / "wrong-claude"),
         })
@@ -250,9 +359,15 @@ class RunnerTestCase(unittest.TestCase):
         return [json.loads(line) for line in self.rex_log.read_text().splitlines() if line.strip()]
 
     def run_runner(self, *args: str, env: dict | None = None) -> tuple[int, dict]:
+        run_env = {**self.env, **(env or {})}
+        # Never let a test reach the real agy: AGY_BIN must name the fake or a path under this test's directory.
+        self.assertTrue(run_env.get("AGY_BIN", "").startswith(str(self.dir)), "AGY_BIN must be a test path")
+        self.assertTrue(run_env["HOME"].startswith(str(self.dir)))
+        self.assertFalse(any((Path(d) / "agy").exists() for d in run_env["PATH"].split(os.pathsep)
+                             if d and d != str(self.bin)), "a real agy is on the test PATH")
         result = subprocess.run(
             [sys.executable, "-I", str(RUNNER), *args],
-            env={**self.env, **(env or {})}, capture_output=True, text=True, timeout=60,
+            env=run_env, capture_output=True, text=True, timeout=60,
         )
         self.assertEqual(result.stderr, "", "errors belong in the JSON, not a traceback")
         return result.returncode, json.loads(result.stdout)
@@ -735,6 +850,664 @@ class LifecycleTests(RunnerTestCase):
             self.assertFalse(out["ok"])
 
 
+class ConfigTests(RunnerTestCase):
+    def test_reviewers_and_choices_come_from_agent_config_path(self) -> None:
+        config = pi_config()
+        config["roles"]["reviewers"]["extra"] = dict(config["roles"]["reviewers"]["neon"], model="x/extra-model")
+        self.config_file.write_text(json.dumps(config))
+        code, out = self.run_runner("doctor", "--headless")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(sorted(out["reviewers"]), ["extra", "neon", "opus"])
+        self.assertEqual(out["config"], str(self.config_file))
+        code, out = self.launch("extra", "--dry-run")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out["model"], "x/extra-model")
+
+    def test_unknown_reviewer_is_rejected_by_the_parser(self) -> None:
+        result = subprocess.run(
+            [sys.executable, "-I", str(RUNNER), "launch", "--reviewer", "ghost", "--worktree", "w",
+             "--prompt-file", "p", "--report-file", "r", "--identity-file", "i", "--name", "n"],
+            env=self.env, capture_output=True, text=True, timeout=60)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("invalid choice", result.stderr)
+
+    def test_missing_or_malformed_config_fails_closed(self) -> None:
+        cases = {
+            "missing": None,
+            "not json": "{nope",
+            "no reviewers": json.dumps({**pi_config(), "roles": {**pi_config()["roles"], "reviewers": {}}}),
+            "bad harness": json.dumps({**pi_config(), "roles": {**pi_config()["roles"], "reviewers": {
+                "neon": {**pi_config()["roles"]["reviewers"]["neon"], "harness": "nope"}}}}),
+        }
+        for label, text in cases.items():
+            with self.subTest(case=label):
+                path = self.dir / f"config-{label.replace(' ', '-')}.json"
+                if text is not None:
+                    path.write_text(text)
+                env = {"AGENT_CONFIG_PATH": str(path)}
+                code, out = self.run_runner("doctor", "--headless", env=env)
+                self.assertEqual(code, 1, out)
+                self.assertFalse(out["ok"])
+                self.assertIn("agent config", out["error"])
+                code, out = self.launch("neon", "--dry-run", env=env)
+                self.assertEqual(code, 1, out)
+                self.assertIn("agent config", out["error"])
+        self.assertFalse(self.pi_log.exists())
+        self.assertFalse(self.agy_log.exists())
+
+
+class AgyTestCase(RunnerTestCase):
+    """The repository's own agent-config.json: `neon` is agy, headless."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.env["AGENT_CONFIG_PATH"] = str(REPO_CONFIG)
+        self.env.pop("REX_BLOCK")
+        self.report = self.state_dir / "review-neon.md"
+        self.identity_file = self.state_dir / "neon-identity.json"
+        self.prompt = self.state_dir / "neon-review-prompt.md"
+        self.prompt.write_text("# Independent Blind PR Review\n\nReview it.\n")
+
+    def neon(self, *extra: str, env: dict | None = None) -> tuple[int, dict]:
+        return self.launch("neon", *extra, env={"FAKE_AGY_REPORT": str(self.report), **(env or {})})
+
+    def transcript(self) -> Path:
+        return self.app_data / "brain" / CONVERSATION / ".system_generated" / "logs" / "transcript.jsonl"
+
+
+class AgyLaunchTests(AgyTestCase):
+    def test_repository_config_names_neon_as_headless_agy(self) -> None:
+        reviewers = json.loads(REPO_CONFIG.read_text())["roles"]["reviewers"]
+        self.assertEqual(reviewers["neon"]["harness"], "agy")
+        self.assertEqual(reviewers["neon"]["surface"], "headless")
+
+    def test_dry_run_plans_without_running_agy_or_writing_state(self) -> None:
+        code, out = self.neon("--dry-run")
+        self.assertEqual(code, 0, out)
+        self.assertTrue(out["dry_run"])
+        self.assertFalse(out["launched"])
+        self.assertEqual(out["surface"], "headless")
+        self.assertEqual(out["harness"], "agy")
+        self.assertEqual(out["model"], AGY_NEON_MODEL)
+        self.assertEqual(out["mode"], "auto")
+        cmd = out["command"]
+        self.assertEqual(cmd[:2], [str(self.agy), "-p"])
+        self.assertEqual(cmd[2], f"<contents of {self.prompt}>")
+        self.assertEqual(cmd[cmd.index("--model") + 1], AGY_NEON_MODEL)
+        self.assertEqual(cmd[cmd.index("--mode") + 1], "auto")
+        self.assertEqual(cmd[cmd.index("--output-format") + 1], "stream-json")
+        self.assertEqual(cmd[cmd.index("--add-dir") + 1], str(self.state_dir))
+        self.assertEqual(cmd[cmd.index("--print-timeout") + 1], "3600s")
+        self.assertEqual(cmd[cmd.index("--effort") + 1], "high")
+        self.assertEqual(out["env"], {"AGENT_HOOKS_DISABLE": "1", "PI_REX_NO_RENAME": "1"})
+        self.assertTrue(out["capacity"]["skipped"])
+        self.assertFalse(self.agy_log.exists())
+        self.assertFalse(self.identity_file.exists())
+        self.assertFalse(self.usage_log.exists())
+        self.assertEqual(self.rex_calls(), [])
+
+    def test_success_checks_result_provenance_and_report(self) -> None:
+        code, out = self.neon("--timeout", "120")
+        self.assertEqual(code, 0, out)
+        self.assertTrue(out["ok"], out)
+        self.assertEqual(out["problems"], [])
+        self.assertEqual(self.rex_calls(), [])
+        self.assertFalse(self.usage_log.exists(), "neon never runs the Claude capacity check")
+
+        agy = json.loads(self.agy_log.read_text())
+        args = agy["args"]
+        self.assertEqual(args[:2], ["-p", "# Independent Blind PR Review\n\nReview it.\n"])
+        self.assertEqual(args[args.index("--model") + 1], AGY_NEON_MODEL)
+        self.assertEqual(args[args.index("--mode") + 1], "auto")
+        self.assertEqual(args[args.index("--output-format") + 1], "stream-json")
+        self.assertEqual(args[args.index("--add-dir") + 1], str(self.state_dir))
+        self.assertEqual(args[args.index("--print-timeout") + 1], "120s")
+        self.assertEqual(agy["cwd"], str(self.worktree))
+        self.assertEqual(agy["env"], {"AGENT_HOOKS_DISABLE": "1", "PI_REX_NO_RENAME": "1",
+                                      "ANTIGRAVITY_APP_DATA_DIR": str(self.app_data)})
+
+        identity = json.loads(self.identity_file.read_text())
+        for key, value in {"schema_version": 1, "surface": "headless", "harness": "agy", "reviewer": "neon",
+                           "name": "pr-12-neon", "model": AGY_NEON_MODEL, "thinking": "high", "mode": "auto",
+                           "conversation_id": CONVERSATION, "transcript": str(self.transcript()),
+                           "worktree": str(self.worktree), "prompt_file": str(self.prompt),
+                           "report_file": str(self.report), "duration_seconds": 3.5, "num_turns": 4,
+                           "status": "SUCCESS", "closed": True}.items():
+            with self.subTest(key=key):
+                self.assertEqual(identity[key], value)
+        self.assertEqual(identity["usage"]["total_tokens"], 120)
+        self.assertTrue(identity["launched_at"])
+        self.assertTrue(identity["provenance"]["ok"])
+        self.assertEqual(identity["provenance"]["seen"], [AGY_NEON_MODEL])
+        events = Path(identity["events_file"])
+        self.assertEqual(events, self.state_dir / "neon-identity.events.jsonl")
+        self.assertIn('"event": "result"', events.read_text())
+        self.assertEqual(out["identity_file"], str(self.identity_file))
+        self.assertEqual(out["conversation_id"], CONVERSATION)
+
+    def test_missing_or_failed_result_fails(self) -> None:
+        for label, env, phrase in (
+            ("no result", {"FAKE_AGY_NO_RESULT": "1"}, "no final result event"),
+            ("not success", {"FAKE_AGY_STATUS": "ERROR"}, "'ERROR', not 'SUCCESS'"),
+            ("nonzero exit", {"FAKE_AGY_EXIT": "3"}, "agy exited 3"),
+        ):
+            with self.subTest(case=label):
+                code, out = self.neon("--force", env=env)
+                self.assertEqual(code, 1, out)
+                self.assertFalse(out["ok"])
+                self.assertTrue(any(phrase in p for p in out["problems"]), out["problems"])
+                self.assertTrue(json.loads(self.identity_file.read_text())["closed"])
+
+    def test_wrong_or_missing_planner_model_fails_closed(self) -> None:
+        for label, env, phrase in (
+            ("wrong model", {"FAKE_AGY_MODEL": "gemini-4-hydrogen-low"}, "other than gemini-4-neon"),
+            ("no planner step", {"FAKE_AGY_NO_PLANNER": "1"}, "no PLANNER_RESPONSE"),
+            ("no transcript", {"FAKE_AGY_NO_TRANSCRIPT": "1"}, "transcript unreadable"),
+        ):
+            with self.subTest(case=label):
+                for f in self.app_data.glob("brain/*/.system_generated/logs/transcript.jsonl"):
+                    f.unlink()
+                code, out = self.neon("--force", env=env)
+                self.assertEqual(code, 1, out)
+                self.assertFalse(out["provenance"]["ok"])
+                self.assertTrue(any(phrase in p for p in out["problems"]), out["problems"])
+
+    def test_report_without_divergence_or_empty_fails(self) -> None:
+        code, out = self.neon(env={"FAKE_AGY_REPORT_TEXT": "# Review\n\n## Verdict\n\nFine.\n"})
+        self.assertEqual(code, 1, out)
+        self.assertFalse(out["report_ready"])
+        self.assertTrue(any("Divergence" in p for p in out["problems"]), out["problems"])
+        code, out = self.neon("--force", env={"FAKE_AGY_REPORT_TEXT": ""})
+        self.assertEqual(code, 1, out)
+        self.assertFalse(out["report_ready"])
+        code, out = self.launch("neon", "--force")  # agy wrote no report at all
+        self.assertEqual(code, 1, out)
+        self.assertFalse(out["report_ready"])
+
+    def test_missing_agy_fails_cleanly(self) -> None:
+        code, out = self.neon(env={"AGY_BIN": str(self.dir / "no-agy")})
+        self.assertEqual(code, 1, out)
+        self.assertIn("AGY_BIN is not an executable file", out["error"])
+
+    def test_opus_stays_on_pi_rex_under_the_repository_config(self) -> None:
+        code, out = self.launch("opus", "--dry-run", env={"REX_BLOCK": CALLER_BLOCK})
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out["surface"], "rex")
+        self.assertEqual(out["harness"], "pi")
+        self.assertEqual(out["model"], OPUS_MODEL)
+
+
+class AgyRexTests(AgyTestCase):
+    """`neon` as `agy` on `rex`: a visible pane beside Opus, with the same placement, naming and lifecycle."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        config = json.loads(REPO_CONFIG.read_text())
+        config["roles"]["reviewers"]["neon"]["surface"] = "rex"
+        self.config_file.write_text(json.dumps(config))
+        self.env["AGENT_CONFIG_PATH"] = str(self.config_file)
+        self.env["REX_BLOCK"] = CALLER_BLOCK
+        state = self.state()
+        state["exec_on_launch"] = True
+        self.save_state(state)
+        # The prompt names its report, as the rendered blind review prompt does.
+        self.prompt.write_text(f"# Independent Blind PR Review\n\n- **Report (write ONLY this file):** `{self.report}`\n"
+                               "It's a \"quoted\" $HOME `tick` prompt.\n")
+
+    def conversations(self) -> list[Path]:
+        brain = self.app_data / "brain"
+        return sorted(p for p in brain.iterdir()) if brain.is_dir() else []
+
+    def launched(self) -> dict:
+        code, out = self.neon()
+        self.assertEqual(code, 0, out)
+        return out
+
+    def test_dry_run_plans_the_pane_without_opening_it(self) -> None:
+        code, out = self.neon("--dry-run")
+        self.assertEqual(code, 0, out)
+        self.assertTrue(out["dry_run"])
+        self.assertEqual(out["surface"], "rex")
+        self.assertEqual(out["harness"], "agy")
+        self.assertEqual(out["placement"]["action"], "new")
+        cmd = out["command"]
+        self.assertEqual(cmd[1:3], ["window", "new"])
+        self.assertEqual(cmd[cmd.index("-s") + 2], f"{CALLER_TAB} Background Agents")
+        for flag in ("--focus=false", "--keep-open"):
+            self.assertIn(flag, cmd)
+        agent = self.agent_cmd(cmd)
+        self.assertEqual(agent[:3], ["env", "AGENT_HOOKS_DISABLE=1", "PI_REX_NO_RENAME=1"])
+        self.assertIn(f"ANTIGRAVITY_APP_DATA_DIR={self.app_data}", agent)
+        script = agent[agent.index("sh") + 2]
+        self.assertTrue(script.startswith('exec "$1" '), script)
+        self.assertIn('$(command cat "$', script)
+        self.assertIn("--dangerously-skip-permissions", script)
+        self.assertIn('--effort "$4"', script)
+        self.assertEqual(agent[agent.index("sh") + 3:], ["_", str(self.agy), AGY_NEON_MODEL, "auto", "high",
+                                                         str(self.state_dir), str(self.prompt)])
+        self.assertFalse(any(c[:2] == ["window", "new"] for c in self.rex_calls()))
+        self.assertFalse(self.agy_log.exists())
+        self.assertFalse(self.identity_file.exists())
+
+    def test_launch_opens_agy_in_the_background_agents_tab_and_finds_its_conversation(self) -> None:
+        old = self.app_data / "brain" / "pre-existing" / ".system_generated" / "logs"
+        old.mkdir(parents=True)
+        (old / "transcript.jsonl").write_text(json.dumps({"type": "USER_INPUT", "content": str(self.report)}) + "\n")
+        out = self.launched()
+
+        new = next(c for c in self.rex_calls() if c[:2] == ["window", "new"])
+        self.assertEqual(new[new.index("-c") + 1], str(self.worktree))
+        self.assertIn(["block", "rename", "-s", SESSION, "block:tab-2", "pr-12-neon"], self.rex_calls())
+
+        agy = json.loads(self.agy_log.read_text())
+        self.assertEqual(agy["args"][:6], ["--model", AGY_NEON_MODEL, "--mode", "auto", "--effort", "high"])
+        self.assertIn("--dangerously-skip-permissions", agy["args"])
+        self.assertEqual(agy["args"][agy["args"].index("--add-dir") + 1], str(self.state_dir))
+        self.assertEqual(agy["args"][agy["args"].index("-i") + 1], self.prompt.read_text().rstrip("\n"),
+                         "the prompt reaches agy verbatim, quotes, $ and backticks included")
+        self.assertEqual(agy["cwd"], str(self.worktree))
+        self.assertEqual(agy["env"], {"AGENT_HOOKS_DISABLE": "1", "PI_REX_NO_RENAME": "1",
+                                      "ANTIGRAVITY_APP_DATA_DIR": str(self.app_data)})
+
+        identity = json.loads(self.identity_file.read_text())
+        self.assertNotEqual(identity["conversation_id"], "pre-existing")
+        transcript = self.app_data / "brain" / identity["conversation_id"] / ".system_generated" / "logs" / "transcript.jsonl"
+        for key, value in {"schema_version": 1, "surface": "rex", "harness": "agy", "name": "pr-12-neon",
+                           "reviewer": "neon", "rex_session_id": SESSION, "rex_block_id": "block:tab-2",
+                           "rex_window_label": f"{CALLER_TAB} Background Agents", "caller_block_id": CALLER_BLOCK,
+                           "block_renamed": True, "model": AGY_NEON_MODEL, "thinking": "high", "mode": "auto",
+                           "model_match": "gemini-4-neon", "transcript": str(transcript),
+                           "worktree": str(self.worktree), "prompt_file": str(self.prompt),
+                           "report_file": str(self.report), "capacity_start_percent": None,
+                           "closed": False}.items():
+            with self.subTest(key=key):
+                self.assertEqual(identity[key], value)
+        self.assertTrue(identity["launched_at"])
+        self.assertEqual(identity["placement"]["action"], "new")
+        watch = {"label": "pr-12-neon", "transcript": str(transcript), "completion_report": str(self.report)}
+        self.assertEqual(identity["watch_background_agent"], watch)
+        self.assertEqual(out["watch_background_agent"], watch)
+        self.assertFalse(self.usage_log.exists(), "neon never runs the Claude capacity check")
+
+    def test_neon_splits_beside_opus(self) -> None:
+        self.prompt, neon_prompt = self.state_dir / "opus-review-prompt.md", self.prompt
+        self.prompt.write_text("# Independent Blind PR Review\n")
+        code, out = self.launch("opus")
+        self.assertEqual(code, 0, out)
+        self.prompt = neon_prompt
+        out = self.launched()
+        split = next(c for c in self.rex_calls() if c[:1] == ["split"])
+        self.assertEqual(split[split.index("-b") + 1], "block:tab-2")
+        self.assertEqual(split[split.index("--label") + 1], "pr-12-neon")
+        self.assertEqual(out["placement"]["action"], "split")
+        self.assertTrue(out["block_renamed"])
+
+    def test_status_working_settled_and_wrong_model(self) -> None:
+        self.launched()
+        path = str(self.identity_file)
+        code, out = self.run_runner("status", "--identity-file", path)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out["harness"], "agy")
+        self.assertEqual(out["state"], "working")
+        self.assertTrue(out["block_alive"])
+        self.assertTrue(out["provenance"]["ok"])
+
+        transcript = Path(json.loads(self.identity_file.read_text())["transcript"])
+        with transcript.open("a") as fh:
+            fh.write(json.dumps({"type": "PLANNER_RESPONSE", "model": AGY_NEON_MODEL}) + "\n")
+        code, out = self.run_runner("status", "--identity-file", path)
+        self.assertEqual(out["state"], "ended_no_report")
+        self.report.write_text("# R\n\n## Divergence\n\nDivergence: none\n")
+        code, out = self.run_runner("status", "--identity-file", path)
+        self.assertEqual(out["state"], "settled")
+        self.assertTrue(out["report_ready"])
+
+        with transcript.open("a") as fh:
+            fh.write(json.dumps({"type": "USER_INPUT", "content": "more"}) + "\n")
+        code, out = self.run_runner("status", "--identity-file", path)
+        self.assertEqual(out["state"], "unanswered")
+
+        with transcript.open("a") as fh:
+            fh.write(json.dumps({"type": "PLANNER_RESPONSE", "model": "gemini-4-hydrogen-low"}) + "\n")
+        code, out = self.run_runner("status", "--identity-file", path)
+        self.assertEqual(out["state"], "wrong_model")
+        self.assertFalse(out["provenance"]["ok"])
+
+    def test_status_never_settles_without_verified_provenance(self) -> None:
+        self.launched()
+        path = str(self.identity_file)
+        transcript = Path(json.loads(self.identity_file.read_text())["transcript"])
+        with transcript.open("a") as fh:
+            fh.write(json.dumps({"type": "PLANNER_RESPONSE", "model": AGY_NEON_MODEL}) + "\n")
+        self.report.write_text("# R\n\n## Divergence\n\nDivergence: none\n")
+        code, out = self.run_runner("status", "--identity-file", path)
+        self.assertEqual(out["state"], "settled", out)
+        original = json.loads(self.identity_file.read_text())
+
+        # ANTIGRAVITY_APP_DATA_DIR moved since launch: status still reads the recorded transcript.
+        code, out = self.run_runner("status", "--identity-file", path,
+                                    env={"ANTIGRAVITY_APP_DATA_DIR": str(self.dir / "elsewhere")})
+        self.assertEqual(out["state"], "settled", out)
+        self.assertEqual(out["provenance"]["transcript"], str(transcript))
+        self.assertTrue(out["provenance"]["ok"])
+
+        for label, change in (
+            ("empty model_match", {"model_match": ""}),
+            ("missing model_match", {"model_match": None}),
+            ("non-string conversation_id", {"conversation_id": 12345}),
+            ("no conversation_id", {"conversation_id": ""}),
+        ):
+            with self.subTest(case=label):
+                self.identity_file.write_text(json.dumps({**original, **change}))
+                code, out = self.run_runner("status", "--identity-file", path)
+                self.assertEqual(code, 0, out)
+                self.assertEqual(out["transcript_state"], "ended")
+                self.assertTrue(out["report_ready"])
+                self.assertEqual(out["state"], "unverified_provenance", out)
+
+        with self.subTest(case="missing transcript"):
+            self.identity_file.write_text(json.dumps(original))
+            transcript.unlink()
+            code, out = self.run_runner("status", "--identity-file", path)
+            self.assertNotEqual(out["state"], "settled", out)
+            self.assertFalse(out["provenance"]["ok"])
+
+        with self.subTest(case="unreadable transcript"):
+            transcript.mkdir()  # a directory where the transcript file was: is_file() is false, reads fail
+            code, out = self.run_runner("status", "--identity-file", path)
+            self.assertNotEqual(out["state"], "settled", out)
+
+    def test_invalid_thinking_for_agy_is_rejected_before_launch(self) -> None:
+        code, out = self.neon("--thinking", "minimal")
+        self.assertEqual(code, 1, out)
+        self.assertIn("--effort", out["error"])
+        self.assertFalse(self.agy_log.exists())
+        self.assertFalse(self.identity_file.exists())
+        self.assertEqual([c for c in self.rex_calls() if c[:2] == ["window", "new"]], [])
+
+    def test_wrong_model_from_the_start_is_reported(self) -> None:
+        code, out = self.neon(env={"FAKE_AGY_MODEL": "gemini-4-hydrogen-low"})
+        self.assertEqual(code, 0, out)
+        code, out = self.run_runner("status", "--identity-file", str(self.identity_file))
+        self.assertEqual(out["state"], "wrong_model")
+
+    def test_send_and_close_use_the_recorded_pane(self) -> None:
+        self.launched()
+        path = str(self.identity_file)
+        before = len(self.rex_calls())
+        code, out = self.run_runner("send", "--identity-file", path, "--text", "Finish the report.")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.rex_calls()[before:], [
+            ["block", "ls", "-s", SESSION, "--json"],
+            ["send-key", "-s", SESSION, "-b", "block:tab-2", "ctrl+u"],
+            ["send", "-s", SESSION, "-b", "block:tab-2", "--", "Finish the report."],
+            ["send-key", "-s", SESSION, "-b", "block:tab-2", "enter"],
+        ])
+        before = len(self.rex_calls())
+        code, out = self.run_runner("close", "--identity-file", path, "--quit-wait", "0")
+        self.assertEqual(code, 0, out)
+        self.assertFalse(out["already_closed"])
+        calls = self.rex_calls()[before:]
+        self.assertIn(["send", "-s", SESSION, "-b", "block:tab-2", "/quit"], calls)
+        self.assertIn(["send-key", "-s", SESSION, "-b", "block:tab-2", "enter"], calls)
+        self.assertIn(["block", "close", "-s", SESSION, "block:tab-2"], calls)
+        self.assertTrue(json.loads(self.identity_file.read_text())["closed"])
+        self.assertIn(CALLER_BLOCK, json.dumps(self.state()), "the caller's pane is untouched")
+
+    def test_fails_closed_when_no_matching_conversation_appears(self) -> None:
+        state = self.state()
+        state["exec_on_launch"] = False
+        self.save_state(state)
+        old = self.app_data / "brain" / "pre-existing" / ".system_generated" / "logs"
+        old.mkdir(parents=True)
+        (old / "transcript.jsonl").write_text(json.dumps({"type": "USER_INPUT", "content": str(self.report)}) + "\n")
+        code, out = self.neon("--start-timeout", "0.3")
+        self.assertEqual(code, 1, out)
+        self.assertFalse(out["ok"])
+        self.assertIn("no new Antigravity conversation", out["error"])
+        self.assertIn("block:tab-2", out["error"])
+        self.assertEqual(out["rex_block_id"], "block:tab-2")
+        identity = json.loads(self.identity_file.read_text())
+        self.assertEqual(identity["conversation_id"], "")
+        self.assertIsNone(identity["watch_background_agent"])
+        code, out = self.run_runner("close", "--identity-file", str(self.identity_file), "--quit-wait", "0")
+        self.assertEqual(code, 0, out)
+
+    def test_conversation_for_another_report_is_not_matched(self) -> None:
+        self.prompt.write_text("# Review\n\nWrite /elsewhere/review-neon.md\n")
+        code, out = self.neon("--start-timeout", "0.3")
+        self.assertEqual(code, 1, out)
+        self.assertIn("no new Antigravity conversation", out["error"])
+
+    def test_headless_flag_still_runs_agy_print(self) -> None:
+        state = self.state()
+        state["exec_on_launch"] = False
+        self.save_state(state)
+        code, out = self.neon("--headless")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out["surface"], "headless")
+        self.assertEqual(json.loads(self.agy_log.read_text())["args"][0], "-p")
+        self.assertFalse(any(c[:2] == ["window", "new"] for c in self.rex_calls()))
+
+    def test_doctor_accepts_agy_on_rex_and_checks_rex(self) -> None:
+        code, out = self.run_runner("doctor")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out["rex"], str(self.rex))
+        self.assertEqual(out["caller_block_id"], CALLER_BLOCK)
+        self.assertEqual(out["agy"], str(self.agy))
+        env = dict(self.env)
+        del env["REX_BLOCK"]
+        self.env = env
+        code, out = self.run_runner("doctor")
+        self.assertEqual(code, 1)
+        self.assertTrue(any("REX_BLOCK" in p for p in out["problems"]), out)
+
+    def test_doctor_requires_rex_for_agy_alone_on_rex(self) -> None:
+        config = json.loads(self.config_file.read_text())
+        config["roles"]["reviewers"] = {"neon": config["roles"]["reviewers"]["neon"]}
+        self.config_file.write_text(json.dumps(config))
+        code, out = self.run_runner("doctor", env={"REX_BIN": str(self.dir / "no-rex")})
+        self.assertEqual(code, 1)
+        self.assertIsNone(out["pi"])
+        self.assertTrue(any("REX_BIN" in p for p in out["problems"]), out)
+
+
+class AgyLifecycleTests(AgyTestCase):
+    def launched(self) -> Path:
+        code, out = self.neon()
+        self.assertEqual(code, 0, out)
+        return self.identity_file
+
+    def test_status_reports_settled_and_provenance(self) -> None:
+        path = self.launched()
+        code, out = self.run_runner("status", "--identity-file", str(path))
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out["state"], "settled")
+        self.assertEqual(out["harness"], "agy")
+        self.assertTrue(out["closed"])
+        self.assertTrue(out["provenance"]["ok"])
+        self.assertEqual(out["conversation_id"], CONVERSATION)
+        self.assertEqual(out["transcript"], str(self.transcript()))
+        self.assertEqual(out["result_status"], "SUCCESS")
+
+        self.transcript().write_text(json.dumps({"type": "PLANNER_RESPONSE", "model": "other"}) + "\n")
+        code, out = self.run_runner("status", "--identity-file", str(path))
+        self.assertEqual(out["state"], "incomplete")
+        self.assertFalse(out["provenance"]["ok"])
+
+    def test_close_is_a_clean_no_op(self) -> None:
+        path = self.launched()
+        code, out = self.run_runner("close", "--identity-file", str(path))
+        self.assertEqual(code, 0, out)
+        self.assertTrue(out["closed"])
+        self.assertTrue(out["already_closed"])
+        self.assertEqual(out["surface"], "headless")
+        self.assertEqual(self.rex_calls(), [])
+        self.assertTrue(json.loads(path.read_text())["closed"])
+
+    def test_send_is_refused(self) -> None:
+        path = self.launched()
+        code, out = self.run_runner("send", "--identity-file", str(path), "--text", "hi")
+        self.assertEqual(code, 1)
+        self.assertIn("headless", out["error"])
+
+
+class AgyDoctorTests(AgyTestCase):
+    def test_finds_agy_and_parses_gemini_usage(self) -> None:
+        code, out = self.run_runner("doctor", "--headless")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out["agy"], str(self.agy))
+        self.assertEqual(out["pi"], str(self.pi))
+        self.assertEqual(out["reviewers"]["neon"]["harness"], "agy")
+        usage = out["agy_usage"]
+        self.assertTrue(usage["ok"])
+        self.assertEqual([(r["limit"], r["remaining_percent"]) for r in usage["gemini"]],
+                         [("Weekly Limit Remaining", 98), ("Five Hour Limit Remaining", 95)])
+        self.assertEqual(len(usage["rows"]), 3)
+
+    def test_agy_usage_failure_is_not_fatal(self) -> None:
+        code, out = self.run_runner("doctor", "--headless", env={"FAKE_AGY_USAGE_EXIT": "1"})
+        self.assertEqual(code, 0, out)
+        self.assertFalse(out["agy_usage"]["ok"])
+        code, out = self.run_runner("doctor", "--headless", env={"FAKE_AGY_USAGE": "something else"})
+        self.assertEqual(code, 0, out)
+        self.assertFalse(out["agy_usage"]["ok"])
+
+    def test_missing_agy_is_a_problem(self) -> None:
+        code, out = self.run_runner("doctor", "--headless", env={"AGY_BIN": str(self.dir / "no-agy")})
+        self.assertEqual(code, 1)
+        self.assertIsNone(out["agy"])
+        self.assertTrue(any("AGY_BIN" in p for p in out["problems"]), out)
+
+    def test_pi_only_config_skips_agy(self) -> None:
+        code, out = self.run_runner("doctor", "--headless", env={"AGENT_CONFIG_PATH": str(self.config_file)})
+        self.assertEqual(code, 0, out)
+        self.assertIsNone(out["agy"])
+        self.assertIsNone(out["agy_usage"])
+
+
+def load_runner():
+    """The runner as a module, for unit tests of helpers that never start a process."""
+    spec = importlib.util.spec_from_file_location("dual_review_runner_under_test", RUNNER)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class AgyUnitTests(unittest.TestCase):
+    """In-process checks. Every environment is replaced outright, so the real agy and $HOME are never seen."""
+
+    def setUp(self) -> None:
+        temp = tempfile.TemporaryDirectory(prefix="dual-review-unit-", dir=os.environ.get("TMPDIR"))
+        self.addCleanup(temp.cleanup)
+        self.dir = Path(temp.name).resolve()
+        self.runner = load_runner()
+        self.home = self.dir / "home"
+        self.home.mkdir()
+        self.empty_path = self.dir / "empty-bin"
+        self.empty_path.mkdir()
+        self.isolated = {"HOME": str(self.home), "PATH": str(self.empty_path),
+                         "ANTIGRAVITY_APP_DATA_DIR": str(self.dir / "app")}
+
+    def env(self, **extra: str):
+        return mock.patch.dict(os.environ, {**self.isolated, **extra}, clear=True)
+
+    def make_agy(self, directory: Path) -> Path:
+        directory.mkdir(parents=True, exist_ok=True)
+        agy = directory / "agy"
+        agy.write_text("#!/bin/sh\nexit 99\n")
+        agy.chmod(0o755)
+        return agy
+
+    def test_find_agy_uses_path_then_home_local_bin(self) -> None:
+        with self.env():
+            self.assertEqual(self.runner.find_agy()[0], None)
+        home_agy = self.make_agy(self.home / ".local" / "bin")
+        with self.env():
+            found, err = self.runner.find_agy()
+            self.assertEqual(found, str(home_agy))
+            self.assertTrue(found.startswith(str(self.dir)))
+            self.assertIsNone(err)
+        path_agy = self.make_agy(self.dir / "path-bin")
+        with self.env(PATH=str(path_agy.parent)):
+            self.assertEqual(self.runner.find_agy(), (str(path_agy), None))
+        with self.env(AGY_BIN=str(self.dir / "nope")):
+            found, err = self.runner.find_agy()
+            self.assertIsNone(found)
+            self.assertIn("AGY_BIN", err)
+
+    def test_agy_command_never_sends_a_zero_print_timeout(self) -> None:
+        report = self.dir / "r.md"
+        for timeout, expected in ((0.3, "1s"), (1.0, "1s"), (1.2, "2s"), (120, "120s")):
+            with self.subTest(timeout=timeout):
+                cmd = self.runner.agy_command("agy", "p", "m", None, report, timeout)
+                self.assertEqual(cmd[cmd.index("--print-timeout") + 1], expected)
+        self.assertNotIn("--print-timeout", self.runner.agy_command("agy", "p", "m", None, report, 0))
+
+    def test_agy_command_forwards_effort(self) -> None:
+        report = self.dir / "r.md"
+        for level in self.runner.AGY_EFFORTS:
+            cmd = self.runner.agy_command("agy", "p", "m", None, report, 0, level)
+            self.assertEqual(cmd[cmd.index("--effort") + 1], level)
+        self.assertNotIn("--effort", self.runner.agy_command("agy", "p", "m", None, report, 0, None))
+
+    def test_agy_rex_command_expands_app_data_and_reuses_agy_env(self) -> None:
+        with self.env(ANTIGRAVITY_APP_DATA_DIR="~/ag"):
+            cmd = self.runner.agy_rex_command("agy", "m", None, self.dir / "r.md", self.dir / "p.md", "low")
+        self.assertEqual(cmd[1:3], [f"{k}={v}" for k, v in self.runner.AGY_ENV.items()])
+        self.assertIn(f"ANTIGRAVITY_APP_DATA_DIR={self.home / 'ag'}", cmd)
+        script = cmd[cmd.index("sh") + 2]
+        self.assertIn('--effort "$3"', script)
+        self.assertEqual(cmd[cmd.index("sh") + 3:], ["_", "agy", "m", "low", str(self.dir), str(self.dir / "p.md")])
+
+    def test_provenance_fails_closed(self) -> None:
+        transcript = self.dir / "t.jsonl"
+        transcript.write_text(json.dumps({"type": "PLANNER_RESPONSE", "model": AGY_NEON_MODEL}) + "\n")
+        with self.env():
+            ok = self.runner.agy_provenance("c", "gemini-4-neon", transcript)
+            self.assertTrue(ok["ok"], ok)
+            self.assertEqual(ok["transcript"], str(transcript))
+            for label, cid, match, phrase in (
+                ("empty model_match", "c", "", "model_match"),
+                ("blank model_match", "c", "  ", "model_match"),
+                ("None model_match", "c", None, "model_match"),
+                ("non-string conversation_id", 42, "gemini-4-neon", "conversation_id"),
+                ("list conversation_id", ["c"], "gemini-4-neon", "conversation_id"),
+                ("blank conversation_id", " ", "gemini-4-neon", "conversation_id"),
+            ):
+                with self.subTest(case=label):
+                    got = self.runner.agy_provenance(cid, match, transcript)
+                    self.assertFalse(got["ok"])
+                    self.assertIn(phrase, got["error"])
+
+    def test_headless_timeout_is_a_failure_with_partial_output(self) -> None:
+        worktree = self.dir / "wt"
+        worktree.mkdir()
+        report = self.dir / "review.md"
+        report.write_text("# R\n\n## Divergence\n\nDivergence: none\n")
+        identity_file = self.dir / "neon-identity.json"
+        partial = json.dumps({"event": "init", "conversation_id": "c"}) + "\n"
+        args = argparse.Namespace(timeout=5.0, dry_run=False, name="pr-1-neon")
+        common = {"reviewer": "neon", "model": AGY_NEON_MODEL, "thinking": "high", "mode": "auto",
+                  "model_match": "gemini-4-neon", "capacity": {"ok": True, "skipped": True}}
+        timeout = subprocess.TimeoutExpired(["agy"], 65, output=partial.encode())
+        buf = io.StringIO()
+        with self.env(), mock.patch.object(self.runner.subprocess, "run", side_effect=timeout) as run, \
+                contextlib.redirect_stdout(buf):
+            code = self.runner.launch_agy_headless(args, "/nonexistent/agy", worktree, self.dir / "p.md", "p",
+                                                   report, identity_file, common)
+        self.assertEqual(run.call_args.kwargs["timeout"], 65.0)
+        self.assertEqual(code, 1)
+        out = json.loads(buf.getvalue())
+        self.assertFalse(out["ok"])
+        self.assertIsNone(out["agy_exit_code"])
+        self.assertTrue(any("timed out after 65s" in p for p in out["problems"]), out["problems"])
+        self.assertTrue(out["closed"])
+        events = Path(out["events_file"]).read_text()
+        self.assertEqual(events, partial)
+        self.assertEqual(json.loads(identity_file.read_text())["agy_exit_code"], None)
+
+
 class PromptTemplateTests(unittest.TestCase):
     def setUp(self) -> None:
         self.text = PROMPT.read_text(encoding="utf-8")
@@ -744,9 +1517,10 @@ class PromptTemplateTests(unittest.TestCase):
 
     def test_names_both_reviewers_and_their_files(self) -> None:
         for needle in ("{STATE_DIR}/opus-review-prompt.md", "{STATE_DIR}/review-opus.md", OPUS_MODEL,
-                       "{STATE_DIR}/neon-review-prompt.md", "{STATE_DIR}/review-neon.md", NEON_MODEL,
-                       "dual_review_runner.py launch"):
+                       "{STATE_DIR}/neon-review-prompt.md", "{STATE_DIR}/review-neon.md", AGY_NEON_MODEL,
+                       "dot-agents/agent-config.json", "model_match", "dual_review_runner.py launch"):
             self.assertIn(needle, self.text)
+        self.assertNotIn(NEON_MODEL, self.text, "the Pi-route Neon model is no longer hardcoded")
 
     def test_sections(self) -> None:
         for heading in ("## Rules", "## Mode and Target", "## Frozen Candidate Identity", "## Review Dimensions",

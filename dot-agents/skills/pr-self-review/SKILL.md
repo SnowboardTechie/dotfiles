@@ -1,6 +1,6 @@
 ---
 name: pr-self-review
-description: Use for bounded review of an authored candidate, or a simplicity review (the Ponytail pass) of one. Always runs two blind cold reviewers (Claude Opus 5.5 and Gemini 4 Neon) and consolidates their leads.
+description: Use for bounded review of an authored candidate, or a simplicity review (the Ponytail pass) of one. Always runs two blind cold reviewers (the `opus` and `neon` roles in dot-agents/agent-config.json) and consolidates their leads.
 version: 3.0.0
 author: Bryan Thompson
 license: MIT
@@ -14,11 +14,24 @@ Review an authored branch or pre-PR candidate with two blind cold reviewers,
 correct validated blockers in one bundled pass, and stop after one conditional
 second correction. The session Bryan talks to is the orchestrator. It never
 reviews alone: for every review and every rereview it freezes the exact
-candidate and dispatches two separate, fresh Pi sessions that carry none of its
-context:
+candidate and dispatches two separate, fresh cold sessions that carry none of its
+context, one per reviewer role:
 
-- `opus`: `claude-code/claude-opus-5-5` at `high` thinking; and
-- `neon`: `google-ai-ultra/gemini-4-neon` at `high` thinking.
+- `opus`: today `pi`, `claude-code/claude-opus-5-5` at `high` thinking; and
+- `neon`: today `agy` (the Antigravity CLI), `gemini-4-neon-high` at `high` thinking.
+
+Each reviewer's `surface` in `agent-config.json` decides how it runs. A
+`surface: "rex"` reviewer opens as a visible pane in the orchestrator's
+Background Agents tab, beside the other, so Rex stays the one place to see
+every agent whatever its harness. A `surface: "headless"` reviewer (or any
+reviewer launched with `--headless`) runs unattended: no pane, nothing to watch.
+Read the config for today's surfaces rather than assuming either.
+
+[`dot-agents/agent-config.json`](../../agent-config.json) `roles.reviewers` is the
+single source of truth for each reviewer's harness, surface, model, thinking level,
+`model_match` and Claude-capacity check; `dual_review_runner.py` and
+`check_self_review.py` read it, so a model or harness switch is an edit to that
+file alone. The models above are what it names today.
 
 Both run through [`scripts/dual_review_runner.py`](scripts/dual_review_runner.py)
 with [`references/blind-review-prompt.md`](references/blind-review-prompt.md).
@@ -75,7 +88,7 @@ verified review state and run it on that directory.
 ## 1. Dispatch two blind cold reviewers
 
 The orchestrator never performs a solo self-review, whoever wrote the
-candidate. Acceptance rests on two fresh cold Pi sessions, `opus` and `neon`,
+candidate. Acceptance rests on two fresh cold sessions, `opus` and `neon`,
 and on the orchestrator's own verification of their leads:
 the orchestrator is the independent acceptance context for those leads, never
 a substitute for them. A background
@@ -98,23 +111,47 @@ give either one the orchestrator's conversation, `plan.md`, `impl-prompt.md`,
 correction briefs, prior review rounds, the other reviewer's prompt, report or
 pane, or any SGG pre-review draft.
 
-Surfaces:
+Surfaces (each reviewer's `surface` in `agent-config.json`, or `--headless`):
 
-- **Rex (default, interactive):** `dual_review_runner.py launch` opens each
-  reviewer as a visible Pi session in the orchestrator's
-  `"<caller tab> Background Agents"` 2x2 tab (`PI_PROGRAM_STATUS=0`,
-  `PI_REX_NO_RENAME=1`) and prints the `watch_background_agent` arguments; call
-  `watch_background_agent` for each one at once.
-- **Unattended (`pi -p`, no `REX_BLOCK`):** `dual_review_runner.py launch
-  --headless` runs each reviewer as an isolated `pi -p --no-session` process and
+- **Rex (`surface: "rex"`):** `dual_review_runner.py launch` opens each such
+  reviewer as a visible pane in the orchestrator's
+  `"<caller tab> Background Agents"` 2x2 tab, the second split beside the
+  first, and prints the `watch_background_agent` arguments. Pi starts as
+  `pi --session-id ... @prompt` (`PI_PROGRAM_STATUS=0`, `PI_REX_NO_RENAME=1`).
+  `agy` starts as interactive `agy -i "<prompt>"` with
+  `--dangerously-skip-permissions --add-dir <state dir>`
+  (`AGENT_HOOKS_DISABLE=1`, `PI_REX_NO_RENAME=1`), and the launch finds its new
+  Antigravity conversation by the report path in its first message. `status`,
+  `send` and `close` (`/quit`, then close the pane) work the same for both.
+- **Headless Pi (`pi -p`, no `REX_BLOCK`):** `dual_review_runner.py launch
+  --headless` runs the reviewer as an isolated `pi -p --no-session` process and
   checks its model provenance and report. A non-zero `pi` exit or a run past
   `--timeout` (default 3600 seconds) fails the launch, even with a report on disk.
+- **Headless Antigravity CLI (`agy -p`):** `dual_review_runner.py launch
+  --headless --reviewer neon` runs `agy -p ... --output-format stream-json` in
+  the review worktree with no Rex pane, then requires a `SUCCESS` result event,
+  a `PLANNER_RESPONSE` from the reviewer's `model_match` in the Antigravity
+  transcript, and a finished report. Any failure fails the launch.
 
-No silent downgrade: when Rex, Pi, either model route, or Claude capacity
-(`claude-usage.sh --check-capacity`, 75% 5-hour / 90% weekly, Opus only) fails,
-stop and report the blocker. Never fall back to one reviewer, an orchestrator
-review, or another provider. `dual_review_runner.py doctor --check-capacity`
-(add `--headless` for unattended runs) checks the routes before launch.
+How the orchestrator watches them:
+
+- **Pi orchestrator:** call `watch_background_agent` at once for each Rex
+  reviewer, Opus and Neon alike, with its launch's `watch_background_agent`
+  arguments.
+- **Antigravity CLI orchestrator:** for each Rex reviewer, run the handoff
+  skill's `rex_wait.sh` in a background `run_command` (`WaitMsBeforeAsync=500`).
+- **Either orchestrator, headless reviewers:** run the `launch` itself in a
+  background `run_command` or background shell, never blocking the
+  orchestrator in the foreground; it returns when the reviewer has finished. There is no pane, no
+  `watch_background_agent` and no `rex_wait.sh` for it.
+
+No silent downgrade: when Rex, Pi, `agy`, either model route, the agent config,
+or Claude capacity (`claude-usage.sh --check-capacity`, 75% 5-hour / 90% weekly,
+only for reviewers with `requires_claude_capacity`) fails, stop and report the
+blocker. Never fall back to one reviewer, an orchestrator review, or another
+provider. `dual_review_runner.py doctor --check-capacity` (add `--headless` for
+unattended runs) checks the configured routes before launch, including `agy`
+and its Gemini quota (`agy usage`).
 
 In `pre-pr`, validate the caller's issue/implementation repository identities
 with `issue-work/scripts/validate_cross_repo_context.py`. Require the supplied
@@ -267,11 +304,21 @@ python3 "$RUNNER" launch --reviewer neon --worktree "$NEON_WORKTREE" \
   --identity-file "$STATE_DIR/neon-identity.json" --name "<slug>-neon-review"
 ```
 
-Call `watch_background_agent` with each launch's `watch_background_agent`
-arguments (unattended runs pass `--headless` and need no watch). When they are
-`null` (the Pi transcript did not appear in time), run `dual_review_runner.py
+For each reviewer whose `surface` is `rex`, call `watch_background_agent` with
+its launch's `watch_background_agent` arguments (an Antigravity CLI
+orchestrator runs `rex_wait.sh` in a background `run_command` instead).
+Headless reviewers (`surface: "headless"` or `--headless`) need no watch: their
+`launch` returns when they are done, so run it in the background (never block the
+orchestrator on it in the foreground) and read its JSON. Its `status` reports
+`settled` only when the report, the `SUCCESS` result and the model provenance all
+check out; an `agy` Rex reviewer whose turn ended with a report but whose
+provenance cannot be verified reports `unverified_provenance`, never `settled`. An `agy` launch
+fails, naming the pane, when no new Antigravity conversation for its report
+appears within `--start-timeout`; inspect and close that pane rather than
+relaunching beside it. When a Pi launch's watch arguments are `null` (the Pi
+transcript did not appear in time), run `dual_review_runner.py
 status --identity-file <path>` until its `transcript` is set, then watch that. Do not read
-either report, pane or transcript until its watch settles. Write the
+either report, pane or transcript until its watch (or headless launch) settles. Write the
 orchestrator's own artifacts into the state directory only after both reports
 are admitted.
 
@@ -449,7 +496,7 @@ base_sha: {base_sha}
 merge_base_sha: {merge_base_sha}
 diff_sha256: {diff_sha256}
 review_context: dual-session
-reviewers: [claude-code/claude-opus-5-5, google-ai-ultra/gemini-4-neon]
+reviewers: [{opus model}, {neon model}]  # as agent-config.json names them
 dimensions: [standards, spec, risk?]
 quality_gates: [ponytail]
 review_invocations: {N}
@@ -515,9 +562,10 @@ merge.
 
 ## Verification Checklist
 
-- [ ] Two fresh cold Pi sessions reviewed: `claude-code/claude-opus-5-5` and
-      `google-ai-ultra/gemini-4-neon`, both `high` thinking, via
-      `scripts/dual_review_runner.py`
+- [ ] Two fresh cold sessions reviewed, `opus` and `neon` as
+      `dot-agents/agent-config.json` configures them (today
+      `claude-code/claude-opus-5-5` on Pi and `gemini-4-neon-high` on `agy`),
+      via `scripts/dual_review_runner.py`
 - [ ] Neither reviewer saw orchestrator context, recipes, prior rounds, the other
       reviewer, or a pre-review draft; each had its own clean worktree at `head_sha`
 - [ ] No route failure was silently downgraded

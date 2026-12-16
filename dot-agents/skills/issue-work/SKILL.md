@@ -452,12 +452,16 @@ Load `pr-self-review` in `pre-pr` mode and pass
 `correction_passes_consumed` from the global progress counter. That workflow
 must continue from this value rather than initializing a new allowance.
 
-`pr-self-review` always dispatches two fresh cold blind Pi sessions, whoever
-authored the candidate: Claude Opus 5.5 (`claude-code/claude-opus-5-5`) and
-Gemini 4 Neon (`google-ai-ultra/gemini-4-neon`), both at `high` thinking,
+`pr-self-review` always dispatches two fresh cold blind sessions, whoever
+authored the candidate: the `opus` and `neon` reviewers that
+`dot-agents/agent-config.json` configures (today Claude Opus 5.5,
+`claude-code/claude-opus-5-5`, on Pi, and Gemini 4 Neon on the Antigravity CLI),
 through `dual_review_runner.py`, each in its own clean review worktree at
-`head_sha` and a fresh per-head state directory, and each watched with
-`watch_background_agent` (`--headless` in unattended runs). Neither sees
+`head_sha` and a fresh per-head state directory. Both open as visible Rex panes
+by default and are each watched with `watch_background_agent` from Pi (or
+`rex_wait.sh` in a background `run_command` from the Antigravity CLI); with
+`--headless` in unattended runs there is no pane, and the `launch` returns when
+the review is done. Neither sees
 `plan.md`, `impl-prompt.md`, correction briefs, this conversation, or the other
 reviewer. The orchestrator is the independent acceptance context for their
 leads: it never reviews alone and never substitutes one

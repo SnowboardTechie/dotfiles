@@ -6,12 +6,18 @@ dimension-reviewer agents point to.
 
 Every review is a two-session review. The orchestrator (the session Bryan talks
 to) never reviews alone: it freezes one exact candidate, selects dimensions once,
-and dispatches two separate, fresh, cold Pi sessions through `pr-self-review`'s
+and dispatches two separate, fresh, cold sessions through `pr-self-review`'s
 `scripts/dual_review_runner.py` with
-[`blind-review-prompt.md`](blind-review-prompt.md):
+[`blind-review-prompt.md`](blind-review-prompt.md), one per reviewer role in
+[`dot-agents/agent-config.json`](../../../agent-config.json) `roles.reviewers`,
+the single source of truth for their harness, surface, model and thinking:
 
-- `opus`: `claude-code/claude-opus-5-5` at `high` thinking; and
-- `neon`: `google-ai-ultra/gemini-4-neon` at `high` thinking.
+- `opus`: today `pi`, `claude-code/claude-opus-5-5` at `high` thinking; and
+- `neon`: today `agy`, `gemini-4-neon-high` at `high` thinking.
+
+Each runs on the `surface` that config gives it: `rex` is a visible pane,
+watched like any background agent; `headless` (or `--headless`) is unattended,
+with no pane and no watch, and its launch runs in the background.
 
 Each cold reviewer reviews the candidate through distinct dimensions without
 paying for a separate model invocation per dimension: it reads the diff and
@@ -283,9 +289,9 @@ prescriptions before correction.
 
 - [ ] Exact candidate and clean branch frozen
 - [ ] Standards and Spec selected; Risk classifier recorded
-- [ ] Two fresh cold sessions (`claude-code/claude-opus-5-5` and
-      `google-ai-ultra/gemini-4-neon`, `high` thinking) ran via
-      `dual_review_runner.py`, each in its own clean worktree at `head_sha`
+- [ ] Two fresh cold sessions (`opus` and `neon`, as `agent-config.json`
+      configures them) ran via `dual_review_runner.py`, each in its own clean
+      worktree at `head_sha`
 - [ ] Neither reviewer saw orchestrator context, recipes, prior rounds, the
       other reviewer, or a pre-review draft
 - [ ] Each reviewer read the diff and authorities once in one review context

@@ -12,13 +12,16 @@ license: MIT
 
 Review another author's PR with two blind cold reviewers, then draft the review
 Bryan's way. The session Bryan talks to is the orchestrator: it freezes the PR
-head, selects dimensions once, and always dispatches two separate, fresh Pi
+head, selects dimensions once, and always dispatches two separate, fresh cold
 sessions through
 [`../pr-self-review/scripts/dual_review_runner.py`](../pr-self-review/scripts/dual_review_runner.py)
 with
 [`../pr-self-review/references/blind-review-prompt.md`](../pr-self-review/references/blind-review-prompt.md):
-`opus` (`claude-code/claude-opus-5-5`, `high` thinking) and `neon`
-(`google-ai-ultra/gemini-4-neon`, `high` thinking). Matt Pocock's `code-review`
+`opus` and `neon`, whose harness, surface, model and thinking come from
+`dot-agents/agent-config.json` `roles.reviewers` (today `opus` is Pi with
+`claude-code/claude-opus-5-5` and `neon` is the Antigravity CLI, `agy`; each
+runs on the `surface` the config gives it, a visible Rex pane or headless).
+Matt Pocock's `code-review`
 skill supplies only the Standards and Spec passes' baseline; `pr-self-review`'s
 review contract adds conditional Risk and the mandatory Ponytail pass, and each
 cold reviewer runs all of them in one integrated pass. Their reports are leads, never votes: the
@@ -95,10 +98,14 @@ python3 "$RUNNER" launch --reviewer neon --worktree "$NEON_WORKTREE" \
   --identity-file "$STATE_DIR/neon-identity.json" --name "pr-{N}-neon-review"
 ```
 
-In Rex both open in the orchestrator's `"<caller tab> Background Agents"` tab;
-call `watch_background_agent` with each launch's returned arguments. Unattended
-runs without `REX_BLOCK` pass `--headless`. Don't read either report or pane
-until its watch settles. On a report missing at the end of a turn, send at most
+Each reviewer runs on its configured `surface`. A `rex` reviewer opens in the
+orchestrator's `"<caller tab> Background Agents"` tab: a Pi orchestrator calls
+`watch_background_agent` with each launch's returned arguments, and an
+Antigravity CLI orchestrator runs `rex_wait.sh` in a background `run_command`
+(`WaitMsBeforeAsync=500`) for each. A `headless` reviewer (or any reviewer in an
+unattended run without `REX_BLOCK`, which passes `--headless`) has no pane: run
+its `launch` in a background `run_command` or shell, never blocking in the
+foreground; it returns when the review is done. Don't read either report or pane until its watch or launch settles. On a report missing at the end of a turn, send at most
 one short continuation turn (`dual_review_runner.py send`) and re-arm the watch;
 otherwise report `INCOMPLETE`. Close each pane with `dual_review_runner.py close`
 as soon as its report is admitted, release its watch, verify both review
@@ -224,8 +231,8 @@ prescriptions before correction.
 ## Verification Checklist
 
 - [ ] PR head frozen, fresh per-head state directory, and every link fixed on it
-- [ ] Two fresh cold sessions (`claude-code/claude-opus-5-5`,
-      `google-ai-ultra/gemini-4-neon`) reviewed via `dual_review_runner.py`, each
+- [ ] Two fresh cold sessions (`opus`, `neon`, as `agent-config.json`
+      configures them) reviewed via `dual_review_runner.py`, each
       in its own clean worktree, with identical dimensions and no shared context
 - [ ] No route failure was silently downgraded
 - [ ] Standards used Matt Pocock's `code-review` baseline plus repository rules

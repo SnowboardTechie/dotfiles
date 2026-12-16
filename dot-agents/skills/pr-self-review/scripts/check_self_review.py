@@ -6,10 +6,13 @@ the review artifacts in the state directory and checks that they were written
 for that identity, that none is missing, that no acceptance criterion is
 `unswept` or `unmet`, and that Ship Readiness says `Ready to publish`.
 
-It also checks both cold reviewers' reports (`review-opus.md`, `review-neon.md`,
-from the sessions `dual_review_runner.py` starts): same identity, every changed
-path reviewed, the expected `reviewer` and `model`, and a `Divergence:` line in
-the final section (outside code fences, as `rex_wait.sh` reads it).
+It also checks every cold reviewer's report (one `review-<name>.md` per reviewer
+in `dot-agents/agent-config.json` `roles.reviewers`, today `review-opus.md` and
+`review-neon.md`, from the sessions `dual_review_runner.py` starts): same
+identity, every changed path reviewed, the expected `reviewer`, a `model` that
+contains the reviewer's `model_match` (case-insensitive), and a `Divergence:`
+line in the final section (outside code fences, as `rex_wait.sh` reads it). A
+missing or malformed agent config is a problem, never a built-in fallback.
 
 Antigravity's `dual-pr-review` bridge writes `agy-review.md` and
 `opus-review.md` instead. Only when both cold reports above are absent and both
@@ -38,6 +41,9 @@ import sys
 from pathlib import Path
 from typing import Sequence
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
+import agent_config  # noqa: E402
+
 READY = "Ready to publish"
 REQUIRED_ARTIFACTS = ("review-standards.md", "review-spec.md", "review-ponytail.md")
 SUMMARY_KEYS = {
@@ -50,11 +56,17 @@ SUMMARY_KEYS = {
 ARTIFACT_KEYS = ("base_sha", "head_sha", "merge_base_sha", "diff_sha256", "expected_head_branch")
 CHECKLIST_KEYS = ("base_sha", "head_sha", "merge_base_sha", "diff_sha256")
 BLOCKING_VERDICTS = ("unswept", "unmet")
-# Cold reviewer report -> (required `reviewer`, substring its `model` must contain, case-insensitive).
-COLD_REVIEWERS = {
-    "review-opus.md": ("opus", "claude-opus"),
-    "review-neon.md": ("neon", "gemini-4-neon"),
-}
+
+
+def cold_reviewers() -> dict[str, tuple[str, str]]:
+    """Cold reviewer report -> (required `reviewer`, substring its `model` must contain, case-insensitive).
+
+    One `review-<name>.md` per reviewer in agent-config.json `roles.reviewers`, matched on its `model_match`.
+    Raises ValueError when the config is missing or malformed (no built-in fallback).
+    """
+    return {f"review-{name}.md": (name, str(r["model_match"]).lower())
+            for name, r in agent_config.get_reviewers().items()}
+
 # Antigravity dual-pr-review bridge report -> identity keys it must repeat (plus a Divergence: line for Opus).
 BRIDGE_REPORTS = {
     "opus-review.md": ARTIFACT_KEYS,
@@ -220,8 +232,13 @@ def check(state_dir: Path, worktree: Path, base: str) -> dict:
         except (RuntimeError, OSError) as error:
             problems.append(f"Could not list changed paths for {worktree}: {error}.")
 
-    cold_reports: Sequence[str] = tuple(COLD_REVIEWERS)
-    if not any((state_dir / n).exists() for n in COLD_REVIEWERS) and all(
+    try:
+        cold = cold_reviewers()
+    except ValueError as error:
+        problems.append(f"Could not read the cold reviewers from the agent config: {error}.")
+        cold = {}
+    cold_reports: Sequence[str] = tuple(cold)
+    if cold and not any((state_dir / n).exists() for n in cold) and all(
         (state_dir / n).is_file() for n in BRIDGE_REPORTS
     ):
         cold_reports = tuple(BRIDGE_REPORTS)
@@ -249,13 +266,13 @@ def check(state_dir: Path, worktree: Path, base: str) -> dict:
         missing_paths = [p for p in expected_paths if p not in covered]
         if missing_paths:
             problems.append(f"{name} reviewed_paths is missing changed paths: {', '.join(missing_paths)}.")
-        if name in COLD_REVIEWERS:
-            reviewer, model_part = COLD_REVIEWERS[name]
+        if name in cold:
+            reviewer, model_part = cold[name]
             if art_fm.get("reviewer") != reviewer:
                 problems.append(f"{name} reviewer is {art_fm.get('reviewer')!r}, not {reviewer!r}.")
             if model_part not in art_fm.get("model", "").lower():
                 problems.append(f"{name} model is {art_fm.get('model')!r}, which is not a {model_part} model.")
-        if name in COLD_REVIEWERS or name == "opus-review.md":
+        if name in cold or name == "opus-review.md":
             if not final_section_has_divergence(art_text):
                 problems.append(f"{name} has no `Divergence:` line in its final section, so the review did not finish.")
 

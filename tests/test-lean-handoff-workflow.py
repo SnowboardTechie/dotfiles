@@ -55,9 +55,12 @@ class LeanIssueWorkContractTests(unittest.TestCase):
             ("issue-work", self.issue_work),
         ):
             with self.subTest(skill=name):
-                self.assertIn("claude-code/claude-opus-5-5", text)
-                self.assertIn("google-ai-ultra/gemini-4-neon", text)
+                # Reviewer models come from agent-config.json, never a hardcoded route.
+                self.assertIn("agent-config.json", text)
+                self.assertIn("`opus`", text)
+                self.assertIn("`neon`", text)
                 self.assertIn("dual_review_runner.py", text)
+                self.assertNotIn("google-ai-ultra/gemini-4-neon", text)
         for name, text in (
             ("pr-self-review", self.review),
             ("teammate-pr-review", teammate),
@@ -69,6 +72,8 @@ class LeanIssueWorkContractTests(unittest.TestCase):
         self.assertIn("never performs a solo self-review", self.review)
         self.assertIn("review_context: dual-session", self.review)
         self.assertIn("watch_background_agent", self.review)
+        for phrase in ("rex_wait.sh", "run_command", "WaitMsBeforeAsync=500", "--reviewer neon"):
+            self.assertIn(phrase, self.review)
         self.assertIn("wt remove -D", self.review)
         self.assertIn("consolidated-audit.md", self.review)
         self.assertNotIn("multiagent-pr-review", self.review + self.code_review)
