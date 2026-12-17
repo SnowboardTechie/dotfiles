@@ -256,8 +256,9 @@ background agent through the `rex` CLI as
 [references/rex-claude-handoff.md](references/rex-claude-handoff.md) describes.
 Visible work has no silent Agent View, print-mode, tmux, or background fallback.
 
-Pi's and the Antigravity CLI's tool shells carry `REX_BLOCK`, `REX_SERVER` and `REX_BIN_DIR`
-directly (Rex stopped exporting `REX_SESSION` in new panes): `echo $REX_BLOCK`
+Pi's and the Antigravity CLI's tool shells carry `REX_BLOCK` and `REX_BIN_DIR` directly
+(`REX_SERVER` too, except under a custom Rex server that leaves it unset: see below; Rex
+stopped exporting `REX_SESSION` in new panes): `echo $REX_BLOCK`
 settles it, and an empty result means the session is outside Rex. For Hermes,
 read the CLI process with `terminal_host.py PID` and check for `REX_BLOCK`.
 `"$REX" whoami --json` confirms the pane still exists and gives its

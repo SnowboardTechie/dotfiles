@@ -478,7 +478,9 @@ def main(argv: list[str] | None = None) -> int:
                 adopted = adopt_session_host(session, home)
             except Refused as exc:
                 raise Refused("not running inside Rex: no pane to split", lookup=exc.reason, **exc.detail) from exc
-            host = terminal_host.detect()
+            # The adopted pane's REX_SERVER (or the one found from its process) is in os.environ now;
+            # never walk this process's own tree, which is the Hermes gateway's, not the pane's.
+            host = terminal_host.detect(discover_server=lambda: None)
         if host is None:
             raise Refused("not running inside Rex: no pane to split")
         result = rex_caller(session, host) if args.command == "whoami" else rex_launch(args, session, host)

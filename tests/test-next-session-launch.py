@@ -672,6 +672,25 @@ class GatewayAdoptionTest(unittest.TestCase):
         self.assertTrue(servers)
         self.assertEqual({json.loads(s) for s in servers}, {CUSTOM_SERVER})
 
+    def test_never_takes_the_gateways_rex_server_after_adoption(self) -> None:
+        # The adopted Hermes pane runs under the default server (`rex server run`, no --listen);
+        # the helper itself runs under the gateway, whose ancestor is a different custom server.
+        host_env = {k: v for k, v in self.rex_env().items() if k != "REX_SERVER"}
+        chat = self.chat_process(host_env)
+        self.on_tty(f"{chat:5d}   500 /Users/me/.hermes/tools/python/bin/python3 -I -c import os")
+        self.state["procs"] = {
+            str(chat): [500, "/Users/me/.hermes/tools/python/bin/python3"],
+            "500": [900, "-zsh"],
+            "900": [1, "rex server run"],
+            str(os.getpid()): [1, "rex server run --listen unix:///wrong-gateway.sock"],
+        }
+        code, out = self.run_script("whoami")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out["host_env_from"], {"tty": "ttys003", "pid": chat})
+        servers = [json.loads(s) for s in self.server_log.read_text().splitlines()] if self.server_log.exists() else []
+        self.assertTrue(servers)
+        self.assertEqual(set(servers), {None})
+
     def test_refuses_two_hermes_processes_on_the_tty(self) -> None:
         first, second = self.chat_process(self.rex_env()), self.chat_process(self.rex_env())
         self.on_tty(f"{first} 1 /Users/me/.hermes/tools/python/bin/python3", f"{second} 1 /Users/me/.hermes/tools/python/bin/python3")

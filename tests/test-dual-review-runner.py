@@ -975,6 +975,26 @@ class RexServerDiscoveryTests(RunnerTestCase):
                 self.assert_all_rex_calls_used(self.ENDPOINT)
                 self.assertEqual(len(self.ps_calls()), 1, "the server is resolved once, not per rex call")
 
+    def test_default_server_walks_ps_at_most_once_per_command(self) -> None:
+        """No custom `--listen` ancestor: the server resolves to None once, and rex calls never walk ps again."""
+        env = dict(self.env)
+        del env["FAKE_PS_LISTEN"]
+        self.env = env
+        code, out = self.launch("opus")
+        self.assertEqual(code, 0, out)
+        self.assertLessEqual(len(self.ps_calls()), 1, "launch resolves the server once")
+        path = self.state_dir / "opus-identity.json"
+        self.assertNotIn("rex_server", json.loads(path.read_text()))
+        for args in (["send", "--text", "Finish."], ["status", "--with-pane-tail"], ["close", "--quit-wait", "0"]):
+            with self.subTest(command=args[0]):
+                self.ps_log.unlink(missing_ok=True)
+                self.rex_server_log.unlink(missing_ok=True)
+                code, out = self.run_runner(args[0], "--identity-file", str(path), *args[1:])
+                self.assertEqual(code, 0, out)
+                self.assertGreater(len(self.rex_servers()), 1, "the command makes several rex calls")
+                self.assert_all_rex_calls_used(None)
+                self.assertLessEqual(len(self.ps_calls()), 1, "ps is walked at most once, not per rex call")
+
     def test_agy_rex_launch_records_and_reuses_the_server(self) -> None:
         config = json.loads(REPO_CONFIG.read_text())
         config["roles"]["reviewers"]["neon"]["surface"] = "rex"

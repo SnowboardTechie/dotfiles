@@ -206,7 +206,7 @@ this command; its transcript lands at
 (about 20 s after start), and `rex_wait.sh` reads it too:
 
 ```sh
-AGENT=(env -u CLAUDE_CONFIG_DIR CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1
+AGENT=(env -u CLAUDE_CONFIG_DIR ${REX_SERVER:+"REX_SERVER=$REX_SERVER"} CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1
   claude --permission-mode auto --model claude-opus-5-5 --effort medium
   --name "$NAME" --session-id "$UUID" "$(cat "$S/<workstream>-prompt.md")")
 ```
@@ -229,7 +229,8 @@ arguments, never spliced into the script, and leaves `agy` as the pane's foregro
 ```sh
 SETTINGS=$(python3 -c 'import json,sys;print(json.dumps({"notifications": False,
   "title": {"enabled": False}, "trustedWorkspaces": [sys.argv[1]]}))' "$W")
-AGENT=(env AGENT_HOOKS_DISABLE=1 PI_REX_NO_RENAME=1 AGY_CLI_OSC7501=off AGY_CLI_OSC94=off
+AGENT=(env ${REX_SERVER:+"REX_SERVER=$REX_SERVER"} AGENT_HOOKS_DISABLE=1 PI_REX_NO_RENAME=1 AGY_CLI_OSC7501=off
+  AGY_CLI_OSC94=off
   sh -c 'exec "$1" --model "$2" --settings "$3" --dangerously-skip-permissions --add-dir "$4" -i "$(command cat "$5")"'
   _ agy "$MODEL" "$SETTINGS" "$S" "$S/<workstream>-prompt.md")
 ```

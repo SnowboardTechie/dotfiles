@@ -255,12 +255,7 @@ def check_capacity(usage_script: Path) -> dict[str, Any]:
 
 
 def resolve_rex_server() -> str | None:
-    """The caller's Rex server endpoint: REX_SERVER, or the enclosing `rex server run --listen`.
-
-    A custom Rex server can leave REX_SERVER unset in its panes; bare rex then asks the default server,
-    which does not hold REX_BLOCK. The endpoint goes to rex through REX_SERVER, never `-S`: Rex 1.0.1's
-    `whoami --json` reports the caller's session and block only with REX_SERVER in the environment.
-    """
+    """The caller's Rex server endpoint, resolved once per command (None on the default server)."""
     return terminal_host.rex_env().get("REX_SERVER", "").strip() or None
 
 
@@ -268,7 +263,7 @@ def run_rex(rex_bin: str, args: Sequence[str], timeout: float = 30.0,
             rex_server: str | None = None) -> tuple[int, str, str]:
     try:
         done = subprocess.run([rex_bin, *args], capture_output=True, text=True, timeout=timeout,
-                              env=terminal_host.rex_env(server=rex_server))
+                              env=terminal_host.rex_env(server=rex_server, discover=lambda: None))
     except (OSError, subprocess.TimeoutExpired) as exc:
         return -1, "", str(exc)
     return done.returncode, done.stdout, done.stderr

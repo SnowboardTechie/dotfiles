@@ -53,6 +53,7 @@ def ps_process(pid: int) -> tuple[int, str] | None:
             ["ps", "-ww", "-o", "ppid=,args=", "-p", str(pid)],
             capture_output=True,
             text=True,
+            errors="replace",  # an ancestor's argv may hold bytes that aren't UTF-8
             timeout=2,
             check=False,
         )

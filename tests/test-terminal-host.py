@@ -168,6 +168,13 @@ class PsProcessTests(unittest.TestCase):
         self.assertEqual(self.run_with_ps(f"printf '\\n   42 {APP_REX} server run  \\n'"),
                          (42, f"{APP_REX} server run"))
 
+    def test_non_utf8_argv_decodes_lossily(self) -> None:
+        found = self.run_with_ps("printf '   42 cmd bad\\377arg\\n'")
+        self.assertIsNotNone(found)
+        self.assertEqual(found[0], 42)
+        self.assertTrue(found[1].startswith("cmd bad"))
+        self.assertIn("\ufffd", found[1])
+
     def test_fails_open(self) -> None:
         self.assertIsNone(self.run_with_ps("exit 1"))
         self.assertIsNone(self.run_with_ps("echo garbage"))
