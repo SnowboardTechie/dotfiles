@@ -73,7 +73,9 @@ Resolve the implementation forge's actual default branch. Fetch that branch,
 bind `origin/{default}` (or the forge-equivalent remote ref) as the planning base,
 and record its full commit SHA. Do not switch branches or create a worktree.
 Inspect implementation content against that fetched base; a dirty or stale local
-checkout is not provenance.
+checkout is not provenance. Also check `git worktree list` and open PRs on the
+implementation repository so active in-flight work this issue should build on or
+coordinate with is visible before designing.
 
 If default-branch resolution or fetch fails, stop and surface the authentication
 or remote error. Never fall back to a stale local ref.
@@ -101,17 +103,24 @@ Do not silently fall back to `~/second-brain` for project implementation plans.
 If no vault can be resolved for the workspace, stop and ask where this project's durable
 notes belong.
 
-Read the vault's `AGENTS.md`, entry point, status note when present, relevant MOC,
-and existing notes that mention the canonical issue URL, issue number plus repo,
-title terms, and likely synonyms.
+Read the vault's `AGENTS.md`, entry point (`INDEX.md`), status note when present,
+relevant MOC, standing architecture/boundary decisions (`vault/decisions/`), active
+plans (`rg -l 'status:\s*active' vault/`), and existing notes matching the issue
+URL, number, title terms, and likely synonyms. Do not rely on a narrow keyword grep
+alone: standing decisions and active sibling plans govern where work lands even
+when they never mention this issue's title.
 
 **Complete when:** one concrete vault root and one existing or proposed canonical
-note location are known, with local rules loaded.
+note location are known, with local rules, governing decisions, and active sibling plans loaded.
 
 ### 3. Inspect the implementation surface read-only
 
 Read implementation-repository instructions, manifests, relevant files, nearby
-patterns, tests, and repository-owned specs/ADRs. Trace named symbols to their
+patterns, tests, and repository-owned specs/ADRs. Follow explicit sibling-repo
+dependencies declared in manifests (`repos.tsv`, `package.json`, `Cargo.toml`,
+`flake.nix`)—and check the relevant forge repo list when org-level prior art may
+exist—so reusable primitives in Bryan's existing repos are adopted instead of
+rebuilt. Trace named symbols to their
 definitions and usages. Use one or two bounded exploration background agents when the
 issue spans distinct areas; they return findings only and must not write to
 the repository or vault. On Pi, each is a visible Pi background agent in a Rex pane
@@ -123,8 +132,10 @@ Do not invent exact file paths or APIs. External research is conditional: use
 primary documentation only when the issue depends on an API or library that the
 repository does not already establish.
 
-**Complete when:** affected surfaces, reusable patterns, tests, coupling, and
-source-backed constraints are mapped well enough to identify the real decisions.
+**Complete when:** affected surfaces, reusable patterns, reusable sibling-repo
+primitives, in-flight worktrees/PRs, governing decisions/active plans, tests,
+coupling, and source-backed constraints are mapped well enough to identify the
+real decisions.
 
 ## Phase 2: Deliberate with the Right Skills
 
@@ -328,8 +339,9 @@ strategy drift is material.
 - [ ] Issue repository and primary checkout, and implementation forge, repository and primary checkout verified
 - [ ] Implementation default branch fetched and plan grounded against its remote revision
 - [ ] The workspace's vault resolved without guessing
-- [ ] Vault-local instructions, index/MOC, and related notes read
-- [ ] Relevant code, tests, specs, and prior patterns inspected read-only
+- [ ] Vault-local instructions, index/MOC, standing decisions (`vault/decisions/`), active plans, and related notes read
+- [ ] In-flight worktrees and open PRs on the implementation repository checked
+- [ ] Relevant code, tests, specs, prior patterns, manifests, and declared sibling repos inspected read-only
 - [ ] Applicable planning/design skills loaded in the right order
 - [ ] Every load-bearing decision settled by the user
 - [ ] Canonical plan path named before writing

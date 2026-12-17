@@ -1,15 +1,14 @@
 ---
 name: vault-pkm
 description: >
-  PKM conventions for Bryan's project vaults (tracked vault/ dirs in project or
-  workspace repos, plus retained snapshots under ~/code/notes/) and personal
-  vault (~/second-brain/). Use when working in a repo with a top-level vault/,
-  in ~/code/notes/, or in ~/second-brain/ — or when capturing decisions, taking
-  notes, investigating debugs, recording learnings, or making sense of project
-  context that doesn't live in code. Encodes MOC-and-spoke topology,
-  atomic-spoke discipline, look-first/never-orphan rule, compiled-project
-  ingest/reconciliation, filename conventions, frontmatter shape, and per-vault
-  git commit discipline.
+  PKM conventions for Bryan's workspaces' vaults (tracked vault/ dirs, plus
+  retained snapshots under ~/code/archive/notes/) and personal vault
+  (~/second-brain/). Use before planning, researching options, or reading/writing
+  notes in any repo with a top-level vault/ or in ~/second-brain/ — and when
+  capturing decisions, investigations, or learnings. Encodes orientation,
+  MOC-and-spoke topology, atomic-spoke discipline, look-first/never-orphan,
+  compiled-project reconciliation, filename/frontmatter rules, and per-vault git
+  commits.
 ---
 
 # Vault PKM conventions
@@ -27,13 +26,14 @@ conventions across his workspaces' vaults and his personal vault.
   dormant/historical snapshots — check the vault's INDEX.md disposition before
   treating contents as current)
 - You're operating in `~/second-brain/`
+- You're planning, researching options, or designing a change in a workspace with a `vault/`
 - The user is capturing a decision, investigation, learning, or exploration
 - You're asked "where should this note go?" or "what does the vault say about X?"
 
 ## Step 1 — check for per-vault overrides
 
 Before applying defaults, check if the vault has an `AGENTS.md` at its root:
-- A workspace's vault: `vault/AGENTS.md` (= `~/code/notes/<vault>/AGENTS.md` via symlink)
+- A workspace's vault: `vault/AGENTS.md`
 - `~/second-brain/`: `~/second-brain/AGENTS.md` (already exists — IS the override file for that vault)
 
 If present:
@@ -53,10 +53,14 @@ mention this to the user — the Map of Content may have drifted from the vault'
 actual MOCs and active threads. This is a fallback warning, not a freshness
 window: verified changes to current state trigger reconciliation immediately.
 
-For an agent-maintained workspace's vault, also read `status.md` when present and the
-relevant topic MOC before writing. Classify the vault as active compiled work,
-a dormant snapshot, or a historical/archive corpus before treating old state as
-current.
+For an agent-maintained workspace's vault, also read `status.md` when present and
+the relevant topic MOC before planning, researching, or writing. Before proposing
+plans or options, scan standing decisions (`vault/decisions/`) and active plans
+(`rg -l 'status:\s*active' vault/` or recent files under `vault/`) rather than
+relying on a single keyword grep — governing boundary decisions and active
+workstreams often use different terms than the prompt. Classify the vault as
+active compiled work, a dormant snapshot, or a historical/archive corpus before
+treating old state as current.
 
 Pull other files lazily, following wikilinks as work surfaces them. Don't
 bulk-load the vault.

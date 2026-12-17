@@ -54,7 +54,21 @@ decision record into the appropriate drafting or conformance workflow.
 Five phases. Do not skip ahead to drafting — the draft is the *output* of the
 deliberation, not a substitute for it.
 
-### Phase 1 — Frame
+### Phase 1 — Ground and frame
+
+Before framing options or building a decision agenda, ground read-only in what
+already exists:
+
+- **Vault:** read `vault/INDEX.md`, `status.md` (when present), `vault/decisions/`,
+  and active plans (`rg -l 'status:\s*active' vault/`).
+- **Code & in-flight work:** check `git worktree list`, recent commits/open PRs,
+  and manifests (`repos.tsv`, `package.json`, `Cargo.toml`) for sibling repos or
+  existing primitives this work should build on.
+
+Separate **already-settled architecture** (active plans, accepted decisions,
+existing sibling primitives) from **genuinely open decisions**. Build on settled
+architecture rather than re-opening it into greenfield alternatives unless the
+author explicitly asks to revisit it.
 
 Establish what is actually being decided, and which downstream artifact fits:
 
@@ -315,6 +329,7 @@ the author chooses.
 
 ## Completion checklist
 
+- [ ] Existing vault decisions, active plans, in-flight worktrees, and referenced sibling repos were checked read-only before framing options.
 - [ ] The downstream artifact is explicit: ADR, tech spec, or implementation plan/handoff.
 - [ ] The ranked agenda accounts for every surfaced decision.
 - [ ] Decisions are organized by audience, and implementation or maintenance notes sit outside the decision text.
