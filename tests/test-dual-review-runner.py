@@ -230,7 +230,8 @@ FAKE_AGY = textwrap.dedent(
     Path(os.environ["FAKE_AGY_LOG"]).write_text(json.dumps({
         "args": args,
         "cwd": os.getcwd(),
-        "env": {k: os.environ.get(k) for k in ("AGENT_HOOKS_DISABLE", "PI_REX_NO_RENAME", "ANTIGRAVITY_APP_DATA_DIR")},
+        "env": {k: os.environ.get(k) for k in ("AGENT_HOOKS_DISABLE", "PI_REX_NO_RENAME", "AGY_CLI_OSC7501", "AGY_CLI_OSC94",
+                                                    "ANTIGRAVITY_APP_DATA_DIR")},
     }))
     if "-i" in args:
         import uuid
@@ -948,7 +949,8 @@ class AgyLaunchTests(AgyTestCase):
         self.assertEqual(cmd[cmd.index("--add-dir") + 1], str(self.state_dir))
         self.assertEqual(cmd[cmd.index("--print-timeout") + 1], "3600s")
         self.assertEqual(cmd[cmd.index("--effort") + 1], "high")
-        self.assertEqual(out["env"], {"AGENT_HOOKS_DISABLE": "1", "PI_REX_NO_RENAME": "1"})
+        self.assertEqual(out["env"], {"AGENT_HOOKS_DISABLE": "1", "PI_REX_NO_RENAME": "1", "AGY_CLI_OSC7501": "off",
+                                      "AGY_CLI_OSC94": "off"})
         self.assertTrue(out["capacity"]["skipped"])
         self.assertFalse(self.agy_log.exists())
         self.assertFalse(self.identity_file.exists())
@@ -972,8 +974,8 @@ class AgyLaunchTests(AgyTestCase):
         self.assertEqual(args[args.index("--add-dir") + 1], str(self.state_dir))
         self.assertEqual(args[args.index("--print-timeout") + 1], "120s")
         self.assertEqual(agy["cwd"], str(self.worktree))
-        self.assertEqual(agy["env"], {"AGENT_HOOKS_DISABLE": "1", "PI_REX_NO_RENAME": "1",
-                                      "ANTIGRAVITY_APP_DATA_DIR": str(self.app_data)})
+        self.assertEqual(agy["env"], {"AGENT_HOOKS_DISABLE": "1", "PI_REX_NO_RENAME": "1", "AGY_CLI_OSC7501": "off",
+                                      "AGY_CLI_OSC94": "off", "ANTIGRAVITY_APP_DATA_DIR": str(self.app_data)})
 
         identity = json.loads(self.identity_file.read_text())
         for key, value in {"schema_version": 1, "surface": "headless", "harness": "agy", "reviewer": "neon",
@@ -1085,7 +1087,8 @@ class AgyRexTests(AgyTestCase):
         for flag in ("--focus=false", "--keep-open"):
             self.assertIn(flag, cmd)
         agent = self.agent_cmd(cmd)
-        self.assertEqual(agent[:3], ["env", "AGENT_HOOKS_DISABLE=1", "PI_REX_NO_RENAME=1"])
+        self.assertEqual(agent[:5], ["env", "AGENT_HOOKS_DISABLE=1", "PI_REX_NO_RENAME=1", "AGY_CLI_OSC7501=off",
+                                     "AGY_CLI_OSC94=off"])
         self.assertIn(f"ANTIGRAVITY_APP_DATA_DIR={self.app_data}", agent)
         script = agent[agent.index("sh") + 2]
         self.assertTrue(script.startswith('exec "$1" '), script)
@@ -1093,7 +1096,8 @@ class AgyRexTests(AgyTestCase):
         self.assertIn("--dangerously-skip-permissions", script)
         self.assertIn('--effort "$4"', script)
         self.assertIn('--settings "$5"', script)
-        settings = json.dumps({"trustedWorkspaces": [str(self.worktree.resolve())]})
+        settings = json.dumps({"notifications": False, "title": {"enabled": False},
+                               "trustedWorkspaces": [str(self.worktree.resolve())]})
         self.assertEqual(agent[agent.index("sh") + 3:], ["_", str(self.agy), AGY_NEON_MODEL, "auto", "high",
                                                          settings, str(self.state_dir), str(self.prompt)])
         self.assertFalse(any(c[:2] == ["window", "new"] for c in self.rex_calls()))
@@ -1114,14 +1118,15 @@ class AgyRexTests(AgyTestCase):
         self.assertEqual(agy["args"][:6], ["--model", AGY_NEON_MODEL, "--mode", "auto", "--effort", "high"])
         self.assertIn("--dangerously-skip-permissions", agy["args"])
         settings = json.loads(agy["args"][agy["args"].index("--settings") + 1])
-        self.assertEqual(settings, {"trustedWorkspaces": [str(self.worktree.resolve())]},
-                         "agy trusts exactly the worktree it starts in, for this session only")
+        self.assertEqual(settings, {"notifications": False, "title": {"enabled": False},
+                                    "trustedWorkspaces": [str(self.worktree.resolve())]},
+                         "agy stays silent and trusts exactly the worktree it starts in, for this session only")
         self.assertEqual(agy["args"][agy["args"].index("--add-dir") + 1], str(self.state_dir))
         self.assertEqual(agy["args"][agy["args"].index("-i") + 1], self.prompt.read_text().rstrip("\n"),
                          "the prompt reaches agy verbatim, quotes, $ and backticks included")
         self.assertEqual(agy["cwd"], str(self.worktree))
-        self.assertEqual(agy["env"], {"AGENT_HOOKS_DISABLE": "1", "PI_REX_NO_RENAME": "1",
-                                      "ANTIGRAVITY_APP_DATA_DIR": str(self.app_data)})
+        self.assertEqual(agy["env"], {"AGENT_HOOKS_DISABLE": "1", "PI_REX_NO_RENAME": "1", "AGY_CLI_OSC7501": "off",
+                                      "AGY_CLI_OSC94": "off", "ANTIGRAVITY_APP_DATA_DIR": str(self.app_data)})
 
         identity = json.loads(self.identity_file.read_text())
         self.assertNotEqual(identity["conversation_id"], "pre-existing")
@@ -1468,12 +1473,17 @@ class AgyUnitTests(unittest.TestCase):
     def test_agy_rex_command_expands_app_data_and_reuses_agy_env(self) -> None:
         with self.env(ANTIGRAVITY_APP_DATA_DIR="~/ag"):
             cmd = self.runner.agy_rex_command("agy", "m", None, self.dir / "r.md", self.dir / "p.md", "low")
-        self.assertEqual(cmd[1:3], [f"{k}={v}" for k, v in self.runner.AGY_ENV.items()])
+        self.assertEqual(self.runner.AGY_ENV["AGY_CLI_OSC7501"], "off")
+        self.assertEqual(self.runner.AGY_ENV["AGY_CLI_OSC94"], "off")
+        self.assertEqual(cmd[1:5], [f"{k}={v}" for k, v in self.runner.AGY_ENV.items()])
         self.assertIn(f"ANTIGRAVITY_APP_DATA_DIR={self.home / 'ag'}", cmd)
         script = cmd[cmd.index("sh") + 2]
         self.assertIn('--effort "$3"', script)
-        self.assertEqual(cmd[cmd.index("sh") + 3:], ["_", "agy", "m", "low", str(self.dir), str(self.dir / "p.md")])
-        self.assertNotIn("--settings", script, "no worktree, no trust override")
+        self.assertIn('--settings "$4"', script)
+        settings = json.dumps({"notifications": False, "title": {"enabled": False}})
+        self.assertEqual(cmd[cmd.index("sh") + 3:], ["_", "agy", "m", "low", settings, str(self.dir),
+                                                     str(self.dir / "p.md")])
+        self.assertNotIn("trustedWorkspaces", json.loads(settings), "no worktree, no trust override")
 
     def test_agy_rex_command_trusts_the_worktree_as_one_positional_argument(self) -> None:
         worktree = self.dir / "it's a \"work\" tree $HOME `x`"
@@ -1486,7 +1496,8 @@ class AgyUnitTests(unittest.TestCase):
         self.assertNotIn(str(worktree), script, "the path is never spliced into the shell script")
         settings = values[4]
         self.assertTrue(settings.startswith("{"), settings)
-        self.assertEqual(json.loads(settings), {"trustedWorkspaces": [str(worktree)]})
+        self.assertEqual(json.loads(settings), {"notifications": False, "title": {"enabled": False},
+                                                "trustedWorkspaces": [str(worktree)]})
         # Run the script with printf in agy's place: --settings arrives as one argument, byte for byte.
         (self.dir / "p.md").write_text("prompt\n")
         printed = subprocess.run(["sh", "-c", script.replace('exec "$1"', 'exec printf "%s\\0"', 1), "_", *values],

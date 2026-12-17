@@ -648,7 +648,7 @@ resume a visible Rex background agent's identity.
 - [ ] Prompt contains locator, worktree, authority, and delivery permissions only
 - [ ] Destructive/history-rewriting Git operations remain prohibited
 - [ ] Visible path uses a pane in a Rex "Background Agents" tab (max four, 2x2) per references/rex-claude-handoff.md, without stealing focus
-- [ ] The background agent command sets `PI_PROGRAM_STATUS=0` (Claude: `CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1`), so Rex raises no alerts for it
+- [ ] The background agent command carries its harness's silence switches, so Rex raises no alerts for it: Pi `PI_PROGRAM_STATUS=0`; Antigravity CLI `AGY_CLI_OSC7501=off`, `AGY_CLI_OSC94=off` and `--settings` with `notifications: false` / `title.enabled: false`; Claude `CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1`
 - [ ] The orchestrator persisted all six identity fields
 - [ ] Subscription capacity passed (below the usage threshold: 75% of a 5-hour usage window, or 90% of a weekly one) and no other turn was in flight in the background agent's session
 - [ ] No overlapping turn targeted the same session; unrelated sessions were not blocked

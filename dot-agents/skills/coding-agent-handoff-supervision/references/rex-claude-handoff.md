@@ -76,7 +76,7 @@ cap=$(printf %s "$usage" | grep -oE '[0-9]+%' | head -1 | tr -d %)
 case "$usage" in *weekly*) threshold=90 ;; *) threshold=75 ;; esac
 [ -n "$cap" ] && [ "$cap" -lt "$threshold" ] || { echo "capacity $cap (usage threshold $threshold): stop"; exit 1; }
 UUID=$(uuidgen | tr A-Z a-z)
-AGENT=(env -u PI_CLAUDE_CODE_CONFIG_DIR -u CLAUDE_CONFIG_DIR PI_PROGRAM_STATUS=0 pi --name "$NAME" --session-id "$UUID"
+AGENT=(env -u PI_CLAUDE_CODE_CONFIG_DIR -u CLAUDE_CONFIG_DIR PI_PROGRAM_STATUS=0 PI_REX_NO_RENAME=1 pi --name "$NAME" --session-id "$UUID"
   --model "$MODEL" --thinking "$THINKING" "@$S/<workstream>-prompt.md")
 PANE=$("$REX" window ls --json |
   python3 "$SK/scripts/rex_background_agent_pane.py" --caller-block "$REX_BLOCK")
@@ -119,12 +119,21 @@ background agent removes the tab.
   are the assignment's prohibitions only. That fits work in Bryan's own
   repositories. When a task needs an approval gate or hard confinement, Pi
   can't give it: stop and ask Bryan, who may select a Claude background agent for it.
-- **Background agents don't notify Bryan** (Bryan, 2026-11-03, 2026-11-10). Rex raises its
-  "done" and "needs attention" alerts from OSC 7501 status reports, Pi's only
-  Rex signal. `PI_PROGRAM_STATUS=0` turns them off (and the "Background Agents" tab shows
-  no working dots). Keep it in every background agent command. The orchestrator watches
-  background agents through the transcript and completion report, never Rex's alerts. Checked
-  2026-11-10: a finished Pi turn with the variable left `program_status` empty.
+- **Background agents don't notify Bryan** (Bryan, 2026-11-03, 2026-11-10, 2026-12-17). Rex
+  raises its "done" and "needs attention" alerts from OSC 7501 status reports (and the
+  "Background Agents" tab shows working dots from them). Every background agent command
+  carries its harness's silence switches:
+  - **Pi:** `PI_PROGRAM_STATUS=0`, OSC 7501 being Pi's only Rex signal. Checked 2026-11-10:
+    a finished Pi turn with the variable left `program_status` empty.
+  - **Antigravity CLI (`agy`):** `AGY_CLI_OSC7501=off AGY_CLI_OSC94=off` plus a session-only
+    `--settings '{"notifications":false,"title":{"enabled":false}}'` (bell and desktop
+    notifications, and terminal titles). Checked 2026-12-17: without `AGY_CLI_OSC7501=off`,
+    `agy` emits OSC 7501 `blocked`, `working` and `done` reports; with all of them, a full
+    turn left `program_status` empty.
+  - **Claude Code:** `CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1` (checked 2026-11-03).
+
+  The orchestrator watches background agents through the transcript and completion report,
+  never Rex's alerts.
 - **Silence the background agent, not the tab.** Rex's per-tab mute exists only in the
   Mac app (right-click a tab); there is no CLI or API for it, and writing its
   `Workspace.mutedTabs` preference while the app runs has no effect (checked
@@ -178,6 +187,26 @@ answered this way. Close it with `/exit`; `claude --resume <UUID>` under the
 same `CLAUDE_CONFIG_DIR` reopens it. Claude's prompt suggestions grey a
 predicted next prompt into the input line (`capture --format=html` shows it at
 `opacity: 0.5`); never read it as Bryan's answer or submit it.
+
+**An Antigravity CLI (`agy`) background agent** keeps the same placement and identity
+record, with this command (the pattern `dual_review_runner.py`'s `agy_rex_command` builds).
+`sh -c` with `exec "$1"` keeps the prompt and the `--settings` object as positional
+arguments, never spliced into the script, and leaves `agy` as the pane's foreground process:
+
+```sh
+SETTINGS=$(python3 -c 'import json,sys;print(json.dumps({"notifications": False,
+  "title": {"enabled": False}, "trustedWorkspaces": [sys.argv[1]]}))' "$W")
+AGENT=(env AGENT_HOOKS_DISABLE=1 PI_REX_NO_RENAME=1 AGY_CLI_OSC7501=off AGY_CLI_OSC94=off
+  sh -c 'exec "$1" --model "$2" --settings "$3" --dangerously-skip-permissions --add-dir "$4" -i "$(command cat "$5")"'
+  _ agy "$MODEL" "$SETTINGS" "$S" "$S/<workstream>-prompt.md")
+```
+
+`--settings` is session-only and never written to `settings.json`; `trustedWorkspaces`
+names the worktree exactly, since `agy` doesn't inherit trust from a parent directory or
+Git worktree. Its transcript lands at
+`~/.gemini/antigravity-cli/brain/<conversation id>/.system_generated/logs/transcript.jsonl`
+(or under `$ANTIGRAVITY_APP_DATA_DIR`); find the new conversation by the prompt path in its
+first `USER_INPUT`, and `rex_wait.sh` reads it. Close it with `/quit`.
 
 **A Hermes background agent** uses the same placement with
 `hermes chat --query-file "$S/<workstream>-prompt.md"` as the background agent command, as

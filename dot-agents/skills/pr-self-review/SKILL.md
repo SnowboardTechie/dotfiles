@@ -120,7 +120,10 @@ Surfaces (each reviewer's `surface` in `agent-config.json`, or `--headless`):
   `pi --session-id ... @prompt` (`PI_PROGRAM_STATUS=0`, `PI_REX_NO_RENAME=1`).
   `agy` starts as interactive `agy -i "<prompt>"` with
   `--dangerously-skip-permissions --add-dir <state dir>`
-  (`AGENT_HOOKS_DISABLE=1`, `PI_REX_NO_RENAME=1`), and the launch finds its new
+  (`AGENT_HOOKS_DISABLE=1`, `PI_REX_NO_RENAME=1`, `AGY_CLI_OSC7501=off`,
+  `AGY_CLI_OSC94=off`, and a session-only `--settings` with
+  `notifications: false`, `title.enabled: false` and the worktree trusted, so
+  Rex raises no alerts for it), and the launch finds its new
   Antigravity conversation by the report path in its first message. `status`,
   `send` and `close` (`/quit`, then close the pane) work the same for both.
 - **Headless Pi (`pi -p`, no `REX_BLOCK`):** `dual_review_runner.py launch

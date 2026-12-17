@@ -173,6 +173,20 @@ class LeanIssueWorkContractTests(unittest.TestCase):
                 self.assertIn(script, self.handoff)
                 self.assertIn(script, self.helper_reference)
 
+    def test_background_agent_rex_silence_switches_are_documented_and_wired(self) -> None:
+        for name, text in (("handoff SKILL.md", self.handoff), ("rex-claude-handoff.md", self.helper_reference)):
+            for switch in ("PI_PROGRAM_STATUS=0", "AGY_CLI_OSC7501=off", "AGY_CLI_OSC94=off",
+                           "CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1"):
+                with self.subTest(doc=name, switch=switch):
+                    self.assertIn(switch, text)
+        runner = read("dot-agents/skills/pr-self-review/scripts/dual_review_runner.py")
+        for name, text in (("pr-self-review SKILL.md", self.review), ("dual_review_runner.py", runner)):
+            for switch in ("PI_PROGRAM_STATUS=0", "AGY_CLI_OSC7501", "AGY_CLI_OSC94"):
+                with self.subTest(doc=name, switch=switch):
+                    self.assertIn(switch, text)
+        self.assertIn('"notifications": False', runner)
+        self.assertIn('"title": {"enabled": False}', runner)
+
 
 class SelfReviewGateContractTests(unittest.TestCase):
     """A draft PR reaches Bryan only after pr-self-review passed on its exact head (Bryan, 2026-11-20)."""

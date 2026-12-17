@@ -75,7 +75,12 @@ PI_FALLBACK_PATHS = (
     Path("/run/current-system/sw/bin/pi"),
     Path("/usr/local/bin/pi"),
 )
-AGY_ENV = {"AGENT_HOOKS_DISABLE": "1", "PI_REX_NO_RENAME": "1"}
+AGY_ENV = {
+    "AGENT_HOOKS_DISABLE": "1",
+    "PI_REX_NO_RENAME": "1",
+    "AGY_CLI_OSC7501": "off",
+    "AGY_CLI_OSC94": "off",
+}
 SKILLS_DIR = Path(__file__).resolve().parents[2]
 HANDOFF_SCRIPTS = SKILLS_DIR / "coding-agent-handoff-supervision" / "scripts"
 
@@ -1109,9 +1114,11 @@ def agy_rex_command(agy_bin: str, model: str, mode: str | None, report_file: Pat
 
     `exec "$1"` replaces sh with agy, so Rex sees agy as the pane's foreground process.
 
-    With a worktree, agy also gets a session-only `--settings '{"trustedWorkspaces": [worktree]}'`: agy matches
-    trusted workspaces by exact path, with no parent or Git worktree inheritance, so a fresh worktree would
-    otherwise stop at the startup workspace-trust screen. The override is never written to settings.json.
+    Rex raises no alerts for a background agy pane: `AGY_ENV` turns off OSC 7501 and OSC 9;4 status reports, and a
+    session-only `--settings` object, passed as one positional argument, turns off `notifications` and `title`.
+    With a worktree, the same object also sets `trustedWorkspaces: [worktree]`: agy matches trusted workspaces by
+    exact path, with no parent or Git worktree inheritance, so a fresh worktree would otherwise stop at the startup
+    workspace-trust screen. The override is never written to settings.json.
     """
     env = ["env", *(f"{k}={v}" for k, v in AGY_ENV.items())]
     app_data = os.environ.get("ANTIGRAVITY_APP_DATA_DIR", "").strip()
@@ -1125,9 +1132,11 @@ def agy_rex_command(agy_bin: str, model: str, mode: str | None, report_file: Pat
     if thinking in AGY_EFFORTS:
         values.append(thinking)
         flags.append(f'--effort "${len(values)}"')
+    settings: dict[str, Any] = {"notifications": False, "title": {"enabled": False}}
     if worktree is not None:
-        values.append(json.dumps({"trustedWorkspaces": [str(worktree)]}))
-        flags.append(f'--settings "${len(values)}"')
+        settings["trustedWorkspaces"] = [str(worktree)]
+    values.append(json.dumps(settings))
+    flags.append(f'--settings "${len(values)}"')
     values.append(str(report_file.parent))
     add_dir = len(values)
     values.append(str(prompt_file))
