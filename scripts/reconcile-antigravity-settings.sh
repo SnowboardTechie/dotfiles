@@ -6,7 +6,10 @@
 # ~/.gemini/antigravity-cli/settings.json, so that file cannot be stowed or
 # symlinked directly. This reconciler merges only the managed settings in place:
 #   - toolPermission: always-proceed (persistent equivalent of --dangerously-skip-permissions)
-#   - agentMode: accept-edits (auto-approves workspace edits without auto-enabling the sandbox)
+#   - agentMode: "" (explicit default mode — avoids the misleading accept-edits
+#     badge/placeholder while preventing agy v1.5.7+'s omitted-key "auto" default
+#     from enabling the terminal sandbox; "default" is rejected by agy's schema,
+#     and "" survives agy startup and /config saves)
 #   - allowNonWorkspaceAccess: true
 #   - artifactReviewPolicy: always-proceed
 #   - enableTerminalSandbox: unset/false (removed if set to true, because agy strips
@@ -74,7 +77,7 @@ parent = os.path.dirname(path)
 
 DESIRED_SETTINGS = {
     "toolPermission": "always-proceed",
-    "agentMode": "accept-edits",
+    "agentMode": "",
     "allowNonWorkspaceAccess": True,
     "artifactReviewPolicy": "always-proceed",
 }

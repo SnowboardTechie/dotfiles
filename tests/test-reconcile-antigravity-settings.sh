@@ -49,6 +49,7 @@ H="$TMP/home-existing"
 mkdir -p "$H/.gemini/antigravity-cli"
 cat >"$H/.gemini/antigravity-cli/settings.json" <<'JSON'
 {
+  "agentMode": "accept-edits",
   "model": "Gemini 4 Neon (High)",
   "enableTerminalSandbox": true,
   "allowNonWorkspaceAccess": 1,
@@ -74,6 +75,7 @@ chmod 600 "$H/.gemini/antigravity-cli/settings.json"
 out="$(run "$H" "$TMP/bin" --check)"; rc=$?
 check "check exits 0 with drift" "0" "$rc"
 check "check reports toolPermission drift" "yes" "$(grep -q 'WOULD SET toolPermission:' <<<"$out" && echo yes || echo no)"
+check "check reports agentMode drift" "yes" "$(grep -q 'WOULD SET agentMode: "accept-edits" -> ""' <<<"$out" && echo yes || echo no)"
 check "check reports bool/int type drift" "yes" "$(grep -q 'WOULD SET allowNonWorkspaceAccess: 1 -> true' <<<"$out" && echo yes || echo no)"
 check "check reports sandbox unset" "yes" "$(grep -q 'WOULD UNSET enableTerminalSandbox: true -> <default false>' <<<"$out" && echo yes || echo no)"
 check "check reports deny guardrails to add" "yes" "$(grep -q 'WOULD ADD 13 guardrail(s) to permissions.deny' <<<"$out" && echo yes || echo no)"
@@ -82,7 +84,8 @@ check "check does not mutate settings.json" "null" "$(json_expr "$H/.gemini/anti
 out="$(run "$H" "$TMP/bin" --apply)"; rc=$?
 check "apply exits 0" "0" "$rc"
 check "apply sets toolPermission" '"always-proceed"' "$(json_expr "$H/.gemini/antigravity-cli/settings.json" "d.get('toolPermission')")"
-check "apply sets agentMode" '"accept-edits"' "$(json_expr "$H/.gemini/antigravity-cli/settings.json" "d.get('agentMode')")"
+check "apply sets agentMode to empty default" '""' "$(json_expr "$H/.gemini/antigravity-cli/settings.json" "d.get('agentMode')")"
+check "apply keeps explicit agentMode key" 'true' "$(json_expr "$H/.gemini/antigravity-cli/settings.json" "'agentMode' in d")"
 check "apply fixes int to bool for allowNonWorkspaceAccess" 'true' "$(json_expr "$H/.gemini/antigravity-cli/settings.json" "d.get('allowNonWorkspaceAccess') is True")"
 check "apply unsets enableTerminalSandbox" 'false' "$(json_expr "$H/.gemini/antigravity-cli/settings.json" "'enableTerminalSandbox' in d")"
 check "apply sets artifactReviewPolicy" '"always-proceed"' "$(json_expr "$H/.gemini/antigravity-cli/settings.json" "d.get('artifactReviewPolicy')")"
@@ -101,6 +104,7 @@ out="$(run "$H" "$TMP/bin" --apply)"; rc=$?
 after_inode="$(stat -c '%i:%Y' "$H/.gemini/antigravity-cli/settings.json" 2>/dev/null || stat -f '%i:%m' "$H/.gemini/antigravity-cli/settings.json")"
 check "second apply exits 0" "0" "$rc"
 check "second apply reports 6 ok lines" "6" "$(grep -c '^  ok:' <<<"$out")"
+check "second apply reports default agentMode ok" "yes" "$(grep -q 'ok: agentMode = ""' <<<"$out" && echo yes || echo no)"
 check "second apply reports default sandbox ok" "yes" "$(grep -q 'ok: enableTerminalSandbox = false (default)' <<<"$out" && echo yes || echo no)"
 check "second apply leaves file untouched" "$before_inode" "$after_inode"
 
@@ -116,6 +120,8 @@ check "fresh apply exits 0" "0" "$rc"
 check "fresh apply creates settings.json" "yes" "$([[ -f "$H/.gemini/antigravity-cli/settings.json" ]] && echo yes || echo no)"
 check "fresh apply sets mode 600" "600" "$(file_mode "$H/.gemini/antigravity-cli/settings.json")"
 check "fresh apply sets toolPermission" '"always-proceed"' "$(json_expr "$H/.gemini/antigravity-cli/settings.json" "d.get('toolPermission')")"
+check "fresh apply sets explicit empty agentMode" '""' "$(json_expr "$H/.gemini/antigravity-cli/settings.json" "d.get('agentMode')")"
+check "fresh apply keeps agentMode key" 'true' "$(json_expr "$H/.gemini/antigravity-cli/settings.json" "'agentMode' in d")"
 check "fresh apply omits default enableTerminalSandbox" 'false' "$(json_expr "$H/.gemini/antigravity-cli/settings.json" "'enableTerminalSandbox' in d")"
 
 # 4. Existing ~/.gemini/antigravity-cli without agy on PATH still reconciles.
