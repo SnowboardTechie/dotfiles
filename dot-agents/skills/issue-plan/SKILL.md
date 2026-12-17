@@ -103,15 +103,12 @@ Do not silently fall back to `~/second-brain` for project implementation plans.
 If no vault can be resolved for the workspace, stop and ask where this project's durable
 notes belong.
 
-Run `vault-pkm` Steps 1–2 against the resolved `{VAULT_ROOT}` (covering local
-rules, `INDEX.md`, `status.md`, relevant MOC, standing decisions in
-`{VAULT_ROOT}/decisions/`, and active or approved plans), then check existing
-notes matching the issue URL, number, title terms, and likely synonyms. Do not
-rely on a narrow keyword grep alone: standing decisions and active sibling plans
-govern where work lands even when they never mention this issue's title.
+Run `vault-pkm` Steps 1–2 against the resolved `{VAULT_ROOT}`, then check
+existing notes matching the issue URL, number, title terms, and likely synonyms.
 
 **Complete when:** one concrete vault root and one existing or proposed canonical
-note location are known, with local rules, governing decisions, and active sibling plans loaded.
+note location are known, with local rules, governing decisions, and active or
+approved sibling plans loaded.
 
 ### 3. Inspect the implementation surface read-only
 

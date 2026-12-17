@@ -37,7 +37,7 @@ these defaults.
 
 ## Workspace boundary
 
-Stay inside the launched workspace (the cwd) for ordinary lookups; never run recursive `find`, `rg`, `grep`, or `fd` over `~`, `/`, or `~/code`. Inside the workspace, search one place at a time and stop at the first result that settles the question (Bryan, 2026-11-18). Without asking, you may read skill/harness docs named by path in the system prompt, follow explicit read-only references in Bryan's own workspaces to sibling repos under `~/code/` declared in `repos.tsv`, manifests, `AGENTS.md`, or active vault plans/decisions — never credential or env files (`~/.secrets`, `~/.ssh`, `~/.gnupg`, `.env*`) or unrelated personal/client repos or vaults — and, during cross-project planning or research, run a non-recursive `ls -1 ~/code` plus targeted reads of matching repos' `README.md` or `vault/INDEX.md`. For any other out-of-workspace read, name what you checked and ask first.
+Stay inside the launched workspace (the cwd) for ordinary lookups; never run recursive `find`, `rg`, `grep`, or `fd` over `~`, `/`, or `~/code`. Inside the workspace, search one place at a time and stop at the first result that settles the question (Bryan, 2026-11-18). Without asking, you may read skill/harness docs named by path in the system prompt, and — in Bryan's own workspaces — follow explicit read-only references to sibling repos under `~/code/` declared in `repos.tsv`, manifests, `AGENTS.md`, or active or approved vault plans/decisions, or during cross-project planning or research run a non-recursive `ls -1 ~/code` plus targeted reads of matching repos' `README.md` or `vault/INDEX.md`. Never read credential or env files (`~/.secrets`, `~/.ssh`, `~/.gnupg`, `.env*`) or unrelated personal/client repos or vaults without asking. For any other out-of-workspace read, name what you checked and ask first.
 
 ## Background agents and models
 
@@ -71,7 +71,7 @@ Stay inside the launched workspace (the cwd) for ordinary lookups; never run rec
   - When `implement` or `implement-spec` runs, the Worktrunk rule still holds: never commit to the current branch of a primary checkout, and never make a branch or worktree outside Worktrunk.
   - Before `to-spec` or `to-tickets` posts to a tracker in the SGG workspace's repositories or any public repository, show Bryan the full text and wait for his approval. On his personal private repositories they post as written.
   - When a skill would open a local HTML file (`improve-codebase-architecture`, `teach`, `prototype`), serve it on a tailnet URL instead.
-  - When `research` dispatches a background agent, ground its brief in Bryan's existing repos, active vault plans, and live setup (or tell it to check them first).
+  - When `research` dispatches a background agent, ground its brief in Bryan's existing repos, active or approved vault plans, and live setup (or tell it to check them first).
 
 ## Harness notes
 

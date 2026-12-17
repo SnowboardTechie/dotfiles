@@ -65,7 +65,7 @@ already exists:
   and manifests (`repos.tsv`, `package.json`, `Cargo.toml`) for sibling repos or
   existing primitives this work should build on.
 
-Separate **already-settled architecture** (active plans, accepted decisions,
+Separate **already-settled architecture** (active or approved plans, accepted decisions,
 existing sibling primitives) from **genuinely open decisions**. Build on settled
 architecture rather than re-opening it into greenfield alternatives unless the
 author explicitly asks to revisit it.
@@ -329,7 +329,7 @@ the author chooses.
 
 ## Completion checklist
 
-- [ ] Existing vault decisions, active plans, in-flight worktrees, and referenced sibling repos were checked read-only before framing options.
+- [ ] Existing vault decisions, active or approved plans, in-flight worktrees, and referenced sibling repos were checked read-only before framing options.
 - [ ] The downstream artifact is explicit: ADR, tech spec, or implementation plan/handoff.
 - [ ] The ranked agenda accounts for every surfaced decision.
 - [ ] Decisions are organized by audience, and implementation or maintenance notes sit outside the decision text.
