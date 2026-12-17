@@ -94,26 +94,22 @@ read_source_record() { # <key>
 }
 SKILL_SOURCE_URL="$(read_source_record upstream)"
 PIN="$(read_source_record commit)"
-# His skills left out (superfluous or handled natively): the record's
-# `excluded`, a list of skill names, read by the pi-bots watch job too.
-EXCLUDED_NAMES="$(python3 -c '
-import json, re, sys
-names = json.load(open(sys.argv[1])).get("excluded", [])
-if not isinstance(names, list) or not all(isinstance(n, str) and re.fullmatch(r"[a-z0-9][a-z0-9-]*", n) for n in names):
-    sys.exit("excluded must be a list of skill names")
-print("\n".join(names))' "$SOURCE_RECORD")" || {
-    echo "  ERROR: $SOURCE_RECORD has an unusable excluded list" >&2
-    exit 1
-}
-EXCLUDED_MATTPOCOCK_SKILLS=()
-while IFS= read -r name; do
-    [[ -n "$name" ]] && EXCLUDED_MATTPOCOCK_SKILLS+=("$name")
-done <<<"$EXCLUDED_NAMES"
 if [[ ! "$PIN" =~ ^[0-9a-f]{40}$ ]]; then
     echo "  ERROR: pinned commit in $SOURCE_RECORD is not a full SHA: $PIN" >&2
     exit 1
 fi
 echo "  pin: $PIN"
+# His skills left out (superfluous or handled natively): the record's
+# `excluded`, a list of skill names, read by the pi-bots watch job too.
+EXCLUDED_RE="$(python3 -c '
+import json, re, sys
+names = json.load(open(sys.argv[1])).get("excluded", [])
+if not isinstance(names, list) or not all(isinstance(n, str) and re.fullmatch(r"[a-z0-9][a-z0-9-]*", n) for n in names):
+    sys.exit("excluded must be a list of skill names")
+print("|".join(names))' "$SOURCE_RECORD")" || {
+    echo "  ERROR: $SOURCE_RECORD has an unusable excluded list" >&2
+    exit 1
+}
 
 same_repo() { # <url> <url>
     local a="${1%/}" b="${2%/}"
@@ -233,12 +229,10 @@ report_settings() {
 # Print "<group>/<name>" for every curated skill at the pin in <repo>, or
 # nothing when that repository lacks the pinned commit.
 promoted_at_pin() { # <repo>
-    local excluded_re
     git -C "$1" cat-file -e "$PIN^{commit}" 2>/dev/null || return 0
-    excluded_re="$(IFS='|'; echo "${EXCLUDED_MATTPOCOCK_SKILLS[*]-}")"
     git -C "$1" ls-tree -r --name-only "$PIN" -- skills/engineering skills/productivity |
         sed -nE 's#^skills/(engineering|productivity)/([^/]+)/SKILL\.md$#\1/\2#p' |
-        { if [[ -n "$excluded_re" ]]; then grep -vE "^(engineering|productivity)/(${excluded_re})\$"; else cat; fi; } || true
+        grep -vE "^(engineering|productivity)/(${EXCLUDED_RE})\$" || true
 }
 
 # A link is this script's when its raw target lies in the checkout, at the

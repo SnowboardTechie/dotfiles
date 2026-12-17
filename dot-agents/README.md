@@ -114,9 +114,8 @@ are not adapted: harnesses load a curated subset as written from one checkout.
 keeps it at the source record's `commit` in `~/.local/share/mattpocock-skills`,
 removes legacy directory entries from Pi's settings, and links each curated
 skill into `~/.agents/skills` (Shared for Pi + Antigravity), `~/.claude/skills`,
-and `~/.config/opencode/skills` under its own name. Excluded upstream skills
-(`handoff`, `implement`, `implement-spec`, `pr`, `setup-matt-pocock-skills`,
-`ask-matt`, `grill-me`, `wait-what`) are omitted and pruned if present. Those
+and `~/.config/opencode/skills` under its own name. The skills the source
+record's `excluded` names are omitted and pruned if present. Those
 links are not skill pool links: the skill pool's reconciler never touches them,
 and his script owns only links into the checkout.
 
@@ -133,7 +132,7 @@ reaches through a workspace's tracker doc and the `forgejo-map` command.
 The pi-bots scheduled job `mattpocock-skill-watch` advances Matt Pocock's pin by itself
 (Bryan, 2026-11-16). Each week, when his repository's `main` is ahead of the pin, it moves `commit`,
 `version` and `verifiedOn` in the source record, runs the reconciler, checks that Pi
-loads every promoted skill from the checkout, commits the source record alone to
+loads every promoted skill not in `excluded` from the checkout, commits the source record alone to
 `main` and announces the advance in Matrix with the rollback. A failed load
 puts the old pin back. Every other source's pin is still a reviewed change.
 
