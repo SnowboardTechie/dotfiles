@@ -70,7 +70,7 @@ class AgentConfigTests(unittest.TestCase):
             reviewers["neon"],
             {
                 "harness": "agy",
-                "surface": "headless",
+                "surface": "rex",
                 "model": "gemini-4-neon-high",
                 "thinking": "high",
                 "mode": "auto",

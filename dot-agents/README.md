@@ -1,7 +1,22 @@
 # dot-agents
 
-Single source of truth for Bryan's **personal agent skills**, shared across the
-four coding agents he runs: **Pi**, **Antigravity**, **Claude Code**, and **OpenCode**.
+Single source of truth for what Bryan's four coding-agent harnesses share — **Pi**,
+**Antigravity**, **Claude Code**, and **OpenCode**:
+
+- [`GLOBAL-CORE.md`](GLOBAL-CORE.md): the one global rules file, linked into each
+  harness's user-level rules path by
+  [`../scripts/reconcile-agent-rules.sh`](../scripts/reconcile-agent-rules.sh)
+  (`~/.pi/agent/AGENTS.md`, `~/.claude/CLAUDE.md`, `~/.gemini/config/AGENTS.md`,
+  `~/.config/opencode/AGENTS.md`, `~/.pi/pstack/AGENTS.md`). It replaced four
+  per-harness copies that drifted; keep it under 24,000 bytes.
+- [`agent-config.json`](agent-config.json): which harness and model fill each
+  role (implementer, the two cold reviewers, the namer, the classifier), read
+  through `lib/agent_config.py` and `lib/agent-config.ts`.
+- [`hooks/`](hooks/): the Antigravity CLI's Rex and guardrails hooks, wired by
+  `../dot-gemini/config/hooks.json` (linked by `../scripts/reconcile-antigravity.sh`),
+  over the same `lib/` cores Pi's extensions use; `scripts/agy-statusline.sh` is
+  the optional status-line segment.
+- `skills/`: the personal agent skills, below.
 
 ## How it works
 
@@ -33,11 +48,11 @@ one-line change to a curation array.
 
 ## Curation
 
-`~/.agents/skills` is the **Shared** pool for Pi + Antigravity parity (36 portable
-dev, SGG, VPS, and life-ops skills); Pi adds the 3 Pi/Rex-specific orchestration
-workflows in `~/.pi/agent/skills` (`next-session`, `draw-it`,
-`coding-agent-handoff-supervision`), and Antigravity keeps `dual-pr-review` in
-`~/.gemini/config/skills` for its sessions outside Rex. Personal knowledge
+`~/.agents/skills` is the **Shared** pool for Pi + Antigravity parity (39 portable
+dev, SGG, VPS, life-ops and Rex orchestration skills, including `next-session`,
+`draw-it` and `coding-agent-handoff-supervision`, since the Antigravity CLI drives
+Rex background agents too); Pi and Claude Code get the same set, and Antigravity
+keeps `dual-pr-review` in `~/.gemini/config/skills` for its sessions outside Rex. Personal knowledge
 lives in `~/second-brain/` (Forgejo Git), written through `vault-pkm` like any
 other vault, with `knowledge-capture` routing resting-point captures between it
 and workspace vaults.

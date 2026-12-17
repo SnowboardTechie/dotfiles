@@ -14,7 +14,9 @@
 #   - auth.json (mode 600) with the opencode-go key as a `!cat` command that
 #     reads ~/.secrets/opencode-api-key. Created only when absent; an existing
 #     one is never rewritten or printed, only reported when it lacks the entry.
-#   - AGENTS.md: a link to dot-pi/agent/AGENTS.md.
+#   - AGENTS.md: a link to dot-agents/GLOBAL-CORE.md, the global agent rules
+#     (scripts/reconcile-agent-rules.sh keeps the same link once the directory
+#     exists). A link to the retired dot-pi/agent/AGENTS.md is repointed.
 # Any other file in the directory is left alone, and so is a foreign file or
 # link where one of the links above belongs (reported).
 # PI_PSTACK_DIR overrides the directory (tests). Skips without pi or claude.
@@ -48,7 +50,7 @@ fi
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LEDGER="$REPO_ROOT/dot-agents/skill-sources/pstack-claude.json"
 SHEET_REL="dot-agents/pstack-forgejo/pstack-models.md"
-INSTRUCTIONS_REL="dot-pi/agent/AGENTS.md"
+INSTRUCTIONS_REL="dot-agents/GLOBAL-CORE.md"
 DIR="${PI_PSTACK_DIR:-$HOME/.pi/pstack}"
 SETTINGS="$DIR/settings.json"
 AUTH="$DIR/auth.json"
@@ -167,15 +169,16 @@ PY
     fi
 done
 
-# ensure_link <path in the directory> <path relative to the repository>
-# A link to the same relative path in another checkout of this repository (a
-# worktree, or ~/code/dotfiles) is this reconciler's own and is repointed here.
+# ensure_link <path in the directory> <path relative to the repository> [<old relative path>]
+# A link to the same relative path, or to the old one, in another checkout of
+# this repository (a worktree, or ~/code/dotfiles) is this reconciler's own and
+# is repointed here, even when it dangles.
 ensure_link() {
-    local dest="$1" src="$REPO_ROOT/$2" target
+    local dest="$1" src="$REPO_ROOT/$2" old="${3:-$2}" target
     target="$(readlink "$dest" 2>/dev/null || true)"
     if [[ -L "$dest" && "$target" == "$src" ]]; then
         echo "  ok: $dest"
-    elif [[ -L "$dest" && "$target" == /*"/$2" ]]; then
+    elif [[ -L "$dest" && ( "$target" == /*"/$2" || "$target" == /*"/$old" ) ]]; then
         if [[ "$MODE" == "apply" ]]; then
             ln -sfn "$src" "$dest"
             echo "  Repointed $dest -> $src"
@@ -194,7 +197,7 @@ ensure_link() {
 }
 
 ensure_link "$DIR/pstack-models.md" "$SHEET_REL"
-ensure_link "$DIR/AGENTS.md" "$INSTRUCTIONS_REL"
+ensure_link "$DIR/AGENTS.md" "$INSTRUCTIONS_REL" "dot-pi/agent/AGENTS.md"
 
 # auth.json: created when absent, never rewritten or printed.
 if [[ -e "$AUTH" || -L "$AUTH" ]]; then

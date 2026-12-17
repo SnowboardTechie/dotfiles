@@ -69,7 +69,7 @@ restored. Rerun them all with `../scripts/prove-breaks`. Add a row and an entry 
 | Pi extensions apply links nothing | `scripts/reconcile-pi-extensions.sh` | `omarchy-setup` | Pi extensions linked |
 | enabling replaces Omarchy's plugin list instead of adding to it | `scripts/reconcile-omarchy-auto-suspend.sh` | `omarchy-setup` | shell.json keeps Omarchy's plugin and adds ours once |
 | the existing-entry count ignored, so every apply adds the service again | `scripts/reconcile-omarchy-auto-suspend.sh` | `omarchy-setup` | second apply left every path and file identical |
-| a foreign file in `~/.pi/agent` is replaced by the repo link | `scripts/reconcile-pi-extensions.sh` | `omarchy-setup` | Bryan's own Pi AGENTS.md is kept |
+| a foreign rules file in `~/.pi/agent` is replaced by the global rules link | `scripts/reconcile-agent-rules.sh` | `omarchy-setup` | Bryan's own Pi AGENTS.md is kept |
 | a fresh clone is checked out one commit off the pin | `scripts/reconcile-mattpocock-skills.sh` | `omarchy-setup` | Matt Pocock's checkout is at the pin |
 | the Pi packages reconciler dropped from the list | `scripts/setup-omarchy.sh` | `omarchy-setup` | check runs Pi packages (check) |
 | Ble.sh check mode proposes nothing | `scripts/reconcile-bash-enhancements.sh` | `omarchy-setup` | check proposes: would append: guarded Ble.sh source line |
@@ -80,7 +80,7 @@ restored. Rerun them all with `../scripts/prove-breaks`. Add a row and an entry 
 | Pi settings entries not written | `scripts/reconcile-mattpocock-skills.sh` | `omarchy-setup` | Pi lists his two skill directories |
 | the OpenCode links are never made | `scripts/reconcile-mattpocock-skills.sh` | `omarchy-setup` | his tdd is linked for OpenCode |
 | `~/.secrets` created world-readable | `setup-platform-configs.sh` | `platform-setup` | ~/.secrets is created private |
-| a differing OpenCode AGENTS.md is replaced by the link | `setup-platform-configs.sh` | `platform-setup` | the file is untouched |
+| a differing OpenCode AGENTS.md is replaced by the link | `scripts/reconcile-agent-rules.sh` | `platform-setup` | the file is untouched |
 | the watcher is bootstrapped into launchd on every run | `scripts/reconcile-rex-agent-sessions.sh` | `platform-setup` | launchd is not reloaded |
 | an anthropic default is treated as an explicit choice and left | `scripts/reconcile-pi-claude-code.sh` | `platform-setup` | Pi's anthropic default switches to claude-code |
 | a package whose name merely starts with a pinned name counts as another version of it, so it is removed | `scripts/reconcile-pi-packages.sh` | `platform-setup` | another package whose name starts with a pinned one is kept |
@@ -99,6 +99,8 @@ restored. Rerun them all with `../scripts/prove-breaks`. Add a row and an entry 
 | an auth.json without the OpenCode entry is not reported | `scripts/reconcile-pi-pstack.sh` | `platform-setup` | the missing OpenCode entry is reported |
 | installed packages are never recognised, so every run reinstalls them | `scripts/reconcile-pi-pstack.sh` | `platform-setup` | every path and file is unchanged |
 | the stub pi ignores PI_CODING_AGENT_DIR and always edits the main Pi directory | `.agents/skills/verify/scripts/dotfiles-verify` | `platform-setup` | pstack's port is not installed into the main Pi directory |
+| links to the retired per-harness rules files are left pointing there | `scripts/reconcile-agent-rules.sh` | `platform-setup` | a retired Pi rules link is repointed at the global rules |
+| the Antigravity hooks are never linked | `scripts/reconcile-antigravity.sh` | `platform-setup` | the Antigravity CLI's hooks are linked |
 | conflicts reported but the run exits 0 | `scripts/reconcile-agent-commands.sh` | `agent-commands` | file, check: exits 1 |
 | a live link into another checkout is treated as stale and repointed | `scripts/reconcile-agent-commands.sh` | `agent-commands` | live-link, check: exits 1 |
 | forgejo-map no longer follows its own link to find the adapter | `dot-agents/bin/forgejo-map` | `agent-commands` | --help exits 0 |

@@ -78,15 +78,17 @@ H="$(new_home)"
 TMP_HOMES+=("$H")
 out="$(HOME="$H" "$RECONCILER" --apply 2>&1)"; rc=$?
 check "t1: apply exits 0 on a fresh home" test "$rc" -eq 0
-check "t1: Shared receives 36 skill pool links" test "$(links_into_skill_pool "$H/.agents/skills")" -eq 36
+check "t1: Shared receives 39 skill pool links" test "$(links_into_skill_pool "$H/.agents/skills")" -eq 39
 check "t1: Shared gets manta-notes"            link_resolves_to "$H/.agents/skills/manta-notes" "$SKILL_POOL/manta-notes"
 check "t1: no harness gets a retired adapted or retired pool skill" bash -c 'for d in "$1/.agents/skills" "$1/.claude/skills" "$1/.config/opencode/skills" "$1/.pi/agent/skills" "$1/.gemini/config/skills"; do for n in grilling wayfinder tdd diagnosing-bugs codebase-architecture guided-learning bot-planning bot-reminders rex gamedev obsidian find-skills superwhisper-meetings weekly-planning hex-meeting-notes multiagent-pr-review; do [[ ! -e "$d/$n" && ! -L "$d/$n" ]] || exit 1; done; done' _ "$H"
 check "t1: Shared gets ADR coaching" link_resolves_to "$H/.agents/skills/adr-and-spec-coach" "$SKILL_POOL/adr-and-spec-coach"
 check "t1: Shared gets conforming specs" link_resolves_to "$H/.agents/skills/conforming-tech-specs" "$SKILL_POOL/conforming-tech-specs"
 check "t1: Shared gets shared handoff" link_resolves_to "$H/.agents/skills/session-handoff" "$SKILL_POOL/session-handoff"
 check "t1: Shared gets teammate PR review" link_resolves_to "$H/.agents/skills/teammate-pr-review" "$SKILL_POOL/teammate-pr-review"
-check "t1: Shared excludes Pi/Rex orchestration" test ! -e "$H/.agents/skills/coding-agent-handoff-supervision"
-check "t1: Claude receives 36 skill pool links"   test "$(links_into_skill_pool "$H/.claude/skills")" -eq 36
+check "t1: Shared gets handoff supervision" link_resolves_to "$H/.agents/skills/coding-agent-handoff-supervision" "$SKILL_POOL/coding-agent-handoff-supervision"
+check "t1: Shared gets next-session"        link_resolves_to "$H/.agents/skills/next-session" "$SKILL_POOL/next-session"
+check "t1: Shared gets draw-it"             link_resolves_to "$H/.agents/skills/draw-it" "$SKILL_POOL/draw-it"
+check "t1: Claude receives 39 skill pool links"   test "$(links_into_skill_pool "$H/.claude/skills")" -eq 39
 check "t1: OpenCode receives 19 skill pool links" test "$(links_into_skill_pool "$H/.config/opencode/skills")" -eq 19
 check "t1: Pi receives 39 skill pool links"       test "$(links_into_skill_pool "$H/.pi/agent/skills")" -eq 39
 check "t1: Antigravity receives 1 skill pool link" test "$(links_into_skill_pool "$H/.gemini/config/skills")" -eq 1
@@ -156,7 +158,7 @@ mkdir -p "$H2/.agents/skills/adr-and-spec-coach" "$H2/.codex/skills/.system"
 printf 'local ADR skill\n' > "$H2/.agents/skills/adr-and-spec-coach/marker"
 printf 'bundled\n' > "$H2/.codex/skills/.system/marker"
 ln -s "$H2/missing-foreign" "$H2/.agents/skills/conforming-tech-specs"
-ln -s "$SKILL_POOL/next-session" "$H2/.agents/skills/next-session"
+ln -s "$SKILL_POOL/dual-pr-review" "$H2/.agents/skills/dual-pr-review"
 before_shared="$(snapshot "$H2")"
 out="$(HOME="$H2" "$RECONCILER" --check 2>&1)"
 check "Shared: dry run preserves all entries" test "$before_shared" = "$(snapshot "$H2")"
@@ -164,7 +166,7 @@ out="$(HOME="$H2" "$RECONCILER" --apply 2>&1)"
 check "Shared: real skill conflict preserved" test -f "$H2/.agents/skills/adr-and-spec-coach/marker"
 check "Shared: broken foreign conflict preserved" test "$(readlink "$H2/.agents/skills/conforming-tech-specs")" = "$H2/missing-foreign"
 check "Shared: conflict warning emitted" bash -c 'grep -q "Shared/conforming-tech-specs is a foreign symlink" <<<"$1"' _ "$out"
-check "Shared: stale skill pool link pruned" test ! -L "$H2/.agents/skills/next-session"
+check "Shared: stale skill pool link pruned" test ! -L "$H2/.agents/skills/dual-pr-review"
 check "Shared: bundled Codex skills untouched" test -f "$H2/.codex/skills/.system/marker"
 
 # Links an older curation left for the six skills adapted from Matt Pocock's,

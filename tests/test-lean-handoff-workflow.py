@@ -177,7 +177,7 @@ class SelfReviewGateContractTests(unittest.TestCase):
         cls.handoff = read("dot-agents/skills/coding-agent-handoff-supervision/SKILL.md")
         cls.review = read("dot-agents/skills/pr-self-review/SKILL.md")
         cls.ship = read("dot-agents/skills/ship/SKILL.md")
-        cls.pi_rules = read("dot-pi/agent/AGENTS.md")
+        cls.global_rules = read("dot-agents/GLOBAL-CORE.md")
 
     @staticmethod
     def section(text: str, heading: str) -> str:
@@ -233,8 +233,8 @@ class SelfReviewGateContractTests(unittest.TestCase):
         self.assertIn("exits 0", exit_step)
         self.assertIn(self.VERIFIER, self.section(self.review, "## Verification Checklist"))
 
-    def test_pi_rules_hold_the_gate(self) -> None:
-        rule = next(line for line in self.pi_rules.splitlines() if self.VERIFIER in line)
+    def test_global_rules_hold_the_gate(self) -> None:
+        rule = next(line for line in self.global_rules.splitlines() if self.VERIFIER in line)
         self.assertIn("(Bryan, 2026-11-20)", rule)
         self.assertIn("readiness line", rule)
         self.assertIn("hand-written brief", rule)

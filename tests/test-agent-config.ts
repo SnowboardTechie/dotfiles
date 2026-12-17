@@ -63,7 +63,7 @@ test("the repository config loads with every role", () => {
 	});
 	assert.deepEqual(reviewers.neon, {
 		harness: "agy",
-		surface: "headless",
+		surface: "rex",
 		model: "gemini-4-neon-high",
 		thinking: "high",
 		mode: "auto",

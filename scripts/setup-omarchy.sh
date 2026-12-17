@@ -3,9 +3,10 @@
 #
 # Omarchy owns its own environment (shell, terminal, editor, Git, GPG,
 # Zed, and tool settings). This setup entry point deploys only additive personal
-# assets — curated skills, portable aliases, guarded Bash enhancements,
-# personal shell plugins, Pi's extensions and Claude Code provider, and retired
-# agent-memory cleanup — and never runs Stow, installs system packages, or uses
+# assets — curated skills, the global agent rules, portable aliases, guarded
+# Bash enhancements, personal shell plugins, Pi's extensions and Claude Code
+# provider, the Antigravity CLI's settings and hooks, and retired agent-memory
+# cleanup — and never runs Stow, installs system packages, or uses
 # elevated privileges.
 #
 # It deliberately leaves out reconcile-pi-pstack.sh: pstack's own Pi directory
@@ -75,6 +76,7 @@ echo "Omarchy additive setup ($MODE)"
 
 RECONCILERS=(
     "$SCRIPT_DIR/reconcile-agent-skills.sh"
+    "$SCRIPT_DIR/reconcile-agent-rules.sh"
     "$SCRIPT_DIR/reconcile-shell-additions.sh"
     "$SCRIPT_DIR/reconcile-bash-enhancements.sh"
     "$SCRIPT_DIR/reconcile-omarchy-auto-suspend.sh"
@@ -84,6 +86,7 @@ RECONCILERS=(
     "$SCRIPT_DIR/reconcile-pi-packages.sh"
     "$SCRIPT_DIR/reconcile-mattpocock-skills.sh"
     "$SCRIPT_DIR/reconcile-antigravity-settings.sh"
+    "$SCRIPT_DIR/reconcile-antigravity.sh"
     "$SCRIPT_DIR/retire-agent-memory.py"
     # Last: it exits 1 on a file it will not replace, which stops this loop.
     "$SCRIPT_DIR/reconcile-agent-commands.sh"
@@ -98,15 +101,17 @@ cat <<'EOF'
 Ownership summary:
   This setup is additive. It links curated personal agent skills into
   ~/.claude/skills, ~/.config/opencode/skills, ~/.agents/skills, ~/.pi/agent/skills,
-  and ~/.gemini/config/skills,
-  and appends one marked source line to an
+  and ~/.gemini/config/skills, links the global agent rules
+  (dot-agents/GLOBAL-CORE.md) into ~/.pi/agent/AGENTS.md, ~/.claude/CLAUDE.md,
+  ~/.config/opencode/AGENTS.md and, where the Antigravity CLI is present,
+  ~/.gemini/config/AGENTS.md, and appends one marked source line to an
   existing ~/.bashrc (Omarchy's designated personal-additions section)
   loading portable aliases from dot-config/shell/aliases.sh plus an optional,
   guarded Ble.sh integration for inline suggestions/highlighting, enables a
   repository-owned 45-minute auto-suspend shell service, runs a clipboard
   bridge to a Mac as a user service when ~/.config/clipboard-bridge/host names
   one, links the repository's
-  Pi extensions and global AGENTS.md into ~/.pi/agent, installs the
+  Pi extensions into ~/.pi/agent, installs the
   pi-claude-code Pi package and makes claude-code Pi's default provider when
   it was unset or anthropic (so Claude turns count against the plan, not
   extra usage), keeps a checkout of Matt Pocock's skills at the pinned
@@ -114,7 +119,8 @@ Ownership summary:
   directories in Pi's settings and links each promoted skill into
   ~/.claude/skills and ~/.config/opencode/skills, merges managed Antigravity CLI
   settings and deny guardrails into ~/.gemini/antigravity-cli/settings.json
-  (preserving local state), links the repository's agent commands
+  (preserving local state), links the Antigravity CLI hooks file into
+  ~/.gemini/config/hooks.json, links the repository's agent commands
   (forgejo-map) into ~/.local/bin, and removes only the
   retired Hindsight / context-mode / claude-mem entries from Claude, Pi, and
   OpenCode JSON settings (native memory and data untouched) — nothing else.

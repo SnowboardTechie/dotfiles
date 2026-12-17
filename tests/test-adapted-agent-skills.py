@@ -743,7 +743,7 @@ class CodingAgentHandoffContractTest(_MatchMixin, unittest.TestCase):
                 self.assertIn(token.lower(), self.body.lower())
         self.assert_matches(
             self.body,
-            r"(?is)The orchestrator \(a Pi session\) leads; a Pi background agent implements",
+            r"(?is)The orchestrator \(a Pi or Antigravity CLI session in a Rex pane\) leads;\s+a background agent\s+implements",
             "the orchestrator/background agent roles must be explicit",
         )
         self.assert_matches(
@@ -782,7 +782,7 @@ class CodingAgentHandoffContractTest(_MatchMixin, unittest.TestCase):
             "not sandbox-confined",
         ):
             with self.subTest(token=token):
-                self.assertIn(token, self.body)
+                self.assertIn(token, " ".join(self.body.split()))
         for permission in ("local commit", "push", "PR/issue permissions"):
             with self.subTest(permission=permission):
                 self.assertIn(permission, self.body)

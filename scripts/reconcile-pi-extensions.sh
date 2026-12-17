@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Link repository-owned Pi files into ~/.pi/agent: the extensions and the
-# global AGENTS.md instructions.
+# Link repository-owned Pi extensions into ~/.pi/agent/extensions.
+# The global rules (~/.pi/agent/AGENTS.md) are owned by reconcile-agent-rules.sh.
 # Usage: reconcile-pi-extensions.sh --check | --apply
 # Never replaces a foreign file or symlink. rex-agent-sessions.ts is owned by
 # reconcile-rex-agent-sessions.sh and is not listed here. --check only reports
@@ -17,7 +17,6 @@ HOME_DIR="${PI_EXTENSIONS_HOME:-$HOME}"
 echo "Pi extensions (${MODE#--}) for $HOME_DIR/.pi/agent"
 # Paths relative to dot-pi/agent and ~/.pi/agent.
 PI_FILES=(
-    AGENTS.md
     extensions/background-agent-watch.ts
     extensions/ollama-models.ts
     extensions/pi-rex.ts

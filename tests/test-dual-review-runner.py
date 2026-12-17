@@ -8,7 +8,8 @@ only `REX_BLOCK`, as Rex 0.1.0-preview.23+ sets it (no `REX_SESSION`).
 
 Reviewers come from an agent config named by `AGENT_CONFIG_PATH`. The Pi tests use
 one where both reviewers are Pi on Rex (the shape before `neon` moved to `agy`), so
-the Pi surfaces stay covered; the `agy` tests use the repository's own config.
+the Pi surfaces stay covered; the `agy` tests use the repository's own config, with `neon` pinned to
+`headless` where they test the unattended route.
 
 Run: python3 tests/test-dual-review-runner.py
 """
@@ -897,11 +898,19 @@ class ConfigTests(RunnerTestCase):
 
 
 class AgyTestCase(RunnerTestCase):
-    """The repository's own agent-config.json: `neon` is agy, headless."""
+    """The repository's own agent-config.json with `neon` (agy) on the headless surface.
+
+    The repository defaults `neon` to `rex`; these tests pin the unattended route
+    that `--headless` or `surface: "headless"` still selects.
+    """
 
     def setUp(self) -> None:
         super().setUp()
-        self.env["AGENT_CONFIG_PATH"] = str(REPO_CONFIG)
+        config = json.loads(REPO_CONFIG.read_text())
+        config["roles"]["reviewers"]["neon"]["surface"] = "headless"
+        headless_config = self.dir / "agent-config-headless-neon.json"
+        headless_config.write_text(json.dumps(config))
+        self.env["AGENT_CONFIG_PATH"] = str(headless_config)
         self.env.pop("REX_BLOCK")
         self.report = self.state_dir / "review-neon.md"
         self.identity_file = self.state_dir / "neon-identity.json"
@@ -916,10 +925,10 @@ class AgyTestCase(RunnerTestCase):
 
 
 class AgyLaunchTests(AgyTestCase):
-    def test_repository_config_names_neon_as_headless_agy(self) -> None:
+    def test_repository_config_names_neon_as_rex_agy(self) -> None:
         reviewers = json.loads(REPO_CONFIG.read_text())["roles"]["reviewers"]
         self.assertEqual(reviewers["neon"]["harness"], "agy")
-        self.assertEqual(reviewers["neon"]["surface"], "headless")
+        self.assertEqual(reviewers["neon"]["surface"], "rex")
 
     def test_dry_run_plans_without_running_agy_or_writing_state(self) -> None:
         code, out = self.neon("--dry-run")

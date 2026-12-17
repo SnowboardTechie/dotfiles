@@ -1,14 +1,16 @@
 # macOS setup after Stow
 
 `setup-platform-configs.sh` does what Stow can't on a fully owned macOS or NixOS machine: removes retired tmux links,
-makes `~/.secrets` private, links OpenCode's `AGENTS.md`, then runs the skill, Rex agent-session, Pi extension, Claude
-Code provider, Pi package, pstack Pi directory, Matt Pocock skill, agent command and Pi trust reconcilers and the
+makes `~/.secrets` private, then runs the skill, global agent rules, Antigravity settings and hooks, Rex agent-session,
+Pi extension, Claude Code provider, Pi package, pstack Pi directory, Matt Pocock skill, agent command and Pi trust reconcilers and the
 retired-memory cleanup. It has no flags: every run applies.
 
 ## Sub-features
 
 - `first-run`: on a lived-in home, the retired repo-owned tmux link goes and a foreign one under a retired name stays;
-  `~/.secrets` is `700`; an identical OpenCode `AGENTS.md` copy becomes the repo link; skills reach Claude and Hermes;
+  `~/.secrets` is `700`; an identical OpenCode `AGENTS.md` copy becomes a link to `dot-agents/GLOBAL-CORE.md`, a
+  dangling link to the retired `dot-pi/agent/AGENTS.md` is repointed there, and `~/.claude/CLAUDE.md` and
+  `~/.gemini/config/AGENTS.md` link there too; `~/.gemini/config/hooks.json` links to `dot-gemini/config/hooks.json`; skills reach Claude and Hermes;
   the Rex watcher plist is written with this checkout's and this home's paths, lints, and is handed to
   `launchctl bootstrap`; Pi's `anthropic` default becomes `claude-code`; an older `pi-web-access` pin is replaced and a
   package with a similar name is kept; a retired Hindsight hook and context-mode plugin leave Claude's settings while
@@ -18,7 +20,7 @@ retired-memory cleanup. It has no flags: every run applies.
   Studio-only step skips; no `stow`, `sudo` or `brew`; pstack's own Pi directory `~/.pi/pstack` holds pi-claude-code
   and the pstack port at the commit in `dot-agents/skill-sources/pstack-claude.json` (and nothing else) in its
   `settings.json` with `defaultProvider` `claude-code` and `defaultModel` `claude-opus-5-5`, links `pstack-models.md`
-  and `AGENTS.md` into this checkout, and has an `auth.json` at mode `600` whose `opencode-go` key is the
+  and `AGENTS.md` (the global rules) into this checkout, and has an `auth.json` at mode `600` whose `opencode-go` key is the
   `!cat "$HOME/.secrets/opencode-api-key"` command; the main Pi directory's packages hold no pstack port.
 - `second-run`: no path changes (both Pi directories included), launchd is not bootstrapped again, nothing is
   installed.

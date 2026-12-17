@@ -38,6 +38,7 @@ while IFS='|' read -r header proposal; do
     [[ -z "$proposal" ]] || expect "check proposes: $proposal" has "$OUT" "$proposal"
 done <<'LIST'
 Reconciling agent skills (check)|would create link: ship
+Global agent rules (check)|MISSING
 Shell additions (check)|would append: marked source line
 Bash enhancements (check)|would append: guarded Ble.sh source line
 Omarchy auto suspend (check)|would enable: snowboardtechie.auto-suspend in shell.json
@@ -46,6 +47,7 @@ Pi extensions (check)|MISSING
 Pi Claude Code provider (check)|WOULD SET defaultProvider <unset> -> claude-code
 Pi packages (check)|MISSING package npm:pi-web-access@
 Matt Pocock's skills (check)|checkout: missing
+Antigravity CLI hooks (check)|
 Retired agent-memory cleanup (check)|would remove from
 Agent commands (check)|(would link)
 LIST
@@ -68,6 +70,7 @@ expect "shell.json keeps Omarchy's plugin and adds ours once" \
     test "$(jq -c '[.plugins[].id]' "$H/.config/omarchy/shell.json")" = '["omarchy.foreign","snowboardtechie.auto-suspend"]'
 expect "shell.json was backed up first" test -f "$H/.config/omarchy/shell.json.pre-auto-suspend"
 expect "Bryan's own Pi AGENTS.md is kept" bash -c '[[ ! -L "$1" && "$(cat "$1")" == "Bryan'"'"'s own Pi rules" ]]' _ "$H/.pi/agent/AGENTS.md"
+expect "Claude Code's CLAUDE.md is the global rules" links_to "$H/.claude/CLAUDE.md" "$REPO/dot-agents/GLOBAL-CORE.md"
 expect "Pi extensions linked" links_to "$H/.pi/agent/extensions/background-agent-watch.ts" "$REPO/dot-pi/agent/extensions/background-agent-watch.ts"
 expect "the pinned Pi packages are installed" test "$(jq -c '[.packages[] | select(startswith("npm:"))]' "$H/.pi/agent/settings.json")" = \
     "$(grep -oE '"(pi-web-access|@deathbeam/pi-hashline)@[^"]+"' "$REPO/scripts/reconcile-pi-packages.sh" | tr -d '"' | sed 's/^/npm:/' | jq -Rsc 'split("\n") | map(select(. != ""))')"

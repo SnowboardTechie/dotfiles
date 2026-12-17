@@ -1,0 +1,39 @@
+{
+  "rex-session": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "node \"$HOME/code/dotfiles/dot-agents/hooks/agy-rex-hook.ts\"",
+        "timeout": 10
+      }
+    ],
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "node \"$HOME/code/dotfiles/dot-agents/hooks/agy-rex-hook.ts\"",
+        "timeout": 10
+      }
+    ]
+  },
+  "guardrails": {
+    "PostToolUse": [
+      {
+        "matcher": "run_command|write_file|edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$HOME/code/dotfiles/dot-agents/hooks/agy-guardrails-hook.ts\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "node \"$HOME/code/dotfiles/dot-agents/hooks/agy-guardrails-hook.ts\"",
+        "timeout": 15
+      }
+    ]
+  }
+}

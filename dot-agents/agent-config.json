@@ -19,7 +19,7 @@
       },
       "neon": {
         "harness": "agy",
-        "surface": "headless",
+        "surface": "rex",
         "model": "gemini-4-neon-high",
         "thinking": "high",
         "mode": "auto",

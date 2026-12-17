@@ -10,7 +10,7 @@ CC="https://github.com/earendil-works/pi-claude-code"
 PIN="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["commit"])' "$REPO_ROOT/dot-agents/skill-sources/pstack-claude.json")"
 PSTACK="git:github.com/michael-denyer/pstack-claude@$PIN"
 SHEET="$REPO_ROOT/dot-agents/pstack-forgejo/pstack-models.md"
-INSTRUCTIONS="$REPO_ROOT/dot-pi/agent/AGENTS.md"
+INSTRUCTIONS="$REPO_ROOT/dot-agents/GLOBAL-CORE.md"
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/pi-pstack-test-XXXXXX")"
 trap 'rm -rf "$TMP"' EXIT
 
@@ -149,7 +149,7 @@ check "apply keeps foreign files" "notes local" "$(cat "$D/sessions/keep.txt") $
 H="$TMP/home-checkouts"
 D="$H/.pi/pstack"
 mkdir -p "$D"
-ln -s /elsewhere/dotfiles/dot-pi/agent/AGENTS.md "$D/AGENTS.md"
+ln -s /elsewhere/dotfiles/dot-pi/agent/AGENTS.md "$D/AGENTS.md"   # the retired Pi rules file, dangling
 ln -s /elsewhere/my-models.md "$D/pstack-models.md"
 out="$(run "$H" "$TMP/bin" --check)"
 check "check names the link to repoint" "yes" "$(yes_if grep -q "WOULD REPOINT $D/AGENTS.md" <<<"$out")"
@@ -157,6 +157,14 @@ check "check leaves the link" "/elsewhere/dotfiles/dot-pi/agent/AGENTS.md" "$(re
 run "$H" "$TMP/bin" --apply >/dev/null
 check "apply repoints a link from another checkout" "$INSTRUCTIONS" "$(readlink "$D/AGENTS.md")"
 check "apply keeps a link elsewhere" "/elsewhere/my-models.md" "$(readlink "$D/pstack-models.md")"
+
+# A link to GLOBAL-CORE.md in another checkout is repointed too.
+H="$TMP/home-core-elsewhere"
+D="$H/.pi/pstack"
+mkdir -p "$D"
+ln -s /elsewhere/dotfiles/dot-agents/GLOBAL-CORE.md "$D/AGENTS.md"
+run "$H" "$TMP/bin" --apply >/dev/null
+check "apply repoints GLOBAL-CORE.md from another checkout" "$INSTRUCTIONS" "$(readlink "$D/AGENTS.md")"
 
 # PI_PSTACK_DIR moves the directory.
 H="$TMP/home-override"

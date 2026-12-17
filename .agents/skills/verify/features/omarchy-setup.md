@@ -1,20 +1,20 @@
 # Omarchy additive setup
 
 `scripts/setup-omarchy.sh --check|--apply` is the only supported install on an Omarchy machine. It runs a fixed list of
-reconcilers that add to Omarchy's own configuration and never replace it: skill links, one marked line each in
+reconcilers that add to Omarchy's own configuration and never replace it: skill links, the global agent rules, one marked line each in
 `~/.bashrc` for the shared aliases and Ble.sh, the auto-suspend plugin in `shell.json`, the clipboard bridge (when a Mac
-is configured), Pi's extensions, Claude Code provider and packages, Matt Pocock's pinned skills, the retired-memory
+is configured), Pi's extensions, Claude Code provider and packages, Matt Pocock's pinned skills, the Antigravity CLI's settings and hooks (both skip without it), the retired-memory
 cleanup and `forgejo-map` in `~/.local/bin`.
 
 ## Sub-features
 
 - `refused`: a machine that does not identify as Omarchy (no `ID=omarchy` in `/etc/os-release`, no `omarchy` command) is
   refused with exit 1 and nothing written.
-- `check`: each of the eleven reconcilers prints its check-mode header, each except the clipboard bridge (which skips)
-  proposes its change, no `(apply)` header appears, the home is unchanged, and no `pi` or `omarchy` command runs.
+- `check`: each of the thirteen reconcilers it checks prints its check-mode header, each except the clipboard bridge and
+  the Antigravity hooks (which skip) proposes its change, no `(apply)` header appears, the home is unchanged, and no `pi` or `omarchy` command runs.
 - `apply`: each reconciler's effect lands (read back below), Omarchy's own `.bashrc` lines stay first, Omarchy's
   plugin stays in `shell.json` with ours added once after a backup, `omarchy restart shell` is called once, a foreign
-  `~/.pi/agent/AGENTS.md` is kept, Hermes is skipped, no clipboard unit without a configured Mac, and no `stow`, `sudo`
+  `~/.pi/agent/AGENTS.md` is kept while `~/.claude/CLAUDE.md` links to the global rules, Hermes is skipped, no clipboard unit without a configured Mac, and no `stow`, `sudo`
   or `systemctl` call.
 - `repeat`: a second apply changes no path, and a check after it proposes nothing.
 

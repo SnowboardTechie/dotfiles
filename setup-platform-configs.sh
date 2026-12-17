@@ -85,12 +85,12 @@ else
     echo "  $PERSONAL_WEATHER_LOCATION_FILE already exists"
 fi
 
-# OpenCode AGENTS.md (stow can't selectively ignore root vs nested AGENTS.md)
-echo ""
-echo "Setting up OpenCode AGENTS.md..."
+# Gnarbox uses Pi instead of OpenCode: unlink only paths this repository
+# previously stowed. App-owned files, sessions, and foreign links stay untouched
+# for an explicit migration.
 if [[ "$GNARBOX_PROFILE" == true ]]; then
-    # Unlink only paths this repository previously stowed. App-owned files,
-    # sessions, and foreign links stay untouched for an explicit migration.
+    echo ""
+    echo "Removing repository-owned OpenCode links (Gnarbox uses Pi instead of OpenCode)..."
     OPENCODE_DIR="$HOME/.config/opencode"
     OPENCODE_REPO_DIR="$(resolve_path "$REPO_ROOT/dot-config/opencode")"
     if [[ -L "$OPENCODE_DIR" ]]; then
@@ -99,7 +99,7 @@ if [[ "$GNARBOX_PROFILE" == true ]]; then
             echo "  Removed repository-owned OpenCode directory link"
         fi
     elif [[ -d "$OPENCODE_DIR" ]]; then
-        for name in AGENTS.md agents opencode.json plugins; do
+        for name in agents opencode.json plugins; do
             link="$OPENCODE_DIR/$name"
             if [[ -L "$link" && "$(resolve_path "$link")" == "$OPENCODE_REPO_DIR/$name" ]]; then
                 rm "$link"
@@ -107,62 +107,17 @@ if [[ "$GNARBOX_PROFILE" == true ]]; then
             fi
         done
     fi
-    echo "  Skipped (Gnarbox uses Pi instead of OpenCode)"
-else
-    OPENCODE_AGENTS_SRC="$REPO_ROOT/dot-config/opencode/AGENTS.md"
-    OPENCODE_AGENTS_DEST="$HOME/.config/opencode/AGENTS.md"
-
-    if [[ -e "$OPENCODE_AGENTS_DEST" ]] &&
-        [[ "$(resolve_path "$OPENCODE_AGENTS_DEST")" == "$(resolve_path "$OPENCODE_AGENTS_SRC")" ]]; then
-        echo "  $OPENCODE_AGENTS_DEST already resolves to the repository source"
-    elif [[ -L "$OPENCODE_AGENTS_DEST" ]]; then
-        echo "  WARNING: $OPENCODE_AGENTS_DEST is a foreign or broken symlink, skipping"
-    elif [[ -f "$OPENCODE_AGENTS_DEST" ]]; then
-        if cmp -s "$OPENCODE_AGENTS_SRC" "$OPENCODE_AGENTS_DEST"; then
-            rm "$OPENCODE_AGENTS_DEST"
-            ln -s "$OPENCODE_AGENTS_SRC" "$OPENCODE_AGENTS_DEST"
-            echo "  Replaced identical regular file with link to $OPENCODE_AGENTS_SRC"
-        else
-            echo "  WARNING: $OPENCODE_AGENTS_DEST differs from the source, skipping"
-        fi
-    elif [[ -e "$OPENCODE_AGENTS_DEST" ]]; then
-        echo "  WARNING: $OPENCODE_AGENTS_DEST is not a regular file, skipping"
-    else
-        ln -s "$OPENCODE_AGENTS_SRC" "$OPENCODE_AGENTS_DEST"
-        echo "  Linked $OPENCODE_AGENTS_DEST -> $OPENCODE_AGENTS_SRC"
-    fi
 fi
 
-# Antigravity global AGENTS.md (dot-gemini is excluded from stow so local runtime state stays out of Git)
+# Global agent rules: dot-agents/GLOBAL-CORE.md linked into Pi, Claude Code,
+# the Antigravity CLI, OpenCode (not on Gnarbox) and pstack's Pi directory.
 echo ""
-echo "Setting up Antigravity AGENTS.md..."
-if [[ "$PLATFORM" == "macos" || -d "$HOME/.gemini/antigravity" || -f "$HOME/.gemini/config/config.json" ]]; then
-    GEMINI_AGENTS_SRC="$REPO_ROOT/dot-gemini/config/AGENTS.md"
-    GEMINI_AGENTS_DIR="$HOME/.gemini/config"
-    GEMINI_AGENTS_DEST="$GEMINI_AGENTS_DIR/AGENTS.md"
-
-    mkdir -p "$GEMINI_AGENTS_DIR"
-    if [[ -e "$GEMINI_AGENTS_DEST" ]] &&
-        [[ "$(resolve_path "$GEMINI_AGENTS_DEST")" == "$(resolve_path "$GEMINI_AGENTS_SRC")" ]]; then
-        echo "  $GEMINI_AGENTS_DEST already resolves to the repository source"
-    elif [[ -L "$GEMINI_AGENTS_DEST" ]]; then
-        echo "  WARNING: $GEMINI_AGENTS_DEST is a foreign or broken symlink, skipping"
-    elif [[ -f "$GEMINI_AGENTS_DEST" ]]; then
-        if cmp -s "$GEMINI_AGENTS_SRC" "$GEMINI_AGENTS_DEST"; then
-            rm "$GEMINI_AGENTS_DEST"
-            ln -s "$GEMINI_AGENTS_SRC" "$GEMINI_AGENTS_DEST"
-            echo "  Replaced identical regular file with link to $GEMINI_AGENTS_SRC"
-        else
-            echo "  WARNING: $GEMINI_AGENTS_DEST differs from the source, skipping"
-        fi
-    elif [[ -e "$GEMINI_AGENTS_DEST" ]]; then
-        echo "  WARNING: $GEMINI_AGENTS_DEST is not a regular file, skipping"
-    else
-        ln -s "$GEMINI_AGENTS_SRC" "$GEMINI_AGENTS_DEST"
-        echo "  Linked $GEMINI_AGENTS_DEST -> $GEMINI_AGENTS_SRC"
-    fi
+if [[ "$GNARBOX_PROFILE" == true ]]; then
+    RECONCILE_OPENCODE_SKILLS=0 "$REPO_ROOT/scripts/reconcile-agent-rules.sh" --apply || \
+        echo "  (Global agent rules incomplete; resolve the reported problem and re-run)"
 else
-    echo "  Skipped (no ~/.gemini directory on $PLATFORM)"
+    "$REPO_ROOT/scripts/reconcile-agent-rules.sh" --apply || \
+        echo "  (Global agent rules incomplete; resolve the reported problem and re-run)"
 fi
 
 # Antigravity CLI settings (merges managed preferences and deny guardrails into
@@ -170,6 +125,11 @@ fi
 echo ""
 "$REPO_ROOT/scripts/reconcile-antigravity-settings.sh" --apply || \
     echo "  (Antigravity CLI settings incomplete; resolve the reported problem and re-run)"
+
+# Antigravity CLI hooks (Rex naming and restore, guardrails): ~/.gemini/config/hooks.json.
+echo ""
+"$REPO_ROOT/scripts/reconcile-antigravity.sh" --apply || \
+    echo "  (Antigravity CLI hooks incomplete; resolve the reported problem and re-run)"
 
 # Agent skills — the skill pool in dot-agents/skills, curated per harness.
 # Curation arrays and ownership logic live in scripts/reconcile-agent-skills.sh.

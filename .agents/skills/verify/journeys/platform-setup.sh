@@ -14,7 +14,8 @@ esac'
 
 step "a lived-in home"
 H="$(new_home mac)"
-mkdir -p "$H/.config/opencode" "$H/.tmux" "$H/.claude"
+mkdir -p "$H/.config/opencode" "$H/.tmux" "$H/.claude" "$H/.pi/agent" "$H/.gemini/antigravity-cli"
+ln -s "/old/checkout/dot-pi/agent/AGENTS.md" "$H/.pi/agent/AGENTS.md"   # a retired per-harness rules link, dangling
 ln -s "$REPO/dot-tmux.conf" "$H/.tmux.conf"                     # retired repo-owned tmux link
 ln -s "/opt/elsewhere/claude-usage.sh" "$H/.tmux/claude-usage.sh" # foreign link under a retired name
 mkdir -p "$H/.claude/skills"
@@ -28,8 +29,8 @@ cat >"$H/.claude/settings.json" <<'JSON'
  "enabledPlugins": {"context-mode@context-mode": true, "context7@claude-plugins-official": true}}
 JSON
 printf '{"packages": ["npm:pi-web-access@0.40.0", "npm:pi-web-access-extras"], "defaultProvider": "anthropic"}\n' >"$H/.pi-settings-seed"
-mkdir -p "$H/.pi/agent" && mv "$H/.pi-settings-seed" "$H/.pi/agent/settings.json"
-cp "$REPO/dot-config/opencode/AGENTS.md" "$H/.config/opencode/AGENTS.md"   # an identical copy: becomes a link
+mv "$H/.pi-settings-seed" "$H/.pi/agent/settings.json"
+cp "$REPO/dot-agents/GLOBAL-CORE.md" "$H/.config/opencode/AGENTS.md"   # an identical copy: becomes a link
 capture "$H" before
 
 step "first run"
@@ -39,7 +40,11 @@ expect "runs to the end" has "$OUT" "Platform-specific configuration complete!"
 expect "the retired repo-owned tmux link is removed" test ! -L "$H/.tmux.conf"
 expect "a foreign link under a retired tmux name is kept" test "$(readlink "$H/.tmux/claude-usage.sh")" = /opt/elsewhere/claude-usage.sh
 expect "~/.secrets is created private" test "$(stat -f %Lp "$H/.secrets")" = 700
-expect "an identical OpenCode AGENTS.md copy becomes the repo link" links_to "$H/.config/opencode/AGENTS.md" "$REPO/dot-config/opencode/AGENTS.md"
+expect "an identical OpenCode AGENTS.md copy becomes the repo link" links_to "$H/.config/opencode/AGENTS.md" "$REPO/dot-agents/GLOBAL-CORE.md"
+expect "a retired Pi rules link is repointed at the global rules" links_to "$H/.pi/agent/AGENTS.md" "$REPO/dot-agents/GLOBAL-CORE.md"
+expect "Claude Code's CLAUDE.md is the global rules" links_to "$H/.claude/CLAUDE.md" "$REPO/dot-agents/GLOBAL-CORE.md"
+expect "the Antigravity CLI's AGENTS.md is the global rules" links_to "$H/.gemini/config/AGENTS.md" "$REPO/dot-agents/GLOBAL-CORE.md"
+expect "the Antigravity CLI's hooks are linked" links_to "$H/.gemini/config/hooks.json" "$REPO/dot-gemini/config/hooks.json"
 expect "skills linked for Claude and Hermes" bash -c '[[ -L "$1/.claude/skills/ship" && -L "$1/.hermes/skills/personal/ship" ]]' _ "$H"
 M="$H/.local/share/mattpocock-skills"
 expect "Matt Pocock's checkout is at the pin" test "$(git -C "$M" rev-parse HEAD)" = "$MATTPOCOCK_PIN"
@@ -70,7 +75,7 @@ expect "pstack's directory holds pi-claude-code and the port at its pin" \
 expect "pstack's directory defaults to claude-code and claude-opus-5-5" \
     test "$(jq -c '[.defaultProvider, .defaultModel]' "$D/settings.json")" = '["claude-code","claude-opus-5-5"]'
 expect "pstack's model sheet is linked" links_to "$D/pstack-models.md" "$REPO/dot-agents/pstack-forgejo/pstack-models.md"
-expect "pstack's AGENTS.md is linked" links_to "$D/AGENTS.md" "$REPO/dot-pi/agent/AGENTS.md"
+expect "pstack's AGENTS.md is linked" links_to "$D/AGENTS.md" "$REPO/dot-agents/GLOBAL-CORE.md"
 expect "pstack's auth.json is mode 600" test "$(stat -f %Lp "$D/auth.json")" = 600
 expect "pstack's auth.json reads the OpenCode key from ~/.secrets with !cat" \
     test "$(jq -r '."opencode-go".key' "$D/auth.json")" = '!cat "$HOME/.secrets/opencode-api-key"'

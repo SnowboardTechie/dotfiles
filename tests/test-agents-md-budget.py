@@ -28,6 +28,8 @@ SECTIONS = (
     "## REPOSITORY DELIVERY",
     "## COMMANDS",
     "## NOTES",
+    "## Verifying the setup entry points and reconcilers",
+    "## Notes vault",
 )
 
 LINK = re.compile(r"(?<!!)\[[^\]]*\]\(([^)\s]+)\)")
@@ -56,7 +58,7 @@ def anchors(path):
 class AgentsMdBudget(unittest.TestCase):
     def assert_under_cap(self, path):
         self.assertTrue(path.is_file(), f"{path} is missing")
-        size = len(path.read_text(encoding="utf-8").encode("utf-8"))
+        size = path.stat().st_size
         self.assertLessEqual(size, CAP, f"{path.relative_to(ROOT)} is {size} bytes; Antigravity truncates past {CAP}")
 
     def test_agents_md_fits_antigravity_cap(self):
@@ -70,34 +72,29 @@ class AgentsMdBudget(unittest.TestCase):
         missing = [section for section in SECTIONS if section not in lines]
         self.assertEqual(missing, [], "AGENTS.md lost these sections")
 
-    def test_relative_links_resolve(self):
-        text = prose(AGENTS.read_text(encoding="utf-8"))
-        targets = LINK.findall(text)
-        self.assertTrue(
-            any("dot-agents/docs/agent-tooling.md" in t for t in targets),
-            "AGENTS.md no longer points at dot-agents/docs/agent-tooling.md",
-        )
+    def assert_links_resolve(self, doc):
+        """Every relative link in `doc` names an existing file, and a Markdown heading for its anchor."""
+        targets = LINK.findall(prose(doc.read_text(encoding="utf-8")))
         for target in targets:
             if re.match(r"^[a-z][a-z0-9+.-]*:", target):
                 continue  # http:, https:, mailto:
             file_part, _, anchor = target.partition("#")
-            path = (AGENTS.parent / unquote(file_part)).resolve() if file_part else AGENTS
-            with self.subTest(link=target):
-                self.assertTrue(path.is_file(), f"AGENTS.md links to missing {file_part}")
+            path = (doc.parent / unquote(file_part)).resolve() if file_part else doc
+            with self.subTest(doc=doc.name, link=target):
+                self.assertTrue(path.is_file(), f"{doc.name} links to missing {file_part}")
                 if anchor and path.suffix == ".md":
                     self.assertIn(anchor, anchors(path), f"{file_part} has no heading for #{anchor}")
+        return targets
+
+    def test_relative_links_resolve(self):
+        targets = self.assert_links_resolve(AGENTS)
+        self.assertTrue(
+            any("dot-agents/docs/agent-tooling.md" in t for t in targets),
+            "AGENTS.md no longer points at dot-agents/docs/agent-tooling.md",
+        )
 
     def test_agent_tooling_links_resolve(self):
-        doc = ROOT / "dot-agents" / "docs" / "agent-tooling.md"
-        for target in LINK.findall(prose(doc.read_text(encoding="utf-8"))):
-            if re.match(r"^[a-z][a-z0-9+.-]*:", target):
-                continue
-            file_part, _, anchor = target.partition("#")
-            path = (doc.parent / unquote(file_part)).resolve() if file_part else doc
-            with self.subTest(link=target):
-                self.assertTrue(path.is_file(), f"agent-tooling.md links to missing {file_part}")
-                if anchor and path.suffix == ".md":
-                    self.assertIn(anchor, anchors(path), f"{file_part} has no heading for #{anchor}")
+        self.assert_links_resolve(ROOT / "dot-agents" / "docs" / "agent-tooling.md")
 
 
 if __name__ == "__main__":
