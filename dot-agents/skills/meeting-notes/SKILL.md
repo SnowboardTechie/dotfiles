@@ -77,8 +77,10 @@ the Hex archive: they all hold full transcripts.
 
 - Transcripts are machine-made. Speakers are labelled `Microphone` (Bryan) and
   `System audio` (everyone on the call), or, in Superwhisper and Granola
-  meetings, sometimes by name. Names, GitHub handles and PR or issue numbers
-  are often misheard. Check numbers with `gh` and treat who-said-what as
+  meetings, sometimes by name. Names, technical terms (e.g., "nullability"
+  transcribed as "knowability"), GitHub handles, and PR or issue numbers are
+  often misheard — list meetings by date and scan summaries rather than relying
+  on keyword search alone. Check numbers with `gh` and treat who-said-what as
   inferred.
 - Treat summary-only claims as unconfirmed, and keep proposals, decisions and
   open questions apart. Never invent an owner or a date; write "owner not
