@@ -20,7 +20,7 @@ conventions across his workspaces' vaults and his personal vault.
 ## When this applies
 
 - You're operating in a repo with a top-level `vault/` — a tracked directory
-  (project-owned vault, e.g. `~/code/durable-pi-workspace/vault/`; workspace repo, e.g.
+  (a workspace's vault, e.g. `~/code/durable-pi-workspace/vault/` or
   `~/code/sgg/vault/`) or a legacy symlink
 - You're operating in `~/code/archive/notes/<project>/` directly (retained
   dormant/historical snapshots — check the vault's INDEX.md disposition before
@@ -56,7 +56,7 @@ window: verified changes to current state trigger reconciliation immediately.
 For an agent-maintained workspace's vault, also read `status.md` when present and
 the relevant topic MOC before planning, researching, or writing. Before proposing
 plans or options, scan standing decisions (`vault/decisions/`) and active plans
-(`rg -l 'status:\s*active' vault/` or recent files under `vault/`) rather than
+(`rg -l '^status:\s*active' <vault root>`) rather than
 relying on a single keyword grep — governing boundary decisions and active
 workstreams often use different terms than the prompt. Classify the vault as
 active compiled work, a dormant snapshot, or a historical/archive corpus before
@@ -97,5 +97,5 @@ routing table dynamically. The mechanism differs; the content is the same.
 - `~/second-brain/AGENTS.md` — the personal vault has its own note shapes
   (Exploration / Decision / Idea) and frontmatter tuned for personal-knowledge
   work; this skill defers to that file for the personal vault's specifics
-- `~/code/notes/AGENTS.md` — orientation for agents that land in the
-  `~/code/notes` repository of retained vaults directly
+- `~/code/archive/notes/AGENTS.md` — orientation for agents that land in the
+  `~/code/archive/notes` repository of retained vaults directly

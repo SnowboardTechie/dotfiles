@@ -103,12 +103,13 @@ Do not silently fall back to `~/second-brain` for project implementation plans.
 If no vault can be resolved for the workspace, stop and ask where this project's durable
 notes belong.
 
-Read the vault's `AGENTS.md`, entry point (`INDEX.md`), status note when present,
-relevant MOC, standing architecture/boundary decisions (`vault/decisions/`), active
-plans (`rg -l 'status:\s*active' vault/`), and existing notes matching the issue
-URL, number, title terms, and likely synonyms. Do not rely on a narrow keyword grep
-alone: standing decisions and active sibling plans govern where work lands even
-when they never mention this issue's title.
+Run `vault-pkm` Steps 1–2 against the resolved `{VAULT_ROOT}` (reading its
+`AGENTS.md`, `INDEX.md`, `status.md` when present, relevant MOC, standing
+architecture/boundary decisions in `{VAULT_ROOT}/decisions/`, and active plans
+via `rg -l '^status:\s*active' {VAULT_ROOT}`), plus existing notes matching the
+issue URL, number, title terms, and likely synonyms. Do not rely on a narrow
+keyword grep alone: standing decisions and active sibling plans govern where
+work lands even when they never mention this issue's title.
 
 **Complete when:** one concrete vault root and one existing or proposed canonical
 note location are known, with local rules, governing decisions, and active sibling plans loaded.
@@ -120,22 +121,20 @@ patterns, tests, and repository-owned specs/ADRs. Follow explicit sibling-repo
 dependencies declared in manifests (`repos.tsv`, `package.json`, `Cargo.toml`,
 `flake.nix`)—and check the relevant forge repo list when org-level prior art may
 exist—so reusable primitives in Bryan's existing repos are adopted instead of
-rebuilt. Trace named symbols to their
-definitions and usages. Use one or two bounded exploration background agents when the
-issue spans distinct areas; they return findings only and must not write to
-the repository or vault. On Pi, each is a visible Pi background agent in a Rex pane
-(`coding-agent-handoff-supervision`), a headless read-only `pi -p --no-session
---tools read,grep,find,ls` run that returns findings only, or do the
-exploration inline.
+rebuilt. Trace named symbols to their definitions and usages. Use one or two
+bounded exploration background agents when the issue spans distinct areas; they
+return findings only and must not write to the repository or vault. On Pi, each
+is a visible Pi background agent in a Rex pane (`coding-agent-handoff-supervision`),
+a headless read-only `pi -p --no-session --tools read,grep,find,ls` run that
+returns findings only, or do the exploration inline.
 
 Do not invent exact file paths or APIs. External research is conditional: use
 primary documentation only when the issue depends on an API or library that the
 repository does not already establish.
 
-**Complete when:** affected surfaces, reusable patterns, reusable sibling-repo
-primitives, in-flight worktrees/PRs, governing decisions/active plans, tests,
-coupling, and source-backed constraints are mapped well enough to identify the
-real decisions.
+**Complete when:** affected surfaces, reusable patterns and sibling-repo
+primitives, tests, coupling, and source-backed constraints are mapped well
+enough to identify the real decisions.
 
 ## Phase 2: Deliberate with the Right Skills
 
