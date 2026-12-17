@@ -184,6 +184,28 @@ class LeanIssueWorkContractTests(unittest.TestCase):
             with self.subTest(doc="pr-self-review SKILL.md", switch=switch):
                 self.assertIn(switch, self.review)
 
+    def test_background_agents_stay_on_the_callers_rex_server_and_session(self) -> None:
+        for name, text in (("handoff SKILL.md", self.handoff), ("rex-claude-handoff.md", self.helper_reference)):
+            with self.subTest(doc=name):
+                # A custom Rex server can leave REX_SERVER unset; it is resolved, never guessed.
+                self.assertIn("terminal_host.py server", text)
+                self.assertIn('block_id == "$REX_BLOCK"', text)
+                self.assertIn("session_id", text)
+                self.assertRegex(text, r"never (?:as )?`rex -S")
+                # Fail closed: never another session or server when REX_BLOCK does not resolve.
+                self.assertRegex(text, r"(?s)another Rex session or (?:on )?another Rex server")
+                self.assertIn("`$REX_BLOCK` does not resolve", text)
+        self.assertIn("stop and report the blocker", self.helper_reference)
+        self.assertIn('${REX_SERVER:+"REX_SERVER=$REX_SERVER"}', self.helper_reference)
+        # The snippets survive `set -u` with REX_SERVER unset: every test of it uses ${REX_SERVER:-}.
+        self.assertIn('[ -z "${REX_SERVER:-}" ]', self.helper_reference)
+        self.assertIn('if [ -n "${REX_SERVER:-}" ]; then export REX_SERVER; fi', self.helper_reference)
+        self.assertNotRegex(self.helper_reference, r'\[ -[nz] "\$REX_SERVER" \]')
+        # Resolution and the whoami check come before the layout read that places the pane.
+        start = self.helper_reference.index("## Start")
+        self.assertLess(self.helper_reference.index("terminal_host.py server", start),
+                        self.helper_reference.index('PANE=$("$REX" window ls --json', start))
+
 
 class SelfReviewGateContractTests(unittest.TestCase):
     """A draft PR reaches Bryan only after pr-self-review passed on its exact head (Bryan, 2026-11-20)."""

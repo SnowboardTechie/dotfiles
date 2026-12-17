@@ -111,9 +111,10 @@ class CannotRun(Refused):
     """The host's binary couldn't be started at all: nothing about panes is known."""
 
 
-def run_host(exe: str, args: tuple[str, ...], timeout: int) -> subprocess.CompletedProcess:
+def run_host(exe: str, args: tuple[str, ...], timeout: int,
+             env: dict[str, str] | None = None) -> subprocess.CompletedProcess:
     try:
-        return subprocess.run([exe, *args], capture_output=True, text=True, timeout=timeout)
+        return subprocess.run([exe, *args], capture_output=True, text=True, timeout=timeout, env=env)
     except OSError as exc:
         raise CannotRun(f"cannot run {exe}", error=str(exc)) from exc
 
@@ -170,6 +171,12 @@ def adopt_session_host(session: str, home: Path) -> dict:
     adopted = {k: v for k, v in env.items() if k.startswith(terminal_host.HOST_PREFIXES)}
     if terminal_host.detect(adopted) is None:
         raise Refused("not running inside Rex: no pane to split", tty=tty, pid=roots[0])
+    if not adopted.get("REX_SERVER", "").strip():
+        # A custom Rex server (`rex server run --listen ...`) leaves REX_SERVER unset in its panes;
+        # find it from the Hermes process's own `rex server run` ancestor.
+        server = terminal_host.discover_rex_server(roots[0])
+        if server:
+            adopted["REX_SERVER"] = server
     os.environ.update(adopted)
     return {"tty": tty, "pid": roots[0]}
 
@@ -191,7 +198,7 @@ def read_prompt(path: str) -> Path:
 
 
 def rex(host: terminal_host.Host, *args: str) -> dict:
-    done = run_host(host.binary, args, 60)
+    done = run_host(host.binary, args, 60, env=host.env())
     if done.returncode != 0:
         raise Refused(f"rex {' '.join(args[:2])} failed", exit_code=done.returncode,
                       stderr=done.stderr.strip()[-800:], stdout=done.stdout.strip()[-800:])

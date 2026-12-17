@@ -10,8 +10,9 @@ layout prototype, 2026-11-02.
 
 ## Which harness you are in
 
-Pi's and the Antigravity CLI's tool shells carry `REX_BLOCK`, `REX_SERVER` and `REX_BIN_DIR`
-directly: `echo $REX_BLOCK` answers it, and empty means no caller pane. Rex no longer
+Pi's and the Antigravity CLI's tool shells carry `REX_BLOCK` and `REX_BIN_DIR` directly
+(`REX_SERVER` too, except under a custom Rex server that leaves it unset: see below):
+`echo $REX_BLOCK` answers it, and empty means no caller pane. Rex no longer
 exports `REX_SESSION` (dropped in Server & CLI 0.1.0-preview.23); nothing here
 needs it. The rest of this section applies only to Hermes.
 
@@ -26,6 +27,30 @@ pane and no visible background-agent route.
 The binary is not on PATH: `REX="$REX_BIN_DIR/rex"`. `"$REX" whoami --json`
 confirms the pane still exists and gives its `session_id` (record it as
 `background_agent_rex_session`).
+
+**Find the caller's Rex server before any other `rex` command.** A custom Rex server
+(`rex server run --listen unix://...`, such as a dedicated host for one workspace)
+that was started without `REX_SERVER` in its own environment leaves `REX_SERVER`
+unset in its panes. Bare `rex` then talks to the default server, where `$REX_BLOCK`
+does not exist: `whoami --json` omits `session_id` and `block_id`, and `window ls`
+fails with `requires one session`. When `REX_SERVER` is empty, resolve it from the
+enclosing `rex server run` process and export it:
+
+```sh
+if [ -z "${REX_SERVER:-}" ]; then
+  REX_SERVER=$(python3 ~/code/dotfiles/dot-agents/lib/terminal_host.py server)
+  if [ -n "${REX_SERVER:-}" ]; then export REX_SERVER; fi
+fi
+WHO=$("$REX" whoami --json)
+python3 -c 'import json,sys; d=json.loads(sys.argv[1])
+sys.exit(0 if d.get("block_id") == sys.argv[2] and d.get("session_id") else 1)' "$WHO" "$REX_BLOCK" ||
+  { echo "rex whoami does not resolve REX_BLOCK on this server: stop"; exit 1; }
+```
+
+`REX_SERVER` must be in the environment, never `rex -S <endpoint>`: Rex 1.0.1's
+`whoami --json` reports `session_id` and `block_id` only when `REX_SERVER` is set.
+Verify `block_id == "$REX_BLOCK"` and a non-empty `session_id` before any
+`window ls` or pane creation; if they don't hold, stop (see Failure rules).
 
 Every command below runs in the orchestrator's own Rex session, so none passes
 `-s`: with no `-s`, `rex` uses the session holding `$REX_BLOCK` (as
@@ -76,7 +101,15 @@ cap=$(printf %s "$usage" | grep -oE '[0-9]+%' | head -1 | tr -d %)
 case "$usage" in *weekly*) threshold=90 ;; *) threshold=75 ;; esac
 [ -n "$cap" ] && [ "$cap" -lt "$threshold" ] || { echo "capacity $cap (usage threshold $threshold): stop"; exit 1; }
 UUID=$(uuidgen | tr A-Z a-z)
-AGENT=(env -u PI_CLAUDE_CODE_CONFIG_DIR -u CLAUDE_CONFIG_DIR PI_PROGRAM_STATUS=0 pi --name "$NAME" --session-id "$UUID"
+# Same Rex server and session as the caller, checked as in "Which harness you are in".
+[ -n "${REX_SERVER:-}" ] || REX_SERVER=$(python3 ~/code/dotfiles/dot-agents/lib/terminal_host.py server)
+if [ -n "${REX_SERVER:-}" ]; then export REX_SERVER; fi
+python3 -c 'import json,sys; d=json.loads(sys.argv[1])
+sys.exit(0 if d.get("block_id") == sys.argv[2] and d.get("session_id") else 1)' "$("$REX" whoami --json)" "$REX_BLOCK" ||
+  { echo "rex whoami does not resolve REX_BLOCK: stop"; exit 1; }
+# Carry REX_SERVER into the background agent when set, so its own rex calls reach this server too.
+AGENT=(env -u PI_CLAUDE_CODE_CONFIG_DIR -u CLAUDE_CONFIG_DIR ${REX_SERVER:+"REX_SERVER=$REX_SERVER"}
+  PI_PROGRAM_STATUS=0 pi --name "$NAME" --session-id "$UUID"
   --model "$MODEL" --thinking "$THINKING" "@$S/<workstream>-prompt.md")
 PANE=$("$REX" window ls --json |
   python3 "$SK/scripts/rex_background_agent_pane.py" --caller-block "$REX_BLOCK")
@@ -349,6 +382,12 @@ must still show the recorded label and tab.
 - Never switch providers when capacity or identity fails.
 - Never target a globally focused pane when the caller's `REX_BLOCK` is
   unavailable.
+- Never open a background agent in another Rex session or on another Rex server
+  when `$REX_BLOCK` does not resolve. Resolve `REX_SERVER` with
+  `python3 ~/code/dotfiles/dot-agents/lib/terminal_host.py server`; if
+  `rex whoami --json` still does not report `block_id == "$REX_BLOCK"` and a
+  `session_id`, stop and report the blocker. Never fall back to a named session
+  (such as the workspace's common session on the default server) or `-s` elsewhere.
 - Preserve partial repository bytes before closing a capacity-blocked background agent.
 - Ask Bryan before answering a blocked approval or question that the governing
   plan doesn't already settle.

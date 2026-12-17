@@ -145,7 +145,7 @@ def emit(image: Path, result: Path | None) -> int:
 
 
 def _rex(host: terminal_host.Host, *args: str) -> subprocess.CompletedProcess:
-    return subprocess.run([host.binary, *args], capture_output=True, text=True, timeout=20)
+    return subprocess.run([host.binary, *args], capture_output=True, text=True, timeout=20, env=host.env())
 
 
 def _size(host: terminal_host.Host, block: str) -> dict | None:

@@ -52,6 +52,7 @@ from typing import Any, Mapping, Sequence
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "lib"))
 import agent_config  # noqa: E402
+import terminal_host  # noqa: E402
 
 THINKING_LEVELS = ("off", "minimal", "low", "medium", "high", "xhigh")
 # agy's --effort values; an agy reviewer's thinking level must be one of these.
@@ -253,16 +254,29 @@ def check_capacity(usage_script: Path) -> dict[str, Any]:
 # -- Rex ---------------------------------------------------------------------
 
 
-def run_rex(rex_bin: str, args: Sequence[str], timeout: float = 30.0) -> tuple[int, str, str]:
+def resolve_rex_server() -> str | None:
+    """The caller's Rex server endpoint: REX_SERVER, or the enclosing `rex server run --listen`.
+
+    A custom Rex server can leave REX_SERVER unset in its panes; bare rex then asks the default server,
+    which does not hold REX_BLOCK. The endpoint goes to rex through REX_SERVER, never `-S`: Rex 1.0.1's
+    `whoami --json` reports the caller's session and block only with REX_SERVER in the environment.
+    """
+    return terminal_host.rex_env().get("REX_SERVER", "").strip() or None
+
+
+def run_rex(rex_bin: str, args: Sequence[str], timeout: float = 30.0,
+            rex_server: str | None = None) -> tuple[int, str, str]:
     try:
-        done = subprocess.run([rex_bin, *args], capture_output=True, text=True, timeout=timeout)
+        done = subprocess.run([rex_bin, *args], capture_output=True, text=True, timeout=timeout,
+                              env=terminal_host.rex_env(server=rex_server))
     except (OSError, subprocess.TimeoutExpired) as exc:
         return -1, "", str(exc)
     return done.returncode, done.stdout, done.stderr
 
 
-def run_rex_json(rex_bin: str, args: Sequence[str]) -> tuple[dict[str, Any] | None, str | None]:
-    rc, stdout, stderr = run_rex(rex_bin, args)
+def run_rex_json(rex_bin: str, args: Sequence[str],
+                 rex_server: str | None = None) -> tuple[dict[str, Any] | None, str | None]:
+    rc, stdout, stderr = run_rex(rex_bin, args, rex_server=rex_server)
     if rc != 0:
         return None, f"rex {' '.join(args[:3])} exited {rc}: {(stderr or stdout or '').strip()}"
     try:
@@ -274,7 +288,7 @@ def run_rex_json(rex_bin: str, args: Sequence[str]) -> tuple[dict[str, Any] | No
     return data, None
 
 
-def caller_pane(rex_bin: str) -> tuple[str | None, str | None, str | None]:
+def caller_pane(rex_bin: str, rex_server: str | None = None) -> tuple[str | None, str | None, str | None]:
     """(session_id, block_id, error) for the caller's pane, from `rex whoami --json`.
 
     Rex stopped setting REX_SESSION in new panes in 0.1.0-preview.23; only REX_BLOCK is reliable.
@@ -285,7 +299,7 @@ def caller_pane(rex_bin: str) -> tuple[str | None, str | None, str | None]:
             "REX_BLOCK is not set: run inside a Rex pane for visible reviewers, "
             "or pass --headless for an unattended run"
         )
-    data, err = run_rex_json(rex_bin, ["whoami", "--json"])
+    data, err = run_rex_json(rex_bin, ["whoami", "--json"], rex_server)
     if err or data is None:
         return None, rex_block, err or "rex whoami failed"
     session_id = str(data.get("session_id") or "")
@@ -298,9 +312,9 @@ def caller_pane(rex_bin: str) -> tuple[str | None, str | None, str | None]:
 
 
 def choose_placement(
-    rex_bin: str, pane_script: Path, session_id: str, caller_block: str
+    rex_bin: str, pane_script: Path, session_id: str, caller_block: str, rex_server: str | None = None
 ) -> tuple[dict[str, Any] | None, str | None]:
-    rc, listing, stderr = run_rex(rex_bin, ["window", "ls", "-s", session_id, "--json"])
+    rc, listing, stderr = run_rex(rex_bin, ["window", "ls", "-s", session_id, "--json"], rex_server=rex_server)
     if rc != 0:
         return None, f"rex window ls exited {rc}: {(stderr or listing).strip()}"
     try:
@@ -341,23 +355,26 @@ def launch_ids(resp: Mapping[str, Any]) -> tuple[str, str]:
     return window_id, block_id
 
 
-def list_session_blocks(rex_bin: str, session_id: str) -> tuple[list[dict[str, Any]] | None, str | None]:
-    data, err = run_rex_json(rex_bin, ["block", "ls", "-s", session_id, "--json"])
+def list_session_blocks(rex_bin: str, session_id: str,
+                        rex_server: str | None = None) -> tuple[list[dict[str, Any]] | None, str | None]:
+    data, err = run_rex_json(rex_bin, ["block", "ls", "-s", session_id, "--json"], rex_server)
     if err is not None or data is None:
         return None, err
     blocks = data.get("blocks")
     return ([b for b in blocks if isinstance(b, dict)] if isinstance(blocks, list) else []), None
 
 
-def session_exists(rex_bin: str, session_id: str) -> bool | None:
-    data, err = run_rex_json(rex_bin, ["session", "ls", "--json"])
+def session_exists(rex_bin: str, session_id: str, rex_server: str | None = None) -> bool | None:
+    data, err = run_rex_json(rex_bin, ["session", "ls", "--json"], rex_server)
     if err is not None or data is None:
         return None
     return any(isinstance(s, dict) and s.get("session_id") == session_id for s in data.get("sessions") or [])
 
 
-def capture_pane_tail(rex_bin: str, session_id: str, block_id: str, lines: int = 25) -> str:
-    rc, stdout, _ = run_rex(rex_bin, ["capture", "-s", session_id, "-b", block_id, "--trim"], timeout=15.0)
+def capture_pane_tail(rex_bin: str, session_id: str, block_id: str, lines: int = 25,
+                      rex_server: str | None = None) -> str:
+    rc, stdout, _ = run_rex(rex_bin, ["capture", "-s", session_id, "-b", block_id, "--trim"], timeout=15.0,
+                            rex_server=rex_server)
     return "\n".join(stdout.splitlines()[-lines:]) if rc == 0 else ""
 
 
@@ -553,14 +570,15 @@ def cmd_doctor(args: argparse.Namespace) -> int:
         if usage_err:
             problems.append(usage_err)
 
-    rex_bin = caller_session = caller_block = None
+    rex_bin = caller_session = caller_block = rex_server = None
     needs_rex = any(r["surface"] == "rex" for r in reviewers.values())
     if needs_rex and not args.headless:
         rex_bin, rex_err = find_rex()
         if rex_err:
             problems.append(rex_err)
         else:
-            caller_session, caller_block, caller_err = caller_pane(rex_bin)
+            rex_server = resolve_rex_server()
+            caller_session, caller_block, caller_err = caller_pane(rex_bin, rex_server)
             if caller_err:
                 problems.append(caller_err)
         _, pane_err = find_pane_script()
@@ -581,6 +599,7 @@ def cmd_doctor(args: argparse.Namespace) -> int:
             "ok": not problems,
             "config": str(agent_config.default_config_path()),
             "rex": rex_bin,
+            "rex_server": rex_server,
             "caller_session_id": caller_session,
             "caller_block_id": caller_block,
             "pi": pi_bin,
@@ -906,7 +925,7 @@ def launch_headless(args: argparse.Namespace, pi_bin: str, worktree: Path, promp
 
 
 def open_rex_pane(rex_bin: str, pane_script: Path, session_id: str, caller_block: str, name: str, worktree: Path,
-                  agent_cmd: Sequence[str], before_launch: Any = None
+                  agent_cmd: Sequence[str], before_launch: Any = None, rex_server: str | None = None
                   ) -> tuple[dict[str, Any] | None, str, str, dict[str, Any] | None]:
     """Place and open one reviewer pane under the launch lock: (placement, window_id, block_id, error payload).
 
@@ -917,12 +936,13 @@ def open_rex_pane(rex_bin: str, pane_script: Path, session_id: str, caller_block
     with open(lock_file, "a+", encoding="utf-8") as lock_handle:
         fcntl.flock(lock_handle.fileno(), fcntl.LOCK_EX)
         try:
-            placement, place_err = choose_placement(rex_bin, pane_script, session_id, caller_block)
+            placement, place_err = choose_placement(rex_bin, pane_script, session_id, caller_block, rex_server)
             if place_err or placement is None:
                 return None, "", "", {"ok": False, "error": place_err}
             if before_launch is not None:
                 before_launch()
-            resp, launch_err = run_rex_json(rex_bin, placement_args(placement, session_id, name, worktree, agent_cmd))
+            resp, launch_err = run_rex_json(rex_bin, placement_args(placement, session_id, name, worktree, agent_cmd),
+                                            rex_server)
             if launch_err or resp is None:
                 return None, "", "", {"ok": False, "error": launch_err or "rex launch failed", "placement": placement}
         finally:
@@ -935,11 +955,11 @@ def open_rex_pane(rex_bin: str, pane_script: Path, session_id: str, caller_block
 
 
 def rename_new_tab(rex_bin: str, session_id: str, block_id: str, name: str, placement: Mapping[str, Any],
-                   identity: dict[str, Any], warnings: list[str]) -> None:
+                   identity: dict[str, Any], warnings: list[str], rex_server: str | None = None) -> None:
     """A pane opened as a new tab is renamed to the reviewer's name (a split is labelled when it opens)."""
     if placement["action"] != "new":
         return
-    rc, _, rename_err = run_rex(rex_bin, ["block", "rename", "-s", session_id, block_id, name])
+    rc, _, rename_err = run_rex(rex_bin, ["block", "rename", "-s", session_id, block_id, name], rex_server=rex_server)
     if rc == 0:
         identity["block_renamed"] = True
     else:
@@ -948,7 +968,8 @@ def rename_new_tab(rex_bin: str, session_id: str, block_id: str, name: str, plac
 
 def launch_rex(args: argparse.Namespace, rex_bin: str, pi_bin: str, worktree: Path, prompt_file: Path,
                report_file: Path, identity_file: Path, common: dict[str, Any]) -> int:
-    session_id, caller_block, caller_err = caller_pane(rex_bin)
+    rex_server = resolve_rex_server()
+    session_id, caller_block, caller_err = caller_pane(rex_bin, rex_server)
     if caller_err or not session_id or not caller_block:
         return emit({"ok": False, "error": caller_err or "could not resolve the caller's Rex session"}, 1)
     pane_script, pane_err = find_pane_script()
@@ -960,7 +981,7 @@ def launch_rex(args: argparse.Namespace, rex_bin: str, pi_bin: str, worktree: Pa
                  "--model", common["model"], "--thinking", common["thinking"], f"@{prompt_file}"]
 
     if args.dry_run:
-        placement, place_err = choose_placement(rex_bin, pane_script, session_id, caller_block)
+        placement, place_err = choose_placement(rex_bin, pane_script, session_id, caller_block, rex_server)
         if place_err or placement is None:
             return emit({"ok": False, "error": place_err}, 1)
         return emit({"ok": True, "launched": False, "dry_run": True, "surface": "rex", "placement": placement,
@@ -968,7 +989,7 @@ def launch_rex(args: argparse.Namespace, rex_bin: str, pi_bin: str, worktree: Pa
                      **common}, 0)
 
     placement, window_id, block_id, open_err = open_rex_pane(rex_bin, pane_script, session_id, caller_block,
-                                                             args.name, worktree, agent_cmd)
+                                                             args.name, worktree, agent_cmd, rex_server=rex_server)
     if open_err is not None or placement is None:
         return emit(open_err or {"ok": False, "error": "rex launch failed"}, 1)
 
@@ -997,10 +1018,12 @@ def launch_rex(args: argparse.Namespace, rex_bin: str, pi_bin: str, worktree: Pa
         "launched_at": utc_now(),
         "closed": False,
     }
+    if rex_server:
+        identity["rex_server"] = rex_server
     write_json_atomic(identity_file, identity)
 
     warnings: list[str] = []
-    rename_new_tab(rex_bin, session_id, block_id, args.name, placement, identity, warnings)
+    rename_new_tab(rex_bin, session_id, block_id, args.name, placement, identity, warnings, rex_server)
 
     deadline = time.monotonic() + max(0.0, args.start_timeout)
     transcript = find_transcript(pi_session_id)
@@ -1017,7 +1040,7 @@ def launch_rex(args: argparse.Namespace, rex_bin: str, pi_bin: str, worktree: Pa
             f"`dual_review_runner.py status --identity-file {identity_file}` until `transcript` is non-empty, "
             "then arm watch_background_agent with it"
         )
-        pane_tail = capture_pane_tail(rex_bin, session_id, block_id)
+        pane_tail = capture_pane_tail(rex_bin, session_id, block_id, rex_server=rex_server)
     write_json_atomic(identity_file, identity)
 
     out: dict[str, Any] = {
@@ -1149,7 +1172,8 @@ def agy_rex_command(agy_bin: str, model: str, mode: str | None, report_file: Pat
 def launch_agy_rex(args: argparse.Namespace, rex_bin: str, agy_bin: str, worktree: Path, prompt_file: Path,
                    report_file: Path, identity_file: Path, common: dict[str, Any]) -> int:
     """Open interactive agy in a Background Agents pane, then find its conversation by the report path."""
-    session_id, caller_block, caller_err = caller_pane(rex_bin)
+    rex_server = resolve_rex_server()
+    session_id, caller_block, caller_err = caller_pane(rex_bin, rex_server)
     if caller_err or not session_id or not caller_block:
         return emit({"ok": False, "error": caller_err or "could not resolve the caller's Rex session"}, 1)
     pane_script, pane_err = find_pane_script()
@@ -1159,7 +1183,7 @@ def launch_agy_rex(args: argparse.Namespace, rex_bin: str, agy_bin: str, worktre
                                 common["thinking"], worktree)
 
     if args.dry_run:
-        placement, place_err = choose_placement(rex_bin, pane_script, session_id, caller_block)
+        placement, place_err = choose_placement(rex_bin, pane_script, session_id, caller_block, rex_server)
         if place_err or placement is None:
             return emit({"ok": False, "error": place_err}, 1)
         return emit({"ok": True, "launched": False, "dry_run": True, "surface": "rex", "placement": placement,
@@ -1173,7 +1197,8 @@ def launch_agy_rex(args: argparse.Namespace, rex_bin: str, agy_bin: str, worktre
         before.update(agy_conversations())
 
     placement, window_id, block_id, open_err = open_rex_pane(rex_bin, pane_script, session_id, caller_block,
-                                                             args.name, worktree, agent_cmd, before_launch=snapshot)
+                                                             args.name, worktree, agent_cmd, before_launch=snapshot,
+                                                             rex_server=rex_server)
     if open_err is not None or placement is None:
         return emit(open_err or {"ok": False, "error": "rex launch failed"}, 1)
 
@@ -1205,10 +1230,12 @@ def launch_agy_rex(args: argparse.Namespace, rex_bin: str, agy_bin: str, worktre
         "closed": False,
         "watch_background_agent": None,
     }
+    if rex_server:
+        identity["rex_server"] = rex_server
     write_json_atomic(identity_file, identity)
 
     warnings: list[str] = []
-    rename_new_tab(rex_bin, session_id, block_id, args.name, placement, identity, warnings)
+    rename_new_tab(rex_bin, session_id, block_id, args.name, placement, identity, warnings, rex_server)
 
     report_names = sorted({str(report_file), os.path.abspath(os.path.expanduser(args.report_file))})
     deadline = time.monotonic() + max(0.0, args.start_timeout)
@@ -1228,7 +1255,7 @@ def launch_agy_rex(args: argparse.Namespace, rex_bin: str, agy_bin: str, worktre
             "rex_session_id": session_id,
             "rex_block_id": block_id,
         }
-        tail = capture_pane_tail(rex_bin, session_id, block_id)
+        tail = capture_pane_tail(rex_bin, session_id, block_id, rex_server=rex_server)
         if tail:
             out["pane_tail"] = tail
         if warnings:
@@ -1315,12 +1342,13 @@ def cmd_status(args: argparse.Namespace) -> int:
     block_alive: bool | None = None
     pane_tail = ""
     if rex_bin:
-        blocks, blk_err = list_session_blocks(rex_bin, str(identity["rex_session_id"]))
+        rex_server = identity.get("rex_server") or resolve_rex_server()
+        blocks, blk_err = list_session_blocks(rex_bin, str(identity["rex_session_id"]), rex_server)
         if blk_err is None and blocks is not None:
             block_alive = any(b.get("block_id") == identity["rex_block_id"] for b in blocks)
         if args.with_pane_tail and block_alive:
             pane_tail = capture_pane_tail(rex_bin, str(identity["rex_session_id"]), str(identity["rex_block_id"]),
-                                          lines=args.tail_lines)
+                                          lines=args.tail_lines, rex_server=rex_server)
 
     out: dict[str, Any] = {
         "ok": True,
@@ -1344,8 +1372,9 @@ def cmd_status(args: argparse.Namespace) -> int:
     return emit(out, 0)
 
 
-def live_target(rex_bin: str, identity: Mapping[str, Any]) -> tuple[dict[str, Any] | None, str | None]:
-    blocks, err = list_session_blocks(rex_bin, str(identity["rex_session_id"]))
+def live_target(rex_bin: str, identity: Mapping[str, Any],
+                rex_server: str | None = None) -> tuple[dict[str, Any] | None, str | None]:
+    blocks, err = list_session_blocks(rex_bin, str(identity["rex_session_id"]), rex_server)
     if err is not None:
         return None, err
     return next((b for b in blocks or [] if b.get("block_id") == identity["rex_block_id"]), None), None
@@ -1373,7 +1402,8 @@ def cmd_send(args: argparse.Namespace) -> int:
         return emit({"ok": False, "error": rex_err or "rex not found"}, 1)
 
     session_id, block_id = str(identity["rex_session_id"]), str(identity["rex_block_id"])
-    target, blk_err = live_target(rex_bin, identity)
+    rex_server = identity.get("rex_server") or resolve_rex_server()
+    target, blk_err = live_target(rex_bin, identity, rex_server)
     if blk_err is not None:
         return emit({"ok": False, "error": blk_err}, 1)
     if target is None:
@@ -1385,7 +1415,7 @@ def cmd_send(args: argparse.Namespace) -> int:
     steps = [] if args.no_clear else [["send-key", "-s", session_id, "-b", block_id, "ctrl+u"]]
     steps += [["send", "-s", session_id, "-b", block_id, "--", args.text], ["send-key", "-s", session_id, "-b", block_id, "enter"]]
     for step in steps:
-        rc, _, step_err = run_rex(rex_bin, step)
+        rc, _, step_err = run_rex(rex_bin, step, rex_server=rex_server)
         if rc != 0:
             return emit({"ok": False, "error": f"rex {' '.join(step[:1] + step[-1:])} failed: {step_err.strip()}"}, 1)
     return emit({"ok": True, "sent": True, "rex_session_id": session_id, "rex_block_id": block_id,
@@ -1412,9 +1442,10 @@ def cmd_close(args: argparse.Namespace) -> int:
         return emit({"ok": False, "error": rex_err or "rex not found"}, 1)
 
     session_id, block_id = str(identity["rex_session_id"]), str(identity["rex_block_id"])
-    target, blk_err = live_target(rex_bin, identity)
+    rex_server = identity.get("rex_server") or resolve_rex_server()
+    target, blk_err = live_target(rex_bin, identity, rex_server)
     if blk_err is not None:
-        if session_exists(rex_bin, session_id) is False:
+        if session_exists(rex_bin, session_id, rex_server) is False:
             return finish_close(identity_file, identity, already_closed=True)
         return emit({"ok": False, "error": blk_err}, 1)
     if target is None:
@@ -1425,19 +1456,19 @@ def cmd_close(args: argparse.Namespace) -> int:
                      "rex_session_id": session_id, "rex_block_id": block_id}, 1)
 
     # Ask Pi or agy to quit cleanly first (both take /quit) (best effort; the pane is closed regardless).
-    run_rex(rex_bin, ["send", "-s", session_id, "-b", block_id, "/quit"])
-    run_rex(rex_bin, ["send-key", "-s", session_id, "-b", block_id, "enter"])
+    run_rex(rex_bin, ["send", "-s", session_id, "-b", block_id, "/quit"], rex_server=rex_server)
+    run_rex(rex_bin, ["send-key", "-s", session_id, "-b", block_id, "enter"], rex_server=rex_server)
     if args.quit_wait > 0:
         time.sleep(args.quit_wait)
 
-    rc, _, close_err = run_rex(rex_bin, ["block", "close", "-s", session_id, block_id])
+    rc, _, close_err = run_rex(rex_bin, ["block", "close", "-s", session_id, block_id], rex_server=rex_server)
     if rc != 0:
         return emit({"ok": False, "error": f"rex block close failed (exit {rc}): {close_err.strip()}",
                      "rex_session_id": session_id, "rex_block_id": block_id}, 1)
 
-    target, after_err = live_target(rex_bin, identity)
+    target, after_err = live_target(rex_bin, identity, rex_server)
     if after_err is not None:
-        if session_exists(rex_bin, session_id) is False:
+        if session_exists(rex_bin, session_id, rex_server) is False:
             return finish_close(identity_file, identity, already_closed=False)
         return emit({"ok": False, "error": f"could not verify block {block_id} is gone after close: {after_err}",
                      "rex_session_id": session_id, "rex_block_id": block_id}, 1)

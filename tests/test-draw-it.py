@@ -55,6 +55,11 @@ FAKE_REX = textwrap.dedent(
     args = sys.argv[1:]
     with open(os.environ["FAKE_LOG"], "a") as log:
         log.write(json.dumps(args) + "\\n")
+    if os.environ.get("FAKE_EXPECT_SERVER") is not None:
+        expected = os.environ["FAKE_EXPECT_SERVER"] or None
+        if os.environ.get("REX_SERVER") != expected:
+            print(f"REX_SERVER {os.environ.get('REX_SERVER')!r} != {expected!r}", file=sys.stderr)
+            sys.exit(7)
     if args[:2] == ["block", "ls"]:
         print(open(os.environ["FAKE_BLOCKS"]).read())
     elif args[:2] == ["block", "close"]:
@@ -71,6 +76,19 @@ FAKE_REX = textwrap.dedent(
         print(json.dumps({"block_ids": ["block:new"]}))
     else:
         sys.exit(9)
+    """
+)
+
+
+# `ps -ww -o ppid=,args= -p PID` for terminal_host's Rex server discovery: every process's parent is
+# PID 1 and its command line is a Rex server on FAKE_PS_LISTEN, or launchd when unset. Keeps the
+# tests off the real process tree, which may itself run inside a custom Rex server.
+FAKE_PS = textwrap.dedent(
+    """\
+    #!/usr/bin/env python3
+    import os
+    listen = os.environ.get("FAKE_PS_LISTEN", "")
+    print("    1 rex server run --listen " + listen if listen else "    1 /sbin/launchd")
     """
 )
 
@@ -102,6 +120,10 @@ class ShowTest(unittest.TestCase):
         self.rex = self.tmp / "rex"
         self.rex.write_text(FAKE_REX)
         self.rex.chmod(0o755)
+        self.ps_dir = self.tmp / "ps-bin"
+        self.ps_dir.mkdir()
+        (self.ps_dir / "ps").write_text(FAKE_PS)
+        (self.ps_dir / "ps").chmod(0o755)
         self.log = self.tmp / "rex.log"
         self.blocks = self.tmp / "blocks.json"
         self.image = write_png(self.tmp / "my picture.png", 110, 86)
@@ -111,9 +133,11 @@ class ShowTest(unittest.TestCase):
         self.blocks.write_text(json.dumps({"blocks": blocks}))
 
     def run_show(self, *args: str, rex: bool = True, reply: str | None = '{"ok": true}',
-                 sizes: dict | None = None, rex_session: str | None = "session:1"):
-        env = {k: v for k, v in os.environ.items() if not k.startswith("REX_")}
-        env.update(FAKE_LOG=str(self.log), FAKE_BLOCKS=str(self.blocks))
+                 sizes: dict | None = None, rex_session: str | None = "session:1", extra: dict | None = None):
+        env = {k: v for k, v in os.environ.items() if not k.startswith(("REX_", "FAKE_"))}
+        env.update(FAKE_LOG=str(self.log), FAKE_BLOCKS=str(self.blocks),
+                   PATH=os.pathsep.join([str(self.ps_dir), env.get("PATH", "")]))
+        env.update(extra or {})
         if sizes:
             env["FAKE_SIZES"] = json.dumps(sizes)
         if rex:
@@ -141,6 +165,24 @@ class ShowTest(unittest.TestCase):
         split = next(c for c in self.calls() if c[0] == "split")
         self.assertEqual(split[split.index("-s") + 1], "block:me")
         self.assertEqual(split[split.index("-b") + 1], "block:me")
+
+    def test_forwards_a_discovered_rex_server(self) -> None:
+        server = "unix:///Users/me/.local/state/pi-durable/sgg-rex/server.sock"
+        code, out = self.run_show(str(self.image), rex_session=None,
+                                  extra={"FAKE_PS_LISTEN": server, "FAKE_EXPECT_SERVER": server})
+        self.assertEqual((code, out["ok"]), (0, True), out)
+        self.assertTrue(any(c[0] == "split" for c in self.calls()))
+        self.assertFalse(any("-S" in c for c in self.calls()))
+
+    def test_keeps_an_existing_rex_server(self) -> None:
+        code, out = self.run_show(str(self.image), extra={"REX_SERVER": "unix:///set.sock",
+                                                          "FAKE_PS_LISTEN": "unix:///other.sock",
+                                                          "FAKE_EXPECT_SERVER": "unix:///set.sock"})
+        self.assertEqual((code, out["ok"]), (0, True), out)
+
+    def test_leaves_rex_server_unset_without_a_server_ancestor(self) -> None:
+        code, out = self.run_show(str(self.image), extra={"FAKE_EXPECT_SERVER": ""})
+        self.assertEqual((code, out["ok"]), (0, True), out)
 
     def test_refuses_a_file_that_is_not_a_png(self) -> None:
         other = self.tmp / "a.svg"

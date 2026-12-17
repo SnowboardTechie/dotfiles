@@ -264,6 +264,16 @@ read the CLI process with `terminal_host.py PID` and check for `REX_BLOCK`.
 `session_id`, which goes in the identity record as `background_agent_rex_session`. Check the transport before writing the assignment so the blocker
 surfaces early; the worktree and assignment stay useful for the resumed session.
 
+**Stay on the caller's Rex server and session.** A custom Rex server (`rex server run
+--listen unix://...`) can leave `REX_SERVER` unset in its panes, and bare `rex` then asks
+the default server, which does not hold `$REX_BLOCK`. When `REX_SERVER` is empty, resolve
+it with `python3 ~/code/dotfiles/dot-agents/lib/terminal_host.py server` and export it
+(in the environment, never as `rex -S`). Before any `window ls` or pane creation,
+`rex whoami --json` must report `block_id == "$REX_BLOCK"` and a non-empty `session_id`.
+Carry `REX_SERVER` in every background command and in the background agent's own
+environment when it is set. If `$REX_BLOCK` still does not resolve, stop and report the
+blocker: never fall back to another Rex session or another Rex server.
+
 The background agent opens in the orchestrator's "<tab label> Background Agents" tab (then
 "... 2", "... 3"), at most four per tab in a 2x2 grid placed by
 `scripts/rex_background_agent_pane.py`, a new tab's root pane being the background agent itself,
@@ -640,6 +650,9 @@ resume a visible Rex background agent's identity.
     starts. Defer it with a reminder or a check-in back to the orchestrator, never
     by delegating the work itself from a scheduled job. A hidden subagent also
     inherits the delegation model instead of the background agent role's.
+13. Opening a background agent in another Rex session or on another Rex server (such as the
+    workspace's common session on the default server) when `$REX_BLOCK` does not resolve,
+    instead of resolving `REX_SERVER` with `terminal_host.py server` or stopping.
 
 ## Verification Checklist
 
@@ -648,6 +661,7 @@ resume a visible Rex background agent's identity.
 - [ ] Prompt contains locator, worktree, authority, and delivery permissions only
 - [ ] Destructive/history-rewriting Git operations remain prohibited
 - [ ] Visible path uses a pane in a Rex "Background Agents" tab (max four, 2x2) per references/rex-claude-handoff.md, without stealing focus
+- [ ] The pane is on the caller's own Rex server and session: `REX_SERVER` resolved (`terminal_host.py server`) when unset, and `rex whoami --json` reported `block_id == "$REX_BLOCK"` and a `session_id` before the pane opened; never another session when `$REX_BLOCK` does not resolve
 - [ ] The background agent command carries its harness's silence switches, so Rex raises no alerts for it: Pi `PI_PROGRAM_STATUS=0`; Antigravity CLI `AGY_CLI_OSC7501=off`, `AGY_CLI_OSC94=off` and `--settings` with `notifications: false` / `title.enabled: false`; Claude `CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1`
 - [ ] The orchestrator persisted all six identity fields
 - [ ] Subscription capacity passed (below the usage threshold: 75% of a 5-hour usage window, or 90% of a weekly one) and no other turn was in flight in the background agent's session

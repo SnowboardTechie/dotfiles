@@ -78,6 +78,8 @@ FAKE_REX = textwrap.dedent(
     args = sys.argv[1:]
     with open(os.environ["FAKE_REX_LOG"], "a", encoding="utf-8") as fh:
         fh.write(json.dumps(args) + "\\n")
+    with open(os.environ["FAKE_REX_SERVER_LOG"], "a", encoding="utf-8") as fh:
+        fh.write(json.dumps(os.environ.get("REX_SERVER")) + "\\n")
 
     def save():
         state_path.write_text(json.dumps(state))
@@ -272,6 +274,20 @@ FAKE_AGY = textwrap.dedent(
     """
 ).replace("CONVERSATION", CONVERSATION)
 
+# `ps -ww -o ppid=,args= -p PID`, as terminal_host.ps_process runs it: every process's parent is
+# PID 1 and its command line is a Rex server listening on FAKE_PS_LISTEN, or launchd when that is
+# unset. Keeps discovery from ever reading the real process tree (tests may run inside a custom Rex host).
+FAKE_PS = textwrap.dedent(
+    """\
+    #!/usr/bin/env python3
+    import os, sys
+    with open(os.environ["FAKE_PS_LOG"], "a", encoding="utf-8") as fh:
+        fh.write(" ".join(sys.argv[1:]) + "\\n")
+    listen = os.environ.get("FAKE_PS_LISTEN", "")
+    print("    1 rex server run --listen " + listen if listen else "    1 /sbin/launchd")
+    """
+)
+
 FAKE_USAGE = textwrap.dedent(
     """\
     #!/usr/bin/env bash
@@ -294,6 +310,9 @@ class RunnerTestCase(unittest.TestCase):
         self.pi = self.write_exec("pi", FAKE_PI)
         self.usage = self.write_exec("claude-usage.sh", FAKE_USAGE)
         self.agy = self.write_exec("agy", FAKE_AGY)
+        self.write_exec("ps", FAKE_PS)
+        self.ps_log = self.dir / "ps-log.txt"
+        self.rex_server_log = self.dir / "rex-server-log.jsonl"
         self.agy_log = self.dir / "agy-log.json"
         self.app_data = self.dir / "antigravity-cli"
         self.config_file = self.dir / "agent-config.json"
@@ -330,6 +349,8 @@ class RunnerTestCase(unittest.TestCase):
             "DUAL_REVIEW_START_TIMEOUT": "2",
             "FAKE_REX_STATE": str(self.state_file),
             "FAKE_REX_LOG": str(self.rex_log),
+            "FAKE_REX_SERVER_LOG": str(self.rex_server_log),
+            "FAKE_PS_LOG": str(self.ps_log),
             "FAKE_USAGE_LOG": str(self.usage_log),
             "FAKE_PI_LOG": str(self.pi_log),
             "AGY_BIN": str(self.agy),
@@ -359,6 +380,15 @@ class RunnerTestCase(unittest.TestCase):
         if not self.rex_log.exists():
             return []
         return [json.loads(line) for line in self.rex_log.read_text().splitlines() if line.strip()]
+
+    def rex_servers(self) -> list[str | None]:
+        """REX_SERVER as each fake rex call saw it, in call order."""
+        if not self.rex_server_log.exists():
+            return []
+        return [json.loads(line) for line in self.rex_server_log.read_text().splitlines() if line.strip()]
+
+    def ps_calls(self) -> list[str]:
+        return self.ps_log.read_text().splitlines() if self.ps_log.exists() else []
 
     def run_runner(self, *args: str, env: dict | None = None) -> tuple[int, dict]:
         run_env = {**self.env, **(env or {})}
@@ -850,6 +880,121 @@ class LifecycleTests(RunnerTestCase):
             code, out = self.run_runner(*sub[:1], "--identity-file", str(bad), *sub[1:])
             self.assertEqual(code, 1)
             self.assertFalse(out["ok"])
+
+
+class RexServerDiscoveryTests(RunnerTestCase):
+    """A custom Rex server (`rex server run --listen ...`) leaves REX_SERVER unset in its panes.
+
+    The runner finds the endpoint from the enclosing `rex server run` (a fake `ps` here), hands it to every
+    rex call through REX_SERVER (never `-S`), records it in the identity file, and reuses it later.
+    """
+
+    ENDPOINT = "unix:///tmp/custom rex/server.sock"
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.assertNotIn("REX_SERVER", self.env)
+        self.env["FAKE_PS_LISTEN"] = self.ENDPOINT
+
+    def assert_all_rex_calls_used(self, server: str | None) -> None:
+        servers = self.rex_servers()
+        self.assertTrue(servers, "rex was called")
+        self.assertEqual(set(servers), {server})
+        self.assertFalse(any("-S" in c for c in self.rex_calls()), "the endpoint never goes through -S")
+
+    def test_doctor_discovers_and_reports_the_server(self) -> None:
+        code, out = self.run_runner("doctor")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out["rex_server"], self.ENDPOINT)
+        self.assertEqual(out["caller_session_id"], SESSION)
+        self.assert_all_rex_calls_used(self.ENDPOINT)
+        self.assertTrue(self.ps_calls())
+
+    def test_existing_rex_server_is_kept_without_discovery(self) -> None:
+        code, out = self.run_runner("doctor", env={"REX_SERVER": "unix:///set/by/rex.sock"})
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out["rex_server"], "unix:///set/by/rex.sock")
+        self.assert_all_rex_calls_used("unix:///set/by/rex.sock")
+        self.assertEqual(self.ps_calls(), [], "no process walk when REX_SERVER is set")
+
+    def test_no_server_ancestor_leaves_rex_server_unset(self) -> None:
+        env = dict(self.env)
+        del env["FAKE_PS_LISTEN"]
+        self.env = env
+        code, out = self.run_runner("doctor")
+        self.assertEqual(code, 0, out)
+        self.assertIsNone(out["rex_server"])
+        self.assert_all_rex_calls_used(None)
+
+    def test_pi_launch_status_send_close_carry_the_server(self) -> None:
+        code, out = self.launch("opus")
+        self.assertEqual(code, 0, out)
+        path = self.state_dir / "opus-identity.json"
+        identity = json.loads(path.read_text())
+        self.assertEqual(identity["rex_server"], self.ENDPOINT)
+        self.assert_all_rex_calls_used(self.ENDPOINT)
+
+        # Later commands reuse the recorded endpoint, even where discovery would now find nothing.
+        env = dict(self.env)
+        del env["FAKE_PS_LISTEN"]
+        self.env = env
+        self.rex_server_log.unlink()
+        for args in (["status", "--with-pane-tail"], ["send", "--text", "Finish."], ["close", "--quit-wait", "0"]):
+            with self.subTest(command=args[0]):
+                code, out = self.run_runner(args[0], "--identity-file", str(path), *args[1:])
+                self.assertEqual(code, 0, out)
+        self.assert_all_rex_calls_used(self.ENDPOINT)
+
+    def test_identity_without_rex_server_still_works(self) -> None:
+        env = dict(self.env)
+        del env["FAKE_PS_LISTEN"]
+        self.env = env
+        code, out = self.launch("opus")
+        self.assertEqual(code, 0, out)
+        path = self.state_dir / "opus-identity.json"
+        self.assertNotIn("rex_server", json.loads(path.read_text()))
+        code, out = self.run_runner("close", "--identity-file", str(path), "--quit-wait", "0")
+        self.assertEqual(code, 0, out)
+        self.assert_all_rex_calls_used(None)
+
+    def test_legacy_identity_without_rex_server(self) -> None:
+        """An identity file from before `rex_server` was recorded: each command resolves the server once."""
+        code, out = self.launch("opus")
+        self.assertEqual(code, 0, out)
+        path = self.state_dir / "opus-identity.json"
+        identity = json.loads(path.read_text())
+        del identity["rex_server"]
+        path.write_text(json.dumps(identity))
+        for args in (["status", "--with-pane-tail"], ["send", "--text", "Finish."], ["close", "--quit-wait", "0"]):
+            with self.subTest(command=args[0]):
+                self.rex_server_log.unlink(missing_ok=True)
+                self.ps_log.unlink(missing_ok=True)
+                code, out = self.run_runner(args[0], "--identity-file", str(path), *args[1:])
+                self.assertEqual(code, 0, out)
+                self.assertGreater(len(self.rex_servers()), 1, "the command makes several rex calls")
+                self.assert_all_rex_calls_used(self.ENDPOINT)
+                self.assertEqual(len(self.ps_calls()), 1, "the server is resolved once, not per rex call")
+
+    def test_agy_rex_launch_records_and_reuses_the_server(self) -> None:
+        config = json.loads(REPO_CONFIG.read_text())
+        config["roles"]["reviewers"]["neon"]["surface"] = "rex"
+        self.config_file.write_text(json.dumps(config))
+        state = self.state()
+        state["exec_on_launch"] = True
+        self.save_state(state)
+        report = self.state_dir / "review-neon.md"
+        self.prompt.write_text(f"# Independent Blind PR Review\n\n- **Report (write ONLY this file):** `{report}`\n")
+        code, out = self.launch("neon", env={"FAKE_AGY_REPORT": str(report)})
+        self.assertEqual(code, 0, out)
+        path = self.state_dir / "neon-identity.json"
+        self.assertEqual(json.loads(path.read_text())["rex_server"], self.ENDPOINT)
+        self.rex_server_log.unlink()
+        env = dict(self.env)
+        del env["FAKE_PS_LISTEN"]
+        self.env = env
+        code, out = self.run_runner("close", "--identity-file", str(path), "--quit-wait", "0")
+        self.assertEqual(code, 0, out)
+        self.assert_all_rex_calls_used(self.ENDPOINT)
 
 
 class ConfigTests(RunnerTestCase):

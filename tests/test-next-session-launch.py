@@ -40,6 +40,9 @@ FAKE_REX = textwrap.dedent(
     args = sys.argv[1:]
     with open(os.environ["FAKE_LOG"], "a") as log:
         log.write(json.dumps(args) + "\\n")
+    if os.environ.get("FAKE_SERVER_LOG"):
+        with open(os.environ["FAKE_SERVER_LOG"], "a") as log:
+            log.write(json.dumps(os.environ.get("REX_SERVER")) + "\\n")
     def out(value):
         print(json.dumps(value))
         sys.exit(0)
@@ -87,6 +90,11 @@ class RexLaunchTest(unittest.TestCase):
         self.rex = self.bin_dir / "rex"
         self.rex.write_text(FAKE_REX)
         self.rex.chmod(0o755)
+        self.ps_dir = self.tmp / "ps-bin"
+        self.ps_dir.mkdir()
+        (self.ps_dir / "ps").write_text(FAKE_PS_TTY)
+        (self.ps_dir / "ps").chmod(0o755)
+        self.server_log = self.tmp / "rex-server.log"
         self.cwd = self.tmp / "work"
         self.cwd.mkdir()
         hermes_fg = {"pid": 42, "name": "python3.14", "argv0": "/Users/me/.hermes/tools/python/bin/python3", "cwd": str(self.cwd)}
@@ -106,8 +114,10 @@ class RexLaunchTest(unittest.TestCase):
         state.write_text(json.dumps(self.state))
         env = {k: v for k, v in os.environ.items() if not k.startswith(AMBIENT)}
         env.update({
-            # Not on PATH: found through REX_BIN_DIR, as the Rex app sets it up.
-            "PATH": "/usr/bin:/bin",
+            # Not on PATH: found through REX_BIN_DIR, as the Rex app sets it up. The fake ps
+            # keeps Rex server discovery off the real process tree.
+            "PATH": f"{self.ps_dir}:/usr/bin:/bin",
+            "FAKE_SERVER_LOG": str(self.server_log),
             "REX_BIN_DIR": str(self.bin_dir),
             "REX_SESSION": "session:s1",
             "REX_BLOCK": "block:me",
@@ -124,6 +134,11 @@ class RexLaunchTest(unittest.TestCase):
 
     def calls(self) -> list[list[str]]:
         return [json.loads(line) for line in self.log.read_text().splitlines()] if self.log.exists() else []
+
+    def servers(self) -> list[str | None]:
+        """REX_SERVER as each fake rex call saw it."""
+        lines = self.server_log.read_text().splitlines() if self.server_log.exists() else []
+        return [json.loads(line) for line in lines]
 
     def api_call(self, method: str) -> list[str]:
         return next(c for c in self.calls() if c[:3] == ["api", "call", "-s"] and c[4] == method)
@@ -164,6 +179,41 @@ class RexLaunchTest(unittest.TestCase):
         call = self.api_call("session.new_split")
         self.assertEqual(call[3], "block:me")
         self.assertNotIn("session_id", json.loads(call[5]))
+
+    def under_custom_server(self) -> None:
+        """This helper runs under a pane of a custom Rex server that left REX_SERVER unset."""
+        self.state["procs"] = {str(os.getpid()): [900, "python3 -m unittest"], "900": [1, SERVER_ARGS]}
+
+    def test_whoami_forwards_a_discovered_rex_server(self) -> None:
+        self.under_custom_server()
+        # The script's parent is this test process; its parent is the custom server.
+        code, out = self.run_script("whoami", env_extra={"REX_SESSION": ""})
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out["rex_session"], "session:s1")
+        self.assertTrue(self.servers())
+        self.assertEqual(set(self.servers()), {CUSTOM_SERVER})
+        self.assertFalse(any("-S" in c for c in self.calls()))
+
+    def test_launch_forwards_a_discovered_rex_server(self) -> None:
+        self.under_custom_server()
+        code, out = self.run_script("launch", "--prompt-file", str(self.prompt), "--name", "wf-9",
+                                    env_extra={"REX_SESSION": ""})
+        self.assertEqual(code, 0, out)
+        self.assertTrue(self.servers())
+        self.assertEqual(set(self.servers()), {CUSTOM_SERVER})
+
+    def test_an_existing_rex_server_is_kept(self) -> None:
+        self.under_custom_server()
+        code, out = self.run_script("whoami", env_extra={"REX_SESSION": "", "REX_SERVER": "unix:///set.sock"})
+        self.assertEqual(code, 0, out)
+        self.assertTrue(self.servers())
+        self.assertEqual(set(self.servers()), {"unix:///set.sock"})
+
+    def test_no_server_ancestor_leaves_rex_server_unset(self) -> None:
+        code, out = self.run_script("whoami", env_extra={"REX_SESSION": ""})
+        self.assertEqual(code, 0, out)
+        self.assertTrue(self.servers())
+        self.assertEqual(set(self.servers()), {None})
 
     def test_refuses_a_stale_block(self) -> None:
         code, out = self.run_script("whoami", env_extra={"REX_BLOCK": "block:gone"})
@@ -512,16 +562,25 @@ class RexLaunchTest(unittest.TestCase):
         self.assertEqual(self.calls(), [])
 
 
+# `ps -t TTY` lists the TTY's processes; `ps -ww -o ppid=,args= -p PID` (terminal_host's Rex server
+# discovery) answers from state["procs"] and fails for any other PID, so no test reads the real tree.
 FAKE_PS_TTY = textwrap.dedent(
     """\
     #!/usr/bin/env python3
     import json, os, sys
     state = json.load(open(os.environ["FAKE_STATE"]))
     if "-t" in sys.argv:
-        for line in state["tty_procs"].get(sys.argv[sys.argv.index("-t") + 1], []):
+        for line in state.get("tty_procs", {}).get(sys.argv[sys.argv.index("-t") + 1], []):
             print(line)
+    elif "-p" in sys.argv:
+        proc = state.get("procs", {}).get(sys.argv[sys.argv.index("-p") + 1])
+        if not proc:
+            sys.exit(1)
+        print(f"{proc[0]:5d} {proc[1]}")
     """
 )
+CUSTOM_SERVER = "unix:///Users/me/.local/state/pi-durable/sgg-rex/server.sock"
+SERVER_ARGS = f"/Users/me/Library/Application Support/Rex Server.app/Contents/MacOS/rex server run --listen {CUSTOM_SERVER}"
 
 
 class GatewayAdoptionTest(unittest.TestCase):
@@ -552,6 +611,7 @@ class GatewayAdoptionTest(unittest.TestCase):
         self.prompt = self.tmp / "prompt.md"
         self.prompt.write_text("Work the map.\n")
         self.log = self.tmp / "rex.log"
+        self.server_log = self.tmp / "rex-server.log"
         self.children: list[subprocess.Popen] = []
         hermes_fg = {"pid": 42, "name": "python3.14", "argv0": "/Users/me/.hermes/tools/python/bin/python3", "cwd": str(self.cwd)}
         self.state = {"blocks": {"block:me": [hermes_fg], "block:new": [hermes_fg]}, "tty_procs": {}}
@@ -582,7 +642,7 @@ class GatewayAdoptionTest(unittest.TestCase):
         env.update({"PATH": f"{self.bin_dir}:/usr/bin:/bin", "HERMES_SESSION_ID": SESSION, "HERMES_HOME": str(self.home),
                     "AGENT_CONFIG_PATH": str(write_config(self.tmp / "agent-config.json", "hermes")),
                     "FAKE_STATE": str(state), "FAKE_LOG": str(self.log), "NEXT_SESSION_REX_START_TIMEOUT": "3",
-                    **(env_extra or {})})
+                    "FAKE_SERVER_LOG": str(self.server_log), **(env_extra or {})})
         done = subprocess.run(["python3", str(SCRIPT), *args], capture_output=True, text=True, env=env, timeout=60)
         return done.returncode, json.loads(done.stdout)
 
@@ -597,6 +657,20 @@ class GatewayAdoptionTest(unittest.TestCase):
         split = next(c for c in [json.loads(l) for l in self.log.read_text().splitlines()]
                      if c[:3] == ["api", "call", "-s"] and c[4] == "session.new_split")
         self.assertEqual(split[3], "session:s1")
+
+    def test_discovers_rex_server_from_the_hermes_process_when_the_pane_lacks_it(self) -> None:
+        host_env = {k: v for k, v in self.rex_env().items() if k != "REX_SERVER"}
+        chat = self.chat_process(host_env)
+        self.on_tty(f"{chat:5d}   500 /Users/me/.hermes/tools/python/bin/python3 -I -c import os")
+        # The Hermes chat runs in a shell in a pane of the custom server.
+        self.state["procs"] = {str(chat): [500, "/Users/me/.hermes/tools/python/bin/python3"],
+                               "500": [900, "-zsh"], "900": [1, SERVER_ARGS]}
+        code, out = self.run_script("whoami")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out["host_env_from"], {"tty": "ttys003", "pid": chat})
+        servers = self.server_log.read_text().splitlines() if self.server_log.exists() else []
+        self.assertTrue(servers)
+        self.assertEqual({json.loads(s) for s in servers}, {CUSTOM_SERVER})
 
     def test_refuses_two_hermes_processes_on_the_tty(self) -> None:
         first, second = self.chat_process(self.rex_env()), self.chat_process(self.rex_env())
