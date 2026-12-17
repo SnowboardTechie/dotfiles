@@ -1092,8 +1092,10 @@ class AgyRexTests(AgyTestCase):
         self.assertIn('$(command cat "$', script)
         self.assertIn("--dangerously-skip-permissions", script)
         self.assertIn('--effort "$4"', script)
+        self.assertIn('--settings "$5"', script)
+        settings = json.dumps({"trustedWorkspaces": [str(self.worktree.resolve())]})
         self.assertEqual(agent[agent.index("sh") + 3:], ["_", str(self.agy), AGY_NEON_MODEL, "auto", "high",
-                                                         str(self.state_dir), str(self.prompt)])
+                                                         settings, str(self.state_dir), str(self.prompt)])
         self.assertFalse(any(c[:2] == ["window", "new"] for c in self.rex_calls()))
         self.assertFalse(self.agy_log.exists())
         self.assertFalse(self.identity_file.exists())
@@ -1111,6 +1113,9 @@ class AgyRexTests(AgyTestCase):
         agy = json.loads(self.agy_log.read_text())
         self.assertEqual(agy["args"][:6], ["--model", AGY_NEON_MODEL, "--mode", "auto", "--effort", "high"])
         self.assertIn("--dangerously-skip-permissions", agy["args"])
+        settings = json.loads(agy["args"][agy["args"].index("--settings") + 1])
+        self.assertEqual(settings, {"trustedWorkspaces": [str(self.worktree.resolve())]},
+                         "agy trusts exactly the worktree it starts in, for this session only")
         self.assertEqual(agy["args"][agy["args"].index("--add-dir") + 1], str(self.state_dir))
         self.assertEqual(agy["args"][agy["args"].index("-i") + 1], self.prompt.read_text().rstrip("\n"),
                          "the prompt reaches agy verbatim, quotes, $ and backticks included")
@@ -1468,6 +1473,26 @@ class AgyUnitTests(unittest.TestCase):
         script = cmd[cmd.index("sh") + 2]
         self.assertIn('--effort "$3"', script)
         self.assertEqual(cmd[cmd.index("sh") + 3:], ["_", "agy", "m", "low", str(self.dir), str(self.dir / "p.md")])
+        self.assertNotIn("--settings", script, "no worktree, no trust override")
+
+    def test_agy_rex_command_trusts_the_worktree_as_one_positional_argument(self) -> None:
+        worktree = self.dir / "it's a \"work\" tree $HOME `x`"
+        with self.env():
+            cmd = self.runner.agy_rex_command("agy", "m", "auto", self.dir / "r.md", self.dir / "p.md", "high",
+                                              worktree)
+        sh = cmd.index("sh")
+        script, values = cmd[sh + 2], cmd[sh + 4:]
+        self.assertIn('--settings "$5"', script)
+        self.assertNotIn(str(worktree), script, "the path is never spliced into the shell script")
+        settings = values[4]
+        self.assertTrue(settings.startswith("{"), settings)
+        self.assertEqual(json.loads(settings), {"trustedWorkspaces": [str(worktree)]})
+        # Run the script with printf in agy's place: --settings arrives as one argument, byte for byte.
+        (self.dir / "p.md").write_text("prompt\n")
+        printed = subprocess.run(["sh", "-c", script.replace('exec "$1"', 'exec printf "%s\\0"', 1), "_", *values],
+                                 capture_output=True, text=True, check=True,
+                                 env={"PATH": "/usr/bin:/bin"}).stdout.split("\0")[:-1]
+        self.assertEqual(printed[printed.index("--settings") + 1], settings)
 
     def test_provenance_fails_closed(self) -> None:
         transcript = self.dir / "t.jsonl"

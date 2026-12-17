@@ -16,6 +16,12 @@
 # All other keys, allow/ask rules, custom deny rules, and file permissions are preserved.
 # Refuses to overwrite a symlink at settings.json.
 # Skips when neither `agy` nor ~/.gemini/antigravity-cli is present.
+#
+# trustedWorkspaces stays untouched here on purpose: agy matches it against the
+# working directory by exact path, with no parent-directory or Git worktree
+# inheritance and no global "trust everything" toggle. Short-lived Worktrunk
+# worktrees are trusted per invocation instead, with a session-only
+# `agy --settings '{"trustedWorkspaces": [...]}'` that is never written back.
 
 set -euo pipefail
 

@@ -267,16 +267,48 @@ class RexLaunchTest(unittest.TestCase):
         typed = self.split_request()["layout"]["block"]["options"]["initial_input"] if code == 0 else ""
         return code, out, typed
 
+    def trust_settings(self, *paths: Path | str) -> str:
+        """The session-only --settings value: each path as given and resolved, without repeats."""
+        trusted: list[str] = []
+        for path in paths:
+            for candidate in (str(path), str(Path(path).resolve())):
+                if candidate not in trusted:
+                    trusted.append(candidate)
+        return json.dumps({"trustedWorkspaces": trusted})
+
     def test_agy_launch_reads_the_prompt_file_in_the_pane_shell(self) -> None:
         code, out, typed = self.agy_launch("--model", "gemini-4-neon-xhigh", "--thinking", "xhigh")
         self.assertEqual(code, 0, out)
         self.assertEqual((out["agent"], out["foreground_pid"]), ("agy", 88))
         quoted = shlex.quote(str(self.prompt.resolve()))
-        self.assertEqual(typed, f'agy --model gemini-4-neon-xhigh --effort xhigh -i "$(command cat {quoted})"\n')
+        settings = self.trust_settings(self.cwd)
+        self.assertEqual(typed, f'agy --model gemini-4-neon-xhigh --effort xhigh --settings {shlex.quote(settings)} '
+                                f'-i "$(command cat {quoted})"\n')
         # The shell expands it to the prompt's text as one argument ($(...) drops trailing newlines).
         argv = subprocess.run(["sh", "-c", typed.replace("agy ", "cat() { echo aliased; }; printf '%s\\0' ", 1)], capture_output=True,
                               text=True, check=True).stdout.split("\0")[:-1]
-        self.assertEqual(argv, ["--model", "gemini-4-neon-xhigh", "--effort", "xhigh", "-i", self.prompt.read_text().rstrip("\n")])
+        self.assertEqual(argv, ["--model", "gemini-4-neon-xhigh", "--effort", "xhigh", "--settings", settings,
+                                "-i", self.prompt.read_text().rstrip("\n")])
+
+    def test_agy_trusts_both_a_symlinked_cwd_and_its_target(self) -> None:
+        target = self.tmp / "it's $HOME \"repo\""
+        target.mkdir()
+        link = self.tmp / "link to repo"
+        link.symlink_to(target)
+        code, out, typed = self.agy_launch("--cwd", str(link))
+        self.assertEqual(code, 0, out)
+        argv = out["argv"]
+        self.assertEqual(argv[-2], "-i")
+        self.assertEqual(argv[-4], "--settings")
+        trusted = json.loads(argv[-3])["trustedWorkspaces"]
+        self.assertEqual(trusted, list(dict.fromkeys([str(link), str(link.resolve()), str(target.resolve())])))
+        self.assertIn(str(link), trusted)
+        self.assertIn(str(target.resolve()), trusted)
+        self.assertEqual(out["cwd"], str(target.resolve()))
+        # The typed line survives the shell: --settings arrives as one argument, byte for byte.
+        shown = subprocess.run(["sh", "-c", typed.replace("agy ", "printf '%s\\0' ", 1)], capture_output=True,
+                               text=True, check=True).stdout.split("\0")[:-1]
+        self.assertEqual(shown[:2], ["--settings", argv[-3]])
 
     def test_agy_refuses_an_unknown_effort_and_pi_only_flags(self) -> None:
         for extra, reason in ((["--thinking", "huge"], "--thinking for agy"), (["--skills", "x"], "do not apply"),
@@ -388,7 +420,8 @@ class RexLaunchTest(unittest.TestCase):
                                     "--dry-run", env_extra=self.AGY_CALLER)
         self.assertEqual(code, 0, out)
         quoted = shlex.quote(str(self.prompt.resolve()))
-        self.assertEqual(out["command"], f'agy -i "$(command cat {quoted})"')
+        settings = shlex.quote(self.trust_settings(self.cwd))
+        self.assertEqual(out["command"], f'agy --settings {settings} -i "$(command cat {quoted})"')
         self.assertFalse(self.made_any_pane())
         code, out = self.run_script("launch", "--prompt-file", str(self.prompt), "--name", "wf-9", "--dry-run")
         self.assertEqual(code, 0, out)

@@ -1104,10 +1104,14 @@ def agy_turn_state(path: Path) -> str:
 
 
 def agy_rex_command(agy_bin: str, model: str, mode: str | None, report_file: Path, prompt_file: Path,
-                    thinking: str | None = None) -> list[str]:
+                    thinking: str | None = None, worktree: Path | None = None) -> list[str]:
     """Interactive agy behind `sh -c`, so no prompt text is ever shell-quoted and `cat` aliases cannot interfere.
 
     `exec "$1"` replaces sh with agy, so Rex sees agy as the pane's foreground process.
+
+    With a worktree, agy also gets a session-only `--settings '{"trustedWorkspaces": [worktree]}'`: agy matches
+    trusted workspaces by exact path, with no parent or Git worktree inheritance, so a fresh worktree would
+    otherwise stop at the startup workspace-trust screen. The override is never written to settings.json.
     """
     env = ["env", *(f"{k}={v}" for k, v in AGY_ENV.items())]
     app_data = os.environ.get("ANTIGRAVITY_APP_DATA_DIR", "").strip()
@@ -1121,6 +1125,9 @@ def agy_rex_command(agy_bin: str, model: str, mode: str | None, report_file: Pat
     if thinking in AGY_EFFORTS:
         values.append(thinking)
         flags.append(f'--effort "${len(values)}"')
+    if worktree is not None:
+        values.append(json.dumps({"trustedWorkspaces": [str(worktree)]}))
+        flags.append(f'--settings "${len(values)}"')
     values.append(str(report_file.parent))
     add_dir = len(values)
     values.append(str(prompt_file))
@@ -1140,7 +1147,7 @@ def launch_agy_rex(args: argparse.Namespace, rex_bin: str, agy_bin: str, worktre
     if pane_err or not pane_script:
         return emit({"ok": False, "error": pane_err}, 1)
     agent_cmd = agy_rex_command(agy_bin, common["model"], common["mode"], report_file, prompt_file,
-                                common["thinking"])
+                                common["thinking"], worktree)
 
     if args.dry_run:
         placement, place_err = choose_placement(rex_bin, pane_script, session_id, caller_block)

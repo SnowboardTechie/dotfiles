@@ -239,7 +239,25 @@ def fork_source(path: str) -> Path:
     return source
 
 
-def agent_argv(args: argparse.Namespace, prompt: Path | None) -> list[str]:
+def trusted_paths(*paths: str | None) -> list[str]:
+    """Each path as given and resolved, in order, without repeats.
+
+    agy matches ``trustedWorkspaces`` against its working directory by exact
+    string, with no parent or Git worktree inheritance, so a symlinked path
+    such as ``~/code/dotfiles`` needs both spellings to be trusted.
+    """
+    out: list[str] = []
+    for path in paths:
+        if not path:
+            continue
+        for candidate in (path, str(Path(path).resolve())):
+            if candidate not in out:
+                out.append(candidate)
+    return out
+
+
+def agent_argv(args: argparse.Namespace, prompt: Path | None, cwd: str | None = None,
+               raw_cwd: str | None = None) -> list[str]:
     if args.agent == "hermes":
         if args.model or args.thinking or args.fork:
             raise Refused("--model, --thinking and --fork do not apply to a Hermes session: --model and --thinking"
@@ -255,6 +273,11 @@ def agent_argv(args: argparse.Namespace, prompt: Path | None) -> list[str]:
             if args.thinking not in AGY_EFFORTS:
                 raise Refused("--thinking for agy must be one of " + "|".join(AGY_EFFORTS), thinking=args.thinking)
             argv += ["--effort", args.thinking]
+        trusted = trusted_paths(raw_cwd, cwd)
+        if trusted:
+            # Session-only: agy merges it before its startup workspace-trust
+            # screen and never writes it back to settings.json.
+            argv += ["--settings", json.dumps({"trustedWorkspaces": trusted})]
         if prompt is not None:
             argv += ["-i", str(prompt)]
         return argv
@@ -336,10 +359,11 @@ def rex_launch(args: argparse.Namespace, session: str, host: terminal_host.Host)
     use_tab = bool(args.tab or args.tab_label is not None)
     prompt = read_prompt(args.prompt_file) if args.prompt_file is not None else None
     me = rex_caller(session, host)
+    raw_cwd = str(Path(args.cwd).expanduser().absolute()) if args.cwd else me["cwd"]
     cwd = str(Path(args.cwd).expanduser().resolve()) if args.cwd else me["cwd"]
     if not cwd or not Path(cwd).is_dir():
         raise Refused("working directory does not exist", cwd=cwd)
-    argv = agent_argv(args, prompt)
+    argv = agent_argv(args, prompt, cwd, raw_cwd)
     started = {"hermes": is_hermes, "agy": is_agy}.get(args.agent, is_pi)
     plan = {"host": "rex", "agent": args.agent, "caller_pane": me["pane_id"], "cwd": cwd, "name": args.name,
             "prompt_file": str(prompt) if prompt else None, "argv": argv,
