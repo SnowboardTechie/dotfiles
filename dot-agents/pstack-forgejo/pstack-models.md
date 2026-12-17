@@ -22,9 +22,9 @@ arena runners: opus, fable
 arena cross-judge pool: fable, sonnet
 swarm workers: opus
 architect runners: opus, fable
-interrogate reviewers: opus, fable
-thermos reviewers: opus
-no-comments reviewer: opus
+interrogate reviewers: opus @medium, fable
+thermos reviewers: opus @medium
+no-comments reviewer: opus @medium
 
 default effort: session
 session hook: off

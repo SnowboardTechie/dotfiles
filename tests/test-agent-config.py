@@ -61,7 +61,7 @@ class AgentConfigTests(unittest.TestCase):
                 "harness": "pi",
                 "surface": "rex",
                 "model": "claude-code/claude-opus-5-5",
-                "thinking": "high",
+                "thinking": "medium",
                 "model_match": "claude-opus",
                 "requires_claude_capacity": True,
             },

@@ -48,6 +48,16 @@ class ModelSheet(unittest.TestCase):
                 models = panel_models(self.roles, role)
                 self.assertGreaterEqual(len(set(models)), 2, f"{role}: {models}")
 
+    def test_opus_reviewers_pinned_to_medium(self):
+        # High thinking took 25-30 minutes a review (Bryan, 2026-12-17).
+        for role in ("interrogate reviewers", "thermos reviewers", "no-comments reviewer"):
+            with self.subTest(role=role):
+                self.assertIn(role, self.roles)
+                opus = [e.strip() for e in self.roles[role].split(",") if e.strip().startswith("opus")]
+                self.assertTrue(opus, f"{role}: no opus entry")
+                for entry in opus:
+                    self.assertEqual(entry, "opus @medium", role)
+
 
 if __name__ == "__main__":
     sys.exit(0 if unittest.main(exit=False).result.wasSuccessful() else 1)

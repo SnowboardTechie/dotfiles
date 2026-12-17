@@ -17,7 +17,7 @@ reviews alone: for every review and every rereview it freezes the exact
 candidate and dispatches two separate, fresh cold sessions that carry none of its
 context, one per reviewer role:
 
-- `opus`: today `pi`, `claude-code/claude-opus-5-5` at `high` thinking; and
+- `opus`: today `pi`, `claude-code/claude-opus-5-5` at `medium` thinking; and
 - `neon`: today `agy` (the Antigravity CLI), `gemini-4-neon-high` at `high` thinking.
 
 Each reviewer's `surface` in `agent-config.json` decides how it runs. A
