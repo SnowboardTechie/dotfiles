@@ -54,9 +54,10 @@ export const psProcess: ProcessLookup = (pid) => {
 };
 
 // A `rex [global flags] server run ...` command line. The executable is `rex`, bare or at an
-// absolute path that may hold spaces (`.../Rex Server.app/Contents/MacOS/rex`) but no quote and no
-// ` -` flag, so a shell or grep that merely mentions `rex server run` in its arguments never matches.
-const rexServerRun = /^(?:\/(?:[^'"\s]|\s(?!-))*\/)?rex((?:\s+-{1,2}[\w-]+(?:=\S*)?(?:\s+(?!-)(?!server\b)\S+)?)*)\s+server\s+run(?:\s+(.*))?$/;
+// absolute path that may hold spaces (`.../Rex Server.app/Contents/MacOS/rex`) but no quote, no
+// ` -` flag and no ` /` argument, so a shell, grep or other command that merely mentions
+// `rex server run` in its arguments never matches.
+const rexServerRun = /^(?:\/(?:[^'"\s]|\s(?![-/]))*\/)?rex(?:\s+-{1,2}\w[\w-]*(?:=\S*)?(?:\s+(?!-)(?!server\b)\S+)?)*\s+server\s+run(?:\s+(.*))?$/;
 
 /**
  * Whether a command line is a Rex server (`rex ... server run ...`), and if so the endpoint its
@@ -65,7 +66,7 @@ const rexServerRun = /^(?:\/(?:[^'"\s]|\s(?!-))*\/)?rex((?:\s+-{1,2}[\w-]+(?:=\S
 export function parseRexServerListen(args: string): { listen?: string } | undefined {
 	const m = rexServerRun.exec(args.trim());
 	if (!m) return undefined;
-	const flag = /(?:^|\s)--listen(?:=|\s+)((?!-).*?)(?=\s+-|$)/.exec(m[2] ?? "");
+	const flag = /(?:^|\s)--listen(?:=|\s+)((?!-).*?)(?=\s+-|$)/.exec(m[1] ?? "");
 	return { listen: flag?.[1].trim() || undefined };
 }
 
@@ -455,8 +456,8 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv = process.env)
 		run: rexRunner(rexCommand(effectiveEnv), effectiveEnv),
 		sessionRef: opt("--session") || env.REX_SESSION || blockId,
 		blockId,
-		claims: fileClaims(undefined, undefined, effectiveEnv),
-		namer: ollamaNamer(effectiveEnv),
+		claims: fileClaims(undefined, undefined, env),
+		namer: ollamaNamer(env),
 		readTitle: ghTitle(),
 		directory: opt("--directory") ?? "",
 	}, request).catch(() => undefined);

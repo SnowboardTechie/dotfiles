@@ -18,7 +18,7 @@ import { chmodSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFile
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { briefing, discoverRexServer, namingArgs, renameRule, rexCommand, rexEnv } from "../lib/rex-namer.ts";
+import { briefing, namingArgs, renameRule, rexCommand, rexEnv } from "../lib/rex-namer.ts";
 
 type Env = NodeJS.ProcessEnv;
 
@@ -228,7 +228,7 @@ export async function main(argv: string[] = process.argv.slice(2), env: Env = pr
 			}
 			const flag = argv.indexOf("--event");
 			if (!event.hookEventName && flag >= 0) event.hookEventName = argv[flag + 1];
-			out = await handle(event, { env, agyPid: () => findAgyPid(process.ppid, psParent, env), rex: rexText, launch: launchNamer, rexServer: () => discoverRexServer(process.ppid) });
+			out = await handle(event, { env, agyPid: () => findAgyPid(process.ppid, psParent, env), rex: rexText, launch: launchNamer });
 		}
 	} catch {
 		out = {};
