@@ -381,6 +381,29 @@ out="$(env -i HOME="$H" PATH="$TMP/bin:$TMP/sys-nogit" "$BASH_BIN" "$SCRIPTS/rec
 check "no git: exits 0 and skips" "0 yes" "$rc $(yn grep -q 'Skipped (git is not installed)' <<<"$out")"
 check "no git: nothing written" "" "$(ls -A "$H")"
 
+# The skip list lives in the source record's `excluded`, read by the pi-bots watch job too.
+set_excluded() { # <json>
+    python3 - "$SOURCE_RECORD" "$1" <<'PY2'
+import json, sys
+d = json.load(open(sys.argv[1]))
+d["excluded"] = json.loads(sys.argv[2])
+json.dump(d, open(sys.argv[1], "w"), indent=2)
+PY2
+}
+pin "$C1"
+set_excluded '["teach"]'
+H="$TMP/home-excluded-from-record"
+mkdir -p "$H"
+run "$H" "$TMP/bin" --apply >/dev/null 2>&1
+check "the record's excluded list decides what is left out" "yes no yes" \
+    "$(yn test -L "$H/.agents/skills/tdd") $(yn test -e "$H/.agents/skills/teach") $(yn test -L "$H/.agents/skills/grill-me")"
+set_excluded '["bad name"]'
+H="$TMP/home-bad-excluded"
+mkdir -p "$H"
+out="$(run "$H" "$TMP/bin" --apply 2>&1)"; rc=$?
+check "an unusable excluded list stops the run" "1 yes no" \
+    "$rc $(yn grep -q 'unusable excluded list' <<<"$out") $(yn test -e "$H/.agents/skills")"
+
 check "bad usage exits 2" "2" "$(bash "$REPO_ROOT/scripts/reconcile-mattpocock-skills.sh" >/dev/null 2>&1; echo $?)"
 check "setup-omarchy registers reconciler after pi-packages" "yes" \
     "$(yn bash -c 'grep -A1 -F "reconcile-pi-packages.sh\"" "$1" | grep -qF reconcile-mattpocock-skills.sh' _ "$REPO_ROOT/scripts/setup-omarchy.sh")"
