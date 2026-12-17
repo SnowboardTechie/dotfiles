@@ -44,7 +44,7 @@ The review semantics (candidate freeze, dimension selection, the Standards, Spec
 optional Correctness, conditional Risk and Ponytail sections, targeted Risk
 deepening, severity, and the finding bar) live in
 [`references/review-contract.md`](references/review-contract.md). `ship`,
-`teammate-pr-review`, `pre-review-cleanup`, `dual-pr-review` and the Claude
+`teammate-pr-review`, `pre-review-cleanup` and the Claude
 dimension-reviewer agents use the same contract.
 
 ## Entry Modes

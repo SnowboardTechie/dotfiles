@@ -200,8 +200,18 @@ check "setup-platform-configs runs the reconciler" "yes" \
     "$(yes_if grep -qF 'scripts/reconcile-agent-rules.sh" --apply' "$REPO_ROOT/setup-platform-configs.sh")"
 check "setup-omarchy registers the reconciler" "yes" \
     "$(yes_if grep -qF 'reconcile-agent-rules.sh"' "$REPO_ROOT/scripts/setup-omarchy.sh")"
+# Stow folds ~/.config (and on a fresh home ~/.pi or ~/.claude) into this repository, so applying the reconciler can
+# leave an untracked, ignored symlink at a retired path. A retired path must never be tracked or a regular file again.
+regular_file() { test -f "$1" && test ! -L "$1"; }
+tracked() { git -C "$REPO_ROOT" ls-files --error-unmatch "$1" >/dev/null 2>&1; }
+in_git=no
+git -C "$REPO_ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1 && in_git=yes
 for old in dot-pi/agent/AGENTS.md dot-gemini/config/AGENTS.md dot-claude/CLAUDE.md dot-config/opencode/AGENTS.md; do
-    check "the retired $old is gone" "no" "$(yes_if test -e "$REPO_ROOT/$old")"
+    check "the retired $old is not a regular file" "no" "$(yes_if regular_file "$REPO_ROOT/$old")"
+    if [[ $in_git == yes ]]; then
+        check "the retired $old is not tracked" "no" "$(yes_if tracked "$old")"
+        check "the retired $old is gitignored" "yes" "$(yes_if git -C "$REPO_ROOT" check-ignore -q "$old")"
+    fi
 done
 
 echo "$TESTS tests, $FAILURES failures"

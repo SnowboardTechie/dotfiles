@@ -1,7 +1,7 @@
 # Review contract
 
 The review semantics `pr-self-review` §4, `teammate-pr-review` and
-`pre-review-cleanup` run, and that `ship`, `dual-pr-review` and the Claude
+`pre-review-cleanup` run, and that `ship` and the Claude
 dimension-reviewer agents point to.
 
 Every review is a two-session review. The orchestrator (the session Bryan talks

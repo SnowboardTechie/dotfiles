@@ -14,13 +14,6 @@ contains the reviewer's `model_match` (case-insensitive), and a `Divergence:`
 line in the final section (outside code fences, as `rex_wait.sh` reads it). A
 missing or malformed agent config is a problem, never a built-in fallback.
 
-Antigravity's `dual-pr-review` bridge writes `agy-review.md` and
-`opus-review.md` instead. Only when both cold reports above are absent and both
-bridge reports exist are the bridge reports checked in their place:
-`opus-review.md` against the full identity, every changed path and a final
-`Divergence:` line, `agy-review.md` against `head_sha`, `diff_sha256` and every
-changed path. Any other mix fails closed on the missing cold reports.
-
 Prints one JSON object: `ok`, the recomputed `identity`, the `readiness` line,
 and `problems` (one plain sentence per failed condition). Exits 0 only when
 `ok`; 1 otherwise. Missing files and unreadable input are problems, never
@@ -67,11 +60,6 @@ def cold_reviewers() -> dict[str, tuple[str, str]]:
     return {f"review-{name}.md": (name, str(r["model_match"]).lower())
             for name, r in agent_config.get_reviewers().items()}
 
-# Antigravity dual-pr-review bridge report -> identity keys it must repeat (plus a Divergence: line for Opus).
-BRIDGE_REPORTS = {
-    "opus-review.md": ARTIFACT_KEYS,
-    "agy-review.md": ("head_sha", "diff_sha256"),
-}
 FENCE_RE = re.compile(r"^[ \t]*(?:```|~~~)")
 HEADING_RE = re.compile(r"^#{1,6}[ \t]")
 DIVERGENCE_RE = re.compile(r"^(?:\*\*)?Divergence:")
@@ -237,12 +225,7 @@ def check(state_dir: Path, worktree: Path, base: str) -> dict:
     except ValueError as error:
         problems.append(f"Could not read the cold reviewers from the agent config: {error}.")
         cold = {}
-    cold_reports: Sequence[str] = tuple(cold)
-    if cold and not any((state_dir / n).exists() for n in cold) and all(
-        (state_dir / n).is_file() for n in BRIDGE_REPORTS
-    ):
-        cold_reports = tuple(BRIDGE_REPORTS)
-    artifacts = [*REQUIRED_ARTIFACTS, *cold_reports]
+    artifacts = [*REQUIRED_ARTIFACTS, *cold]
     if "risk" in listed(summary.get("dimensions", "")):
         artifacts.append("review-risk.md")
     for name in artifacts:
@@ -257,7 +240,7 @@ def check(state_dir: Path, worktree: Path, base: str) -> dict:
             problems.append(f"{name} has no frontmatter.")
             continue
         if identity is not None:
-            for key in BRIDGE_REPORTS.get(name, ARTIFACT_KEYS):
+            for key in ARTIFACT_KEYS:
                 if art_fm.get(key) != identity[key]:
                     problems.append(
                         f"{name} {key} is {art_fm.get(key)!r}, but the current candidate's is {identity[key]!r}."
@@ -272,7 +255,6 @@ def check(state_dir: Path, worktree: Path, base: str) -> dict:
                 problems.append(f"{name} reviewer is {art_fm.get('reviewer')!r}, not {reviewer!r}.")
             if model_part not in art_fm.get("model", "").lower():
                 problems.append(f"{name} model is {art_fm.get('model')!r}, which is not a {model_part} model.")
-        if name in cold or name == "opus-review.md":
             if not final_section_has_divergence(art_text):
                 problems.append(f"{name} has no `Divergence:` line in its final section, so the review did not finish.")
 

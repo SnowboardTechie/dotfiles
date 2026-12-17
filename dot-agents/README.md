@@ -51,8 +51,8 @@ one-line change to a curation array.
 `~/.agents/skills` is the **Shared** pool for Pi + Antigravity parity (39 portable
 dev, SGG, VPS, life-ops and Rex orchestration skills, including `next-session`,
 `draw-it` and `coding-agent-handoff-supervision`, since the Antigravity CLI drives
-Rex background agents too); Pi and Claude Code get the same set, and Antigravity
-keeps `dual-pr-review` in `~/.gemini/config/skills` for its sessions outside Rex. Personal knowledge
+Rex background agents too); Pi and Claude Code get the same set. Antigravity's own
+`~/.gemini/config/skills` gets nothing extra since `dual-pr-review` retired (2026-12-16). Personal knowledge
 lives in `~/second-brain/` (Forgejo Git), written through `vault-pkm` like any
 other vault, with `knowledge-capture` routing resting-point captures between it
 and workspace vaults.
@@ -61,13 +61,13 @@ Retired skills (`apple-notes-pkm`, `vault-capture`, `code-review`, `grilling`,
 `wayfinder`, `tdd`, `diagnosing-bugs`, `codebase-architecture`, `guided-learning`,
 `bot-planning`, `bot-reminders`, `rex`, `gamedev`, `obsidian`, `find-skills`,
 `superwhisper-meetings`, `weekly-planning`, `hex-meeting-notes`,
-`multiagent-pr-review`) are listed in
+`multiagent-pr-review`, `dual-pr-review`) are listed in
 `RETIRED_SKILL_POOL_TARGETS` so the reconciler prunes any stale symlinks.
 
 The **single authoritative curation source** is the set of `*_SKILLS` Bash arrays
 in [`../scripts/reconcile-agent-skills.sh`](../scripts/reconcile-agent-skills.sh):
 `COMMON_SKILLS`, `SHARED_SKILLS` (`~/.agents/skills`), `PI_SKILLS`, `CLAUDE_SKILLS`,
-`OPENCODE_SKILLS`, and `ANTIGRAVITY_SKILLS` (`~/.gemini/config/skills`). A skill existing in the skill pool does not mean every
+`OPENCODE_SKILLS`, and `ANTIGRAVITY_SKILLS` (`~/.gemini/config/skills`, empty today but still reconciled so stale links prune). A skill existing in the skill pool does not mean every
 harness receives it. This README intentionally does not mirror the full
 membership lists — read the arrays.
 

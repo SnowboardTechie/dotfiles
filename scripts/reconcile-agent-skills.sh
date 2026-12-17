@@ -77,7 +77,10 @@ resolve_path() {
 RETIRED_SKILL_POOL_TARGETS=(agent-workspace git-master vault-capture apple-notes-pkm code-review
     grilling wayfinder tdd diagnosing-bugs codebase-architecture guided-learning
     bot-planning bot-reminders rex gamedev obsidian find-skills superwhisper-meetings weekly-planning
-    hex-meeting-notes multiagent-pr-review)
+    hex-meeting-notes multiagent-pr-review
+    # Retired 2026-12-16: dual_review_runner.py drives both cold reviewers (Opus and Neon) natively
+    # from dot-agents/agent-config.json, so Antigravity's bridge skill is no longer needed.
+    dual-pr-review)
 
 is_retired_skill_pool_link() { # <link-path> -> 0 when it names a skill retired from the skill pool
     local raw legacy
@@ -140,8 +143,8 @@ OPENCODE_SKILLS=("${COMMON_SKILLS[@]}"
     voice-bryan)
 
 # Antigravity-only add-ons (~/.gemini/config/skills), layered beside Shared (~/.agents/skills).
-# Temporary Antigravity bridge workflows live here so Pi, Claude Code, and OpenCode never load them.
-ANTIGRAVITY_SKILLS=(dual-pr-review)
+# Empty since dual-pr-review retired (2026-12-16); still reconciled so its old links are pruned.
+ANTIGRAVITY_SKILLS=()
 
 # Print an operation line. Operations mutate only under --apply; check mode
 # reports the identical plan with a "would" prefix.
@@ -315,7 +318,7 @@ else
 fi
 reconcile_tool "Shared"      "$HOME/.agents/skills"          ""                                      "${SHARED_SKILLS[@]}"
 reconcile_tool "Pi"          "$HOME/.pi/agent/skills"        ""                                      "${PI_SKILLS[@]}"
-reconcile_tool "Antigravity" "$HOME/.gemini/config/skills"   ""                                      "${ANTIGRAVITY_SKILLS[@]}"
+reconcile_tool "Antigravity" "$HOME/.gemini/config/skills"   ""                                      "${ANTIGRAVITY_SKILLS[@]+"${ANTIGRAVITY_SKILLS[@]}"}"
 
 echo ""
 if [[ "$MODE" == "check" ]]; then

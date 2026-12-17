@@ -2,6 +2,7 @@
 __pycache__/
 *.py[cod]
 !AGENTS.md
+dot-pi/agent/AGENTS.md
 configstore
 dot-gitconfig.github
 dot-gitconfig.local

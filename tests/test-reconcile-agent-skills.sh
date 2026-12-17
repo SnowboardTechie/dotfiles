@@ -91,9 +91,8 @@ check "t1: Shared gets draw-it"             link_resolves_to "$H/.agents/skills/
 check "t1: Claude receives 39 skill pool links"   test "$(links_into_skill_pool "$H/.claude/skills")" -eq 39
 check "t1: OpenCode receives 19 skill pool links" test "$(links_into_skill_pool "$H/.config/opencode/skills")" -eq 19
 check "t1: Pi receives 39 skill pool links"       test "$(links_into_skill_pool "$H/.pi/agent/skills")" -eq 39
-check "t1: Antigravity receives 1 skill pool link" test "$(links_into_skill_pool "$H/.gemini/config/skills")" -eq 1
-check "t1: Antigravity gets dual-pr-review"   link_resolves_to "$H/.gemini/config/skills/dual-pr-review" "$SKILL_POOL/dual-pr-review"
-check "t1: other harnesses exclude dual-pr-review" bash -c 'for d in "$1/.agents/skills" "$1/.claude/skills" "$1/.config/opencode/skills" "$1/.pi/agent/skills"; do [[ ! -e "$d/dual-pr-review" && ! -L "$d/dual-pr-review" ]] || exit 1; done' _ "$H"
+check "t1: Antigravity receives no skill pool links" test "$(links_into_skill_pool "$H/.gemini/config/skills")" -eq 0
+check "t1: no harness gets retired dual-pr-review" bash -c 'for d in "$1/.agents/skills" "$1/.claude/skills" "$1/.config/opencode/skills" "$1/.pi/agent/skills" "$1/.gemini/config/skills"; do [[ ! -e "$d/dual-pr-review" && ! -L "$d/dual-pr-review" ]] || exit 1; done' _ "$H"
 check "t1: Claude gets dx-target"            link_resolves_to "$H/.claude/skills/dx-target" "$SKILL_POOL/dx-target"
 check "t1: Claude gets skill-retrospective"  link_resolves_to "$H/.claude/skills/skill-retrospective" "$SKILL_POOL/skill-retrospective"
 check "t1: Claude gets Ponytail workflow"     link_resolves_to "$H/.claude/skills/pr-self-review" "$SKILL_POOL/pr-self-review"
@@ -158,7 +157,7 @@ mkdir -p "$H2/.agents/skills/adr-and-spec-coach" "$H2/.codex/skills/.system"
 printf 'local ADR skill\n' > "$H2/.agents/skills/adr-and-spec-coach/marker"
 printf 'bundled\n' > "$H2/.codex/skills/.system/marker"
 ln -s "$H2/missing-foreign" "$H2/.agents/skills/conforming-tech-specs"
-ln -s "$SKILL_POOL/dual-pr-review" "$H2/.agents/skills/dual-pr-review"
+ln -s "$SKILL_POOL/pr-self-review" "$H2/.agents/skills/stale-pool-link"
 before_shared="$(snapshot "$H2")"
 out="$(HOME="$H2" "$RECONCILER" --check 2>&1)"
 check "Shared: dry run preserves all entries" test "$before_shared" = "$(snapshot "$H2")"
@@ -166,7 +165,7 @@ out="$(HOME="$H2" "$RECONCILER" --apply 2>&1)"
 check "Shared: real skill conflict preserved" test -f "$H2/.agents/skills/adr-and-spec-coach/marker"
 check "Shared: broken foreign conflict preserved" test "$(readlink "$H2/.agents/skills/conforming-tech-specs")" = "$H2/missing-foreign"
 check "Shared: conflict warning emitted" bash -c 'grep -q "Shared/conforming-tech-specs is a foreign symlink" <<<"$1"' _ "$out"
-check "Shared: stale skill pool link pruned" test ! -L "$H2/.agents/skills/dual-pr-review"
+check "Shared: stale skill pool link pruned" test ! -L "$H2/.agents/skills/stale-pool-link"
 check "Shared: bundled Codex skills untouched" test -f "$H2/.codex/skills/.system/marker"
 
 # Links an older curation left for the six skills adapted from Matt Pocock's,
@@ -274,6 +273,28 @@ after11="$(snapshot "$H11")"
 check "t11: second apply exits 0"                     test "$rc" -eq 0
 check "t11: prune is idempotent"                      test "$before11" = "$after11"
 check "t11: second apply plans no legacy prune"        bash -c '! grep -qE "prune (stale|retired) skill pool link: legacy-in-pool" <<<"$1"' _ "$out"
+
+# --- Test 13: Antigravity's retired dual-pr-review link prunes, foreign links stay ---
+# ANTIGRAVITY_SKILLS is empty since dual-pr-review retired (2026-12-16); the
+# Antigravity directory is still reconciled so the old, now dangling link goes.
+H13="$(new_home)"
+TMP_HOMES+=("$H13")
+mkdir -p "$H13/.gemini/config/skills" "$H13/other-pack"
+ln -s "$SKILL_POOL/dual-pr-review" "$H13/.gemini/config/skills/dual-pr-review"
+ln -s "$H13/other-pack" "$H13/.gemini/config/skills/foreign-pack"
+ln -s "$H13/nowhere"    "$H13/.gemini/config/skills/broken-foreign"
+
+before13="$(snapshot "$H13")"
+out="$(HOME="$H13" "$RECONCILER" --check 2>&1)"; rc=$?
+check "t13: check exits 0"                              test "$rc" -eq 0
+check "t13: check plans the dual-pr-review prune"       bash -c 'grep -qE "would prune (stale|retired) skill pool link: dual-pr-review$" <<<"$1"' _ "$out"
+check "t13: check did not mutate"                       test "$before13" = "$(snapshot "$H13")"
+out="$(HOME="$H13" "$RECONCILER" --apply 2>&1)"; rc=$?
+check "t13: apply exits 0"                              test "$rc" -eq 0
+check "t13: dangling dual-pr-review link is gone"       test ! -L "$H13/.gemini/config/skills/dual-pr-review"
+check "t13: foreign package link survived apply"        test "$(readlink "$H13/.gemini/config/skills/foreign-pack")" = "$H13/other-pack"
+check "t13: broken foreign link survived apply"         test "$(readlink "$H13/.gemini/config/skills/broken-foreign")" = "$H13/nowhere"
+check "t13: empty Antigravity list is safe under set -u" env HOME="$H13" bash -u "$RECONCILER" --check
 
 # --- Test 10: missing or malformed arguments fail without mutation ------------
 H4="$(new_home)"
