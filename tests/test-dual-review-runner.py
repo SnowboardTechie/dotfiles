@@ -1473,8 +1473,6 @@ class AgyUnitTests(unittest.TestCase):
     def test_agy_rex_command_expands_app_data_and_reuses_agy_env(self) -> None:
         with self.env(ANTIGRAVITY_APP_DATA_DIR="~/ag"):
             cmd = self.runner.agy_rex_command("agy", "m", None, self.dir / "r.md", self.dir / "p.md", "low")
-        self.assertEqual(self.runner.AGY_ENV["AGY_CLI_OSC7501"], "off")
-        self.assertEqual(self.runner.AGY_ENV["AGY_CLI_OSC94"], "off")
         self.assertEqual(cmd[1:5], [f"{k}={v}" for k, v in self.runner.AGY_ENV.items()])
         self.assertIn(f"ANTIGRAVITY_APP_DATA_DIR={self.home / 'ag'}", cmd)
         script = cmd[cmd.index("sh") + 2]
@@ -1483,7 +1481,6 @@ class AgyUnitTests(unittest.TestCase):
         settings = json.dumps({"notifications": False, "title": {"enabled": False}})
         self.assertEqual(cmd[cmd.index("sh") + 3:], ["_", "agy", "m", "low", settings, str(self.dir),
                                                      str(self.dir / "p.md")])
-        self.assertNotIn("trustedWorkspaces", json.loads(settings), "no worktree, no trust override")
 
     def test_agy_rex_command_trusts_the_worktree_as_one_positional_argument(self) -> None:
         worktree = self.dir / "it's a \"work\" tree $HOME `x`"

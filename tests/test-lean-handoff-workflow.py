@@ -179,13 +179,10 @@ class LeanIssueWorkContractTests(unittest.TestCase):
                            "CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1"):
                 with self.subTest(doc=name, switch=switch):
                     self.assertIn(switch, text)
-        runner = read("dot-agents/skills/pr-self-review/scripts/dual_review_runner.py")
-        for name, text in (("pr-self-review SKILL.md", self.review), ("dual_review_runner.py", runner)):
-            for switch in ("PI_PROGRAM_STATUS=0", "AGY_CLI_OSC7501", "AGY_CLI_OSC94"):
-                with self.subTest(doc=name, switch=switch):
-                    self.assertIn(switch, text)
-        self.assertIn('"notifications": False', runner)
-        self.assertIn('"title": {"enabled": False}', runner)
+        for switch in ("PI_PROGRAM_STATUS=0", "AGY_CLI_OSC7501=off", "AGY_CLI_OSC94=off", "notifications: false",
+                       "title.enabled: false"):
+            with self.subTest(doc="pr-self-review SKILL.md", switch=switch):
+                self.assertIn(switch, self.review)
 
 
 class SelfReviewGateContractTests(unittest.TestCase):

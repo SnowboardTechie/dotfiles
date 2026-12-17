@@ -76,7 +76,7 @@ cap=$(printf %s "$usage" | grep -oE '[0-9]+%' | head -1 | tr -d %)
 case "$usage" in *weekly*) threshold=90 ;; *) threshold=75 ;; esac
 [ -n "$cap" ] && [ "$cap" -lt "$threshold" ] || { echo "capacity $cap (usage threshold $threshold): stop"; exit 1; }
 UUID=$(uuidgen | tr A-Z a-z)
-AGENT=(env -u PI_CLAUDE_CODE_CONFIG_DIR -u CLAUDE_CONFIG_DIR PI_PROGRAM_STATUS=0 PI_REX_NO_RENAME=1 pi --name "$NAME" --session-id "$UUID"
+AGENT=(env -u PI_CLAUDE_CODE_CONFIG_DIR -u CLAUDE_CONFIG_DIR PI_PROGRAM_STATUS=0 pi --name "$NAME" --session-id "$UUID"
   --model "$MODEL" --thinking "$THINKING" "@$S/<workstream>-prompt.md")
 PANE=$("$REX" window ls --json |
   python3 "$SK/scripts/rex_background_agent_pane.py" --caller-block "$REX_BLOCK")
@@ -205,8 +205,11 @@ AGENT=(env AGENT_HOOKS_DISABLE=1 PI_REX_NO_RENAME=1 AGY_CLI_OSC7501=off AGY_CLI_
 names the worktree exactly, since `agy` doesn't inherit trust from a parent directory or
 Git worktree. Its transcript lands at
 `~/.gemini/antigravity-cli/brain/<conversation id>/.system_generated/logs/transcript.jsonl`
-(or under `$ANTIGRAVITY_APP_DATA_DIR`); find the new conversation by the prompt path in its
-first `USER_INPUT`, and `rex_wait.sh` reads it. Close it with `/quit`.
+(or under `$ANTIGRAVITY_APP_DATA_DIR`). `-i` passes the prompt's contents, so find the new
+conversation by a unique path inside the prompt (such as the completion report or plan path)
+in its first `USER_INPUT`, reading `transcript_full.jsonl` when present, since
+`transcript.jsonl` truncates long prompts. Pass `transcript.jsonl` to `rex_wait.sh`. Close it
+with `/quit`.
 
 **A Hermes background agent** uses the same placement with
 `hermes chat --query-file "$S/<workstream>-prompt.md"` as the background agent command, as
