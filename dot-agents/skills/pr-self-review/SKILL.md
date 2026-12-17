@@ -78,10 +78,10 @@ In `pre-pr`, `{PRIMARY_CHECKOUT}` is the issue repository's primary checkout
 cross-repository work. The caller's `issue-work` state directory
 (`.agent-work/issue-work/{owner}-{repo}-{N}/`, or its legacy `.hermes/` one)
 stays the issue's durable record and is never given to a cold reviewer. After
-the final clean rereview, copy the settled final-head artifacts
-(`review-opus.md`, `review-neon.md`, `review-standards.md`, `review-spec.md`,
-optional `review-risk.md`, `review-ponytail.md`, `intent-checklist.json`,
-`summary.md`) into the `issue-work` state directory and run
+the final clean rereview, or the Nit-only correction after it (§6), copy the
+settled final-head artifacts (`review-opus.md`, `review-neon.md`,
+`review-standards.md`, `review-spec.md`, optional `review-risk.md`,
+`review-ponytail.md`, `intent-checklist.json`, `summary.md`) into the `issue-work` state directory and run
 `check_self_review.py` there, or record the final per-head directory as the
 verified review state and run it on that directory.
 
@@ -216,7 +216,8 @@ Record `base_sha`, `head_sha`, `merge_base_sha`, `diff_sha256`, and
 `expected_head_branch`. Before every review and resolution boundary, recompute
 them and require the branch and worktree to remain unchanged. A candidate change
 invalidates prior review artifacts; the next rereview writes replacements for
-the new identity.
+the new identity (after a Nit-only correction, only the cold reports carry
+over, §6).
 
 Complete when the exact candidate is reproducible from direct Git state.
 
@@ -459,6 +460,23 @@ the new candidate, and runs one complete fresh cold dual rereview: fresh `opus`
 and `neon` sessions, fresh review worktrees, and a fresh per-head state
 directory for the new head.
 
+A Nit-only correction skips that rereview. It is one whose every change fixes a
+Nit in the review contract's meaning (optional wording, naming, or local
+simplification), made after a final dual round that found no Critical, Major or
+unfixed Minor. A Major fix always gets a fresh cold dual rereview. A Minor fix
+gets one too, unless it is as local and behaviour-neutral as a Nit; when unsure,
+rereview. A Nit-only correction still counts as a correction pass. The
+orchestrator still inspects its diff itself, runs the full checks on the final
+head (§7), and writes `review-standards.md`, `review-spec.md`,
+`review-ponytail.md`, optional `review-risk.md`, `intent-checklist.json` and
+`summary.md` for the final head's exact identity. Only `review-opus.md` and
+`review-neon.md` stay at the reviewed head, which `summary.md` names (§8).
+Merging `main` in afterwards also needs no new round, unless resolving a
+conflict in the candidate's own changes takes new logic.
+(Bryan, 2026-12-17: round 6 of durable-pi-workspace #699 at `eb8f7338` was
+clean apart from five Nits; their fixes plus a `main` merge failed the verifier
+only because the cold reports named the reviewed head.)
+
 At counter `5`, freeze the resulting candidate and run one complete fresh cold
 dual rereview; no further correction is available, and any remaining validated
 blocker sets the result to `Correction bound reached — do not merge.`
@@ -469,7 +487,8 @@ that background agent's session. Unrelated background agent sessions are not a c
 or unverifiable capacity consumes no correction and never permits an automatic
 provider switch.
 
-Complete when a rereview is clean or the deterministic bound has stopped work.
+Complete when a rereview is clean, and any Nit-only correction after it is
+applied, or the deterministic bound has stopped work.
 
 ## 7. Run final verification once
 
@@ -502,6 +521,7 @@ dimensions: [standards, spec, risk?]
 quality_gates: [ponytail]
 review_invocations: {N}
 correction_passes: {0..5}
+cold_review_head: {reviewed head_sha}  # only after a Nit-only correction (§6)
 ---
 
 ## Headline
@@ -512,8 +532,14 @@ correction_passes: {0..5}
 ## Acceptance Criteria
 ## Corrections
 ## Verification
+## Nit-only corrections
 ## Ship Readiness
 ```
+
+`cold_review_head` is the full SHA the cold reports were written for, set only
+when it differs from `candidate`. `## Nit-only corrections` then names, by SHA,
+every commit on the candidate after it except merges and what they brought in,
+each with the Nit it fixes.
 
 Read acceptance results from `intent-checklist.json`. Read finding counts from
 the current consolidated artifacts and `consolidated-audit.md`. Ship Readiness
@@ -537,7 +563,9 @@ python3 {this skill}/scripts/check_self_review.py --state-dir "$STATE_DIR" \
 The verifier checks `review-opus.md` and `review-neon.md` (identity, every
 changed path, reviewer and model, final `Divergence:` line) alongside the
 consolidated artifacts, `summary.md` and `intent-checklist.json`. The review is
-done only when it exits 0; otherwise its `problems` say what to fix.
+done only when it exits 0; otherwise its `problems` say what to fix. With
+`cold_review_head`, it checks the cold reports against that ancestor head and
+their own recorded base, and requires every later correction commit listed.
 
 In standalone PR mode, update the existing branch only when already authorized
 and read it back. In `pre-pr`, return to `issue-work` for publication. Do not
@@ -581,7 +609,7 @@ merge.
 - [ ] Both panes closed, watches released, review worktrees removed with `wt remove -D`
 - [ ] Targeted Risk reviewer used only for a qualifying stable boundary
 - [ ] Corrections did not exceed five passes, each followed by a fresh cold dual
-      rereview
+      rereview unless it was Nit-only (§6)
 - [ ] Final full verification ran once against the stable candidate
 - [ ] Current artifacts and summary match the exact candidate
 - [ ] Ship Readiness reflects blockers honestly

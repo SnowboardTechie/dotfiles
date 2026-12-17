@@ -14,6 +14,19 @@ contains the reviewer's `model_match` (case-insensitive), and a `Divergence:`
 line in the final section (outside code fences, as `rex_wait.sh` reads it). A
 missing or malformed agent config is a problem, never a built-in fallback.
 
+After a Nit-only correction (`SKILL.md` §6), `summary.md` frontmatter may carry
+`cold_review_head: <full sha>`, the earlier head the cold reports were written
+for. When it is set and differs from the current head, the cold reports are
+checked against that head instead: it must be an ancestor of the current head;
+each report's `head_sha` must equal it; its `diff_sha256`, `merge_base_sha` and
+`reviewed_paths` must match its own recorded `base_sha...cold_review_head`
+(the base may have moved since); and `expected_head_branch` must still be the
+current branch. Every non-merge commit in `cold_review_head..HEAD` that the base
+does not hold (so not one a `main` merge brought in) must then be named by SHA
+under a `## Nit-only corrections` section in `summary.md`. The
+consolidated artifacts and `intent-checklist.json` always need the current
+identity.
+
 Prints one JSON object: `ok`, the recomputed `identity`, the `readiness` line,
 and `problems` (one plain sentence per failed condition). Exits 0 only when
 `ok`; 1 otherwise. Missing files and unreadable input are problems, never
@@ -63,6 +76,8 @@ def cold_reviewers() -> dict[str, tuple[str, str]]:
 FENCE_RE = re.compile(r"^[ \t]*(?:```|~~~)")
 HEADING_RE = re.compile(r"^#{1,6}[ \t]")
 DIVERGENCE_RE = re.compile(r"^(?:\*\*)?Divergence:")
+SHA_RE = re.compile(r"\b[0-9a-fA-F]{7,40}\b")
+NIT_SECTION = "Nit-only corrections"
 
 
 def git(worktree: Path, *args: str) -> bytes:
@@ -73,27 +88,64 @@ def git(worktree: Path, *args: str) -> bytes:
     return result.stdout
 
 
+def diff_identity(worktree: Path, base_sha: str, head_sha: str) -> dict:
+    """`merge_base_sha` and `diff_sha256` of the three-dot diff `{base_sha}...{head_sha}`."""
+    diff = git(worktree, "diff", "--binary", "-M", "-C", "--find-copies-harder", f"{base_sha}...{head_sha}", "--")
+    return {
+        "merge_base_sha": git(worktree, "merge-base", base_sha, head_sha).decode("utf-8").strip(),
+        "diff_sha256": hashlib.sha256(diff).hexdigest(),
+    }
+
+
 def candidate_identity(worktree: Path, base: str) -> dict:
     """The identity `pr-self-review` §2 records, from direct Git state."""
     text = lambda *a: git(worktree, *a).decode("utf-8").strip()  # noqa: E731
     base_sha = text("rev-parse", "--verify", "--end-of-options", f"{base}^{{commit}}")
     head_sha = text("rev-parse", "HEAD")
-    diff = git(worktree, "diff", "--binary", "-M", "-C", "--find-copies-harder", f"{base_sha}...{head_sha}", "--")
     status = git(worktree, "status", "--porcelain", "--untracked-files=all").decode("utf-8", "replace")
     return {
         "base_sha": base_sha,
         "head_sha": head_sha,
-        "merge_base_sha": text("merge-base", base_sha, head_sha),
-        "diff_sha256": hashlib.sha256(diff).hexdigest(),
+        **diff_identity(worktree, base_sha, head_sha),
         "expected_head_branch": text("branch", "--show-current"),
         "clean": status == "",
     }
+
+
+def resolve_commit(worktree: Path, ref: str) -> str | None:
+    """The full SHA of `ref` when it names a commit, else None."""
+    if not ref:
+        return None
+    try:
+        return git(worktree, "rev-parse", "--verify", "--quiet", "--end-of-options", f"{ref}^{{commit}}").decode("utf-8").strip()
+    except RuntimeError:
+        return None
+
+
+def is_ancestor(worktree: Path, ancestor: str, head: str) -> bool:
+    return subprocess.run(["git", "merge-base", "--is-ancestor", ancestor, head], cwd=worktree,
+                          capture_output=True).returncode == 0
 
 
 def changed_paths(worktree: Path, base_sha: str, head_sha: str) -> list[str]:
     """Paths touched in `{base_sha}...{head_sha}` via NUL-delimited name-only diff."""
     raw = git(worktree, "diff", "--name-only", "-z", "-M", "-C", "--find-copies-harder", f"{base_sha}...{head_sha}", "--")
     return sorted({p.lstrip("./") for p in raw.decode("utf-8", "replace").split("\0") if p})
+
+
+def section_text(text: str, title: str) -> str | None:
+    """The body under the first heading named `title` (case-insensitive), up to the next heading; None if absent."""
+    lines: list[str] | None = None
+    for line in text.splitlines():
+        if HEADING_RE.match(line):
+            if lines is not None:
+                break
+            if line.lstrip("#").strip().lower() == title.lower():
+                lines = []
+            continue
+        if lines is not None:
+            lines.append(line)
+    return None if lines is None else "\n".join(lines)
 
 
 def frontmatter(text: str) -> dict[str, str]:
@@ -172,6 +224,61 @@ def final_section_has_divergence(text: str) -> bool:
     return found
 
 
+def unlisted_corrections(worktree: Path, summary_text: str, cold_head: str, head_sha: str, base_sha: str) -> list[str]:
+    """Problems for each candidate commit after `cold_head` not named under `## Nit-only corrections`.
+
+    Those are the non-merge commits in `cold_head..head_sha` that the base does not hold, so commits a
+    `main` merge brought in are not corrections.
+    """
+    section = section_text(summary_text, NIT_SECTION)
+    if section is None:
+        return [f"summary.md has no `## {NIT_SECTION}` section, but cold_review_head {cold_head} is not the current head."]
+    try:
+        commits = git(worktree, "rev-list", "--no-merges", head_sha, f"^{cold_head}", f"^{base_sha}").decode("utf-8").split()
+    except RuntimeError as error:
+        return [f"Could not list the commits after cold_review_head {cold_head}: {error}."]
+    named = {token.lower() for token in SHA_RE.findall(section)}
+    problems = []
+    for commit in commits:
+        if not any(len(token) >= 7 and commit.startswith(token) for token in named):
+            problems.append(f"Commit {commit} after cold_review_head is not listed under `## {NIT_SECTION}` in summary.md.")
+    return problems
+
+
+def earlier_cold_report_problems(worktree: Path, name: str, text: str, fm: dict[str, str], identity: dict,
+                                 cold_head: str, cold_head_valid: bool) -> list[str]:
+    """Check a cold report written for the earlier reviewed head `cold_head`, against its own recorded base."""
+    problems = []
+    if fm.get("head_sha") != cold_head:
+        problems.append(f"{name} head_sha is {fm.get('head_sha')!r}, but summary.md cold_review_head is {cold_head!r}.")
+    if fm.get("expected_head_branch") != identity["expected_head_branch"]:
+        problems.append(
+            f"{name} expected_head_branch is {fm.get('expected_head_branch')!r}, "
+            f"but the current branch is {identity['expected_head_branch']!r}."
+        )
+    if not cold_head_valid:
+        return problems
+    report_base = fm.get("base_sha", "")
+    if resolve_commit(worktree, report_base) != report_base:
+        problems.append(f"{name} base_sha {report_base!r} is not a full SHA of a commit in {worktree}.")
+        return problems
+    try:
+        earlier = diff_identity(worktree, report_base, cold_head)
+        earlier_paths = changed_paths(worktree, report_base, cold_head)
+    except (RuntimeError, OSError) as error:
+        return [*problems, f"Could not recompute {name}'s reviewed candidate {report_base}...{cold_head}: {error}."]
+    for key in ("merge_base_sha", "diff_sha256"):
+        if fm.get(key) != earlier[key]:
+            problems.append(
+                f"{name} {key} is {fm.get(key)!r}, but {report_base}...{cold_head} gives {earlier[key]!r}."
+            )
+    covered = set(frontmatter_list(text, "reviewed_paths"))
+    missing = [p for p in earlier_paths if p not in covered]
+    if missing:
+        problems.append(f"{name} reviewed_paths is missing changed paths: {', '.join(missing)}.")
+    return problems
+
+
 def check(state_dir: Path, worktree: Path, base: str) -> dict:
     problems: list[str] = []
     identity: dict | None = None
@@ -213,6 +320,25 @@ def check(state_dir: Path, worktree: Path, base: str) -> dict:
         elif not readiness.startswith(READY):
             problems.append(f"Ship Readiness is {readiness!r}, not `{READY}`.")
 
+    # The cold reports' head: the current one, or an earlier reviewed head after Nit-only corrections.
+    cold_head: str | None = identity["head_sha"] if identity is not None else None
+    cold_head_valid = True
+    recorded_cold_head = summary.get("cold_review_head", "")
+    if identity is not None and recorded_cold_head and recorded_cold_head != identity["head_sha"]:
+        cold_head = recorded_cold_head
+        resolved = resolve_commit(worktree, recorded_cold_head)
+        if resolved != recorded_cold_head:
+            cold_head_valid = False
+            problems.append(f"summary.md cold_review_head {recorded_cold_head!r} is not a full SHA of a commit in {worktree}.")
+        elif not is_ancestor(worktree, recorded_cold_head, identity["head_sha"]):
+            cold_head_valid = False
+            problems.append(
+                f"summary.md cold_review_head {recorded_cold_head} is not an ancestor of the current head {identity['head_sha']}."
+            )
+        else:
+            problems.extend(unlisted_corrections(worktree, summary_text, recorded_cold_head, identity["head_sha"],
+                                                 identity["base_sha"]))
+
     expected_paths: list[str] = []
     if identity is not None:
         try:
@@ -239,16 +365,20 @@ def check(state_dir: Path, worktree: Path, base: str) -> dict:
         if not art_fm:
             problems.append(f"{name} has no frontmatter.")
             continue
-        if identity is not None:
-            for key in ARTIFACT_KEYS:
-                if art_fm.get(key) != identity[key]:
-                    problems.append(
-                        f"{name} {key} is {art_fm.get(key)!r}, but the current candidate's is {identity[key]!r}."
-                    )
-        covered = set(frontmatter_list(art_text, "reviewed_paths"))
-        missing_paths = [p for p in expected_paths if p not in covered]
-        if missing_paths:
-            problems.append(f"{name} reviewed_paths is missing changed paths: {', '.join(missing_paths)}.")
+        if name in cold and cold_head != (identity or {}).get("head_sha"):
+            problems.extend(earlier_cold_report_problems(worktree, name, art_text, art_fm, identity, cold_head,
+                                                         cold_head_valid))
+        else:
+            if identity is not None:
+                for key in ARTIFACT_KEYS:
+                    if art_fm.get(key) != identity[key]:
+                        problems.append(
+                            f"{name} {key} is {art_fm.get(key)!r}, but the current candidate's is {identity[key]!r}."
+                        )
+            covered = set(frontmatter_list(art_text, "reviewed_paths"))
+            missing_paths = [p for p in expected_paths if p not in covered]
+            if missing_paths:
+                problems.append(f"{name} reviewed_paths is missing changed paths: {', '.join(missing_paths)}.")
         if name in cold:
             reviewer, model_part = cold[name]
             if art_fm.get("reviewer") != reviewer:

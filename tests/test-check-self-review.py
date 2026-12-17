@@ -332,6 +332,90 @@ class CheckSelfReviewTests(unittest.TestCase):
         self.assert_fails("review-opus.md is missing")
         self.assert_fails("review-neon.md is missing")
 
+    # -- Nit-only corrections after the reviewed head ---------------------
+
+    def nit_correction(self) -> tuple[dict, str]:
+        """Reviewed head, then a Nit-only commit and a `main` merge; returns the reviewed identity and the Nit SHA."""
+        reviewed = self.identity
+        (self.repo / "a.txt").write_text("one\ntwo!\n")
+        self.commit("Nit: wording")
+        nit = self.git("rev-parse", "HEAD")
+        self.git("switch", "-q", "main")
+        (self.repo / "m.txt").write_text("main moved\n")
+        self.commit("Main moves")
+        self.git("switch", "-q", "feature")
+        self.git("-c", "user.name=Review Test", "-c", "user.email=review@example.invalid",
+                 "-c", "commit.gpgsign=false", "merge", "-q", "--no-edit", "main")
+        self.identity = self.recompute()
+        return reviewed, nit
+
+    def write_nit_review(self, reviewed: dict, nits: str, *, cold_review_head: str | None = None) -> None:
+        """Current consolidated artifacts; cold reports kept from the reviewed head."""
+        self.write_review()
+        head = reviewed["head_sha"] if cold_review_head is None else cold_review_head
+        summary = (self.state / "summary.md").read_text()
+        summary = summary.replace("review_context:", f"cold_review_head: {head}\nreview_context:", 1)
+        if nits is not None:
+            summary += f"\n## Nit-only corrections\n\n{nits}"
+        (self.state / "summary.md").write_text(summary)
+        current, self.identity = self.identity, reviewed
+        for reviewer in COLD_MODELS:
+            self.write_cold_report(reviewer)
+        self.identity = current
+
+    def test_nit_only_correction_and_main_merge_pass(self) -> None:
+        reviewed, nit = self.nit_correction()
+        self.write_nit_review(reviewed, f"- `{nit[:8]}` reworded line two.\n")
+        code, report = self.run_verifier()
+        self.assertEqual(code, 0, report)
+        self.assertEqual(report["identity"]["head_sha"], self.identity["head_sha"])
+
+    def test_unlisted_correction_commit_fails(self) -> None:
+        reviewed, nit = self.nit_correction()
+        self.write_nit_review(reviewed, "- none listed.\n")
+        self.assert_fails(f"Commit {nit} after cold_review_head is not listed")
+
+    def test_missing_nit_only_section_fails(self) -> None:
+        reviewed, _ = self.nit_correction()
+        self.write_nit_review(reviewed, None)
+        self.assert_fails("summary.md has no `## Nit-only corrections` section")
+
+    def test_cold_review_head_not_an_ancestor_fails(self) -> None:
+        reviewed, nit = self.nit_correction()
+        self.git("switch", "-q", "-c", "elsewhere", "main")
+        (self.repo / "z.txt").write_text("off to the side\n")
+        self.commit("Unrelated")
+        stray = self.git("rev-parse", "HEAD")
+        self.git("switch", "-q", "feature")
+        self.write_nit_review(reviewed, f"- {nit}\n", cold_review_head=stray)
+        self.assert_fails(f"cold_review_head {stray} is not an ancestor")
+
+    def test_cold_report_head_differs_from_cold_review_head_fails(self) -> None:
+        reviewed, nit = self.nit_correction()
+        self.write_nit_review(reviewed, f"- {nit}\n")
+        current, self.identity = self.identity, reviewed
+        self.write_cold_report("opus", overrides={"head_sha": nit})
+        self.identity = current
+        self.assert_fails("review-opus.md head_sha")
+
+    def test_cold_report_wrong_diff_for_its_own_base_fails(self) -> None:
+        reviewed, nit = self.nit_correction()
+        self.write_nit_review(reviewed, f"- {nit}\n")
+        current, self.identity = self.identity, reviewed
+        # The hash of the current candidate, not of the reviewed one.
+        self.write_cold_report("neon", overrides={"diff_sha256": current["diff_sha256"]})
+        self.identity = current
+        self.assert_fails("review-neon.md diff_sha256")
+
+    def test_consolidated_artifacts_at_the_old_head_fail(self) -> None:
+        reviewed, nit = self.nit_correction()
+        self.write_nit_review(reviewed, f"- {nit}\n")
+        current, self.identity = self.identity, reviewed
+        fm = self.artifact_frontmatter()
+        self.identity = current
+        (self.state / "review-standards.md").write_text(f"{fm}# standards\n")
+        self.assert_fails("review-standards.md head_sha")
+
     def test_unswept_criterion_fails(self) -> None:
         self.write_review(verdict="unswept")
         self.assert_fails("AC-1")
