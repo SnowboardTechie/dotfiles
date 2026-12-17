@@ -862,17 +862,16 @@ class ReviewContractTest(_MatchMixin, unittest.TestCase):
         self.assertIn("does not report correctness, security", self.code_review)
         self.assertNotIn("ponytail:ponytail-review", self.body + self.code_review)
 
-    def test_correction_bound_is_one_plus_one(self) -> None:
+    def test_correction_bound_is_five_passes(self) -> None:
         for token in (
-            "one normal correction",
-            "one conditional second correction",
-            "never a third correction",
+            "up to five correction passes",
+            "never a sixth correction",
         ):
             with self.subTest(token=token):
                 self.assertIn(token, self.body.lower())
                 self.assertIn(token, self.issue_work.lower())
         self.assertNotIn("final_review_only", self.body)
-        self.assertNotIn("third correction pass", self.body)
+        self.assertNotIn("sixth correction pass", self.body)
 
     def test_exact_candidate_and_untracked_guard_remain(self) -> None:
         for token in (

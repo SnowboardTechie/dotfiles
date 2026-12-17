@@ -127,8 +127,7 @@ The background agent owns:
 - repository inspection needed to execute the settled plan;
 - test-first implementation and local checks, including fixtures, test harnesses,
   implementation spikes, and tooling repairs;
-- one bundled correction, plus one narrowly conditional second correction when
-  `pr-self-review` permits it.
+- up to five bundled correction passes when `pr-self-review` permits them.
 
 The orchestrator may inspect source, run existing checks, maintain plans/review artifacts and
 perform authorized integration. Sustained prerequisite investigation that needs
@@ -404,7 +403,7 @@ Inspect the real branch, diff, worktree, and background agent report. Run target
 needed to validate the implementation. Inspecting the diff and rerunning checks is
 not that review: now load `pr-self-review` and read it in full, then run it on the
 exact candidate. It owns the integrated review, the acceptance-criteria sweep, and
-the one-plus-one correction bound; corrections return to this same background
+the five-pass correction bound; corrections return to this same background
 agent identity.
 
 For security, persistence, migration, protocol, concurrency, public-contract, or
@@ -658,7 +657,7 @@ resume a visible Rex background agent's identity.
 - [ ] Rejected or uncertain submissions were inspected and recovered without bypass or duplicate delivery
 - [ ] Orchestrator read a substantive completion report, worked through remaining gates in order, and tested the actual changes
 - [ ] `pr-self-review` was loaded and run, and `check_self_review.py` exited 0 for the exact candidate before publication
-- [ ] Corrections stayed within the one-plus-one bound
+- [ ] Corrections stayed within the five-pass bound
 - [ ] High-risk change received one targeted Risk review when required
 - [ ] Pane closed as soon as the background agent had no concrete next turn
 - [ ] Publication and live state were verified separately

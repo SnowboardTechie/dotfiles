@@ -394,15 +394,15 @@ its conditions differed from the original run (missing tokens or tools, the
 upstream's state having moved), since those can explain a better result.
 
 If targeted checks find blockers that prevent a candidate commit, write one
-consolidated correction and resume the same background agent. This consumes the
-workflow's normal correction: require the global `correction_passes` counter to
-be `0`, increment it to `1` before submission, and preserve that value even when
-the turn fails after input is accepted. For visible Pi/Claude, follow the
+consolidated correction and resume the same background agent. This consumes one
+pass from the global `correction_passes` counter: require the counter to be
+below `5`, increment it by `1` before submission, and preserve that value even
+when the turn fails after input is accepted. For visible Pi/Claude, follow the
 Rex reference's correction steps, checking capacity, single-flight, and identity
 before the send.
 After the turn, inspect the real diff and rerun affected targeted checks.
 
-Otherwise defer validated findings to Phase 4's normal correction rather than
+Otherwise defer validated findings to Phase 4's review loop rather than
 opening an extra pre-review turn. No Phase 3 correction has a separate allowance.
 
 Do not conduct a separate pre-commit reviewer fan-out here. Phase 4 is the one
@@ -476,12 +476,12 @@ The review writes `review-opus.md`, `review-neon.md`, consolidated
 `review-ponytail.md`, `intent-checklist.json`, and `summary.md` for one exact
 candidate.
 
-When `correction_passes_consumed` is `0`, batch all validated blockers into the
-one normal correction for the original background agent, set the counter to `1`, then run
-one complete fresh cold dual rereview. When it is already `1`, the normal correction was
-consumed in Phase 3 and only the one conditional second correction remains.
-At `2`, no correction remains. There is never a third correction. Unresolved
-blockers stop publication.
+There are up to five correction passes in total across Phases 3 and 4. While
+`correction_passes_consumed` is below `5`, batch all validated blockers into a
+bundled correction for the original background agent, increment the counter by
+`1`, and run one complete fresh cold dual rereview. At `5`, no correction
+remains. There is never a sixth correction. Unresolved blockers stop
+publication.
 
 For security, persistence, migration, protocol, concurrency,
 public-contract, or deployment changes, add one targeted Risk reviewer after the

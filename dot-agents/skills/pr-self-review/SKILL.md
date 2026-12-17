@@ -11,8 +11,8 @@ license: MIT
 ## Overview
 
 Review an authored branch or pre-PR candidate with two blind cold reviewers,
-correct validated blockers in one bundled pass, and stop after one conditional
-second correction. The session Bryan talks to is the orchestrator. It never
+correct validated blockers in bundled passes, and stop at five correction
+passes. The session Bryan talks to is the orchestrator. It never
 reviews alone: for every review and every rereview it freezes the exact
 candidate and dispatches two separate, fresh cold sessions that carry none of its
 context, one per reviewer role:
@@ -51,7 +51,7 @@ dimension-reviewer agents use the same contract.
 
 - `pre-pr`: `issue-work` supplies state directory, worktree, issue/plan, branch,
   base, implementation route, candidate identity, and the global
-  `correction_passes_consumed` value (`0`, `1`, or `2`).
+  `correction_passes_consumed` value (`0` through `5`).
 - `pr-url`: resolve an authored GitHub or Forgejo PR, then use a controlled
   `worktrunk` worktree.
 - `branch-inference`: resolve the open authored PR from the current branch.
@@ -416,20 +416,22 @@ feature may have no diff line for Spec to flag.
 Complete when every unsuppressed finding and criterion has an evidence-backed
 resolution.
 
-## 6. Correct within a one-plus-one bound
+## 6. Correct within a five-pass bound
 
-There is one normal correction and one conditional second correction. There is
-never a third correction. In `pre-pr`, initialize the counter from
+There are up to five correction passes in total.
+There is never a sixth correction. In `pre-pr`, initialize the counter from
 `correction_passes_consumed`; it is the global issue-work counter and this skill
 must not reset it. Standalone modes initialize it to `0`.
 
-### Normal correction
+### Correction passes (1 through 5)
 
-This correction is available only when the counter is `0`. Batch every validated
-in-scope blocker into one self-contained correction, increment the
-counter to `1` before submitting accepted input, and preserve the increment if
-the turn fails after submission. On a delegated implementation route, return it
-to the original background agent:
+A correction pass is available while the counter is below `5` and every
+remaining blocker is a bounded implementation defect that preserves goal, scope,
+architecture, public contract, and security model. Batch every validated
+in-scope blocker into one self-contained correction, increment the counter by
+`1` before submitting accepted input, and preserve the increment if the turn
+fails after submission. On a delegated implementation route, return it to the
+original background agent:
 
 - visible Pi/Claude uses the existing `background-agent-identity.json` with the
   correction steps in
@@ -438,26 +440,17 @@ to the original background agent:
 - a native orchestrator correction follows normal harness editing only when that orchestrator
   remains the authorized editor.
 
+Do not spend correction passes on a plan defect, open architecture, scope
+expansion, unavailable proof, repeated systemic failure, or a new product
+decision. Stop and report those instead.
+
 The correcting background agent does not publish. The orchestrator inspects the real diff, runs
 affected targeted checks, commits only accepted paths when authorized, freezes
 the new candidate, and runs one complete fresh cold dual rereview: fresh `opus`
 and `neon` sessions, fresh review worktrees, and a fresh per-head state
 directory for the new head.
 
-### Conditional second correction
-
-Permit one conditional second correction only when the counter is `1` and every
-remaining blocker is a bounded implementation defect that preserves goal, scope,
-architecture, public contract, and security model. Increment the counter to `2`
-before submitting accepted input. This covers a defect introduced, exposed, or
-left incomplete by the normal correction, including a normal correction already
-consumed by issue-work Phase 3.
-
-Do not use it for a plan defect, open architecture, scope expansion, unavailable
-proof, repeated systemic failure, or a new product decision. Stop and report
-those instead.
-
-At counter `2`, no correction is available. After the conditional correction,
+At counter `5`, no further correction is available. After the fifth correction,
 freeze the resulting candidate and run one complete fresh cold dual rereview.
 Apply no further correction. Any validated blocker sets the result to
 `Correction bound reached — do not merge.`
@@ -500,7 +493,7 @@ reviewers: [{opus model}, {neon model}]  # as agent-config.json names them
 dimensions: [standards, spec, risk?]
 quality_gates: [ponytail]
 review_invocations: {N}
-correction_passes: {0|1|2}
+correction_passes: {0..5}
 ---
 
 ## Headline
@@ -556,8 +549,8 @@ merge.
 6. Running final full CI after every correction instead of once when stable.
 7. Rebuilding acceptance criteria from a body excerpt or memory.
 8. Treating green conventional tests as proof of adversarial boundary behavior.
-9. Using the conditional correction for plan or architecture churn.
-10. Applying a third correction instead of reporting the bound.
+9. Using a correction pass for plan or architecture churn.
+10. Applying a sixth correction instead of reporting the bound.
 11. Leaving a reviewer pane or review worktree open after its report is admitted.
 
 ## Verification Checklist
@@ -579,8 +572,8 @@ merge.
       verified resolution
 - [ ] Both panes closed, watches released, review worktrees removed with `wt remove -D`
 - [ ] Targeted Risk reviewer used only for a qualifying stable boundary
-- [ ] Corrections did not exceed one normal plus one conditional pass, each
-      followed by a fresh cold dual rereview
+- [ ] Corrections did not exceed five passes, each followed by a fresh cold dual
+      rereview
 - [ ] Final full verification ran once against the stable candidate
 - [ ] Current artifacts and summary match the exact candidate
 - [ ] Ship Readiness reflects blockers honestly

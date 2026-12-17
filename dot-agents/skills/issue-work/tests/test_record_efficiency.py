@@ -114,8 +114,10 @@ class EfficiencyPilotTests(unittest.TestCase):
             )
         with self.assertRaisesRegex(self.module.PilotError, "provider_capacity_start"):
             self.record(1, provider_capacity_start=101)
+        with self.assertRaisesRegex(self.module.PilotError, "correction_passes must not exceed 5"):
+            self.record(1, correction_passes=6)
+        self.assertEqual(self.record(1, correction_passes=5)["correction_passes"], 5)
         with self.assertRaisesRegex(self.module.PilotError, "severity"):
-            self.record(1)
             self.module.record_escape(
                 pilot_path=self.pilot,
                 issue_url="https://private.example/repo/issues/1",

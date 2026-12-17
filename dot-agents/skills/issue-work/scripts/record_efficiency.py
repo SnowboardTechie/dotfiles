@@ -137,8 +137,8 @@ def _validate_record(record: dict[str, Any]) -> dict[str, Any]:
         value = record[field]
         if isinstance(value, bool) or not isinstance(value, int) or value < 0:
             raise PilotError(f"{field} must be a non-negative integer")
-    if record["correction_passes"] > 2:
-        raise PilotError("correction_passes must not exceed 2")
+    if record["correction_passes"] > 5:
+        raise PilotError("correction_passes must not exceed 5")
     for field in ("provider_capacity_start", "provider_capacity_end"):
         value = record[field]
         if value is not None and (

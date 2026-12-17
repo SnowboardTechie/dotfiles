@@ -88,10 +88,10 @@ class LeanIssueWorkContractTests(unittest.TestCase):
         self.assertIn("targeted Risk reviewer", self.code_review)
         self.assertNotIn("parallel children", self.code_review)
 
-    def test_correction_bound_is_two_without_terminal_review_only(self) -> None:
-        self.assertIn("one normal correction", self.review)
-        self.assertIn("one conditional second correction", self.review)
-        self.assertIn("never a third correction", self.review)
+    def test_correction_bound_is_five_without_terminal_review_only(self) -> None:
+        self.assertIn("five-pass bound", self.review)
+        self.assertIn("up to five correction passes", self.review)
+        self.assertIn("never a sixth correction", self.review)
         self.assertNotIn("final_review_only", self.review)
 
     def test_one_correction_counter_spans_implementation_and_review(self) -> None:
