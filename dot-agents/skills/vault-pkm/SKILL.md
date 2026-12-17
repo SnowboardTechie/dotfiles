@@ -55,11 +55,12 @@ window: verified changes to current state trigger reconciliation immediately.
 
 For an agent-maintained workspace's vault, also read `status.md` when present and
 the relevant topic MOC before planning, researching, or writing. Before proposing
-plans or options, scan standing decisions (`vault/decisions/`) and active plans
-(`rg -l '^status:\s*active' <vault root>`) rather than
-relying on a single keyword grep — governing boundary decisions and active
-workstreams often use different terms than the prompt. Classify the vault as
-active compiled work, a dormant snapshot, or a historical/archive corpus before
+plans or options, scan standing decisions (`<vault root>/decisions/`) and
+active or approved plans (`rg -l '^status:\s*(active|approved)'` under
+`<vault root>/plans` or `<vault root>/planning` when present, else `<vault root>`)
+rather than relying on a single keyword grep — governing boundary decisions and
+active workstreams often use different terms than the prompt. Classify the vault
+as active compiled work, a dormant snapshot, or a historical/archive corpus before
 treating old state as current.
 
 Pull other files lazily, following wikilinks as work surfaces them. Don't

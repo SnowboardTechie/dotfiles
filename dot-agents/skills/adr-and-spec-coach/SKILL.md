@@ -59,8 +59,8 @@ deliberation, not a substitute for it.
 Before framing options or building a decision agenda, ground read-only in what
 already exists:
 
-- **Vault:** read `<vault root>/INDEX.md`, `status.md` (when present),
-  `<vault root>/decisions/`, and active plans (`rg -l '^status:\s*active' <vault root>`).
+- **Vault:** run `vault-pkm` Step 2 against `<vault root>` (`INDEX.md`,
+  `status.md` when present, `decisions/`, and active or approved plans).
 - **Code & in-flight work:** check `git worktree list`, recent commits/open PRs,
   and manifests (`repos.tsv`, `package.json`, `Cargo.toml`) for sibling repos or
   existing primitives this work should build on.

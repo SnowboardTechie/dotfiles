@@ -103,13 +103,12 @@ Do not silently fall back to `~/second-brain` for project implementation plans.
 If no vault can be resolved for the workspace, stop and ask where this project's durable
 notes belong.
 
-Run `vault-pkm` Steps 1–2 against the resolved `{VAULT_ROOT}` (reading its
-`AGENTS.md`, `INDEX.md`, `status.md` when present, relevant MOC, standing
-architecture/boundary decisions in `{VAULT_ROOT}/decisions/`, and active plans
-via `rg -l '^status:\s*active' {VAULT_ROOT}`), plus existing notes matching the
-issue URL, number, title terms, and likely synonyms. Do not rely on a narrow
-keyword grep alone: standing decisions and active sibling plans govern where
-work lands even when they never mention this issue's title.
+Run `vault-pkm` Steps 1–2 against the resolved `{VAULT_ROOT}` (covering local
+rules, `INDEX.md`, `status.md`, relevant MOC, standing decisions in
+`{VAULT_ROOT}/decisions/`, and active or approved plans), then check existing
+notes matching the issue URL, number, title terms, and likely synonyms. Do not
+rely on a narrow keyword grep alone: standing decisions and active sibling plans
+govern where work lands even when they never mention this issue's title.
 
 **Complete when:** one concrete vault root and one existing or proposed canonical
 note location are known, with local rules, governing decisions, and active sibling plans loaded.
@@ -338,7 +337,7 @@ strategy drift is material.
 - [ ] Issue repository and primary checkout, and implementation forge, repository and primary checkout verified
 - [ ] Implementation default branch fetched and plan grounded against its remote revision
 - [ ] The workspace's vault resolved without guessing
-- [ ] Vault-local instructions, index/MOC, standing decisions (`vault/decisions/`), active plans, and related notes read
+- [ ] Vault-local instructions, index/MOC, standing decisions (`vault/decisions/`), active or approved plans, and related notes read
 - [ ] In-flight worktrees and open PRs on the implementation repository checked
 - [ ] Relevant code, tests, specs, prior patterns, manifests, and declared sibling repos inspected read-only
 - [ ] Applicable planning/design skills loaded in the right order
