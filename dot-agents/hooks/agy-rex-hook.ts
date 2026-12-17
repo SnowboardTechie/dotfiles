@@ -18,7 +18,7 @@ import { chmodSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFile
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { briefing, namingArgs, renameRule, rexCommand } from "../lib/rex-namer.ts";
+import { briefing, discoverRexServer, namingArgs, renameRule, rexCommand, rexEnv } from "../lib/rex-namer.ts";
 
 type Env = NodeJS.ProcessEnv;
 
@@ -160,6 +160,8 @@ export interface Deps {
 	agyPid: () => number | undefined;
 	rex: RexText;
 	launch: Launch;
+	/** The enclosing Rex server's endpoint, for when Rex set no REX_SERVER; tests replace it. */
+	rexServer?: () => string | undefined;
 }
 
 function recordFor(event: HookEvent, deps: Deps): void {
@@ -181,7 +183,7 @@ export async function handle(event: HookEvent, deps: Deps): Promise<Record<strin
 	if (event.hookEventName === "SessionStart") {
 		recordFor(event, deps);
 		if (!naming) return {};
-		const rex = briefing(await deps.rex(["__internal", "session-start", "--agent", "agy", "--feature-session-naming=false"], env).catch(() => ""));
+		const rex = briefing(await deps.rex(["__internal", "session-start", "--agent", "agy", "--feature-session-naming=false"], rexEnv(env, deps.rexServer)).catch(() => ""));
 		const text = rex ? `${rex}\n\n${renameRule}` : "";
 		return text ? { injectSteps: [{ systemMessage: { systemMessage: text } }] } : {};
 	}
@@ -191,7 +193,9 @@ export async function handle(event: HookEvent, deps: Deps): Promise<Record<strin
 		if (naming && event.invocationNum === 0 && request && event.conversationId && takeMarker(firedMarker(event, env))) {
 			const directory = basename(event.cwd || event.workspacePaths?.[0] || process.cwd());
 			try {
-				deps.launch(namingArgs(env.REX_BLOCK!, env.REX_SESSION || env.REX_BLOCK!, directory, request), env);
+				// The namer runs detached and is reparented away from the pane, so it can't find the
+				// enclosing Rex server itself; resolve REX_SERVER here and hand it over.
+				deps.launch(namingArgs(env.REX_BLOCK!, env.REX_SESSION || env.REX_BLOCK!, directory, request), rexEnv(env, deps.rexServer));
 			} catch {
 				// Naming is a nicety; the turn goes ahead.
 			}
@@ -224,7 +228,7 @@ export async function main(argv: string[] = process.argv.slice(2), env: Env = pr
 			}
 			const flag = argv.indexOf("--event");
 			if (!event.hookEventName && flag >= 0) event.hookEventName = argv[flag + 1];
-			out = await handle(event, { env, agyPid: () => findAgyPid(process.ppid, psParent, env), rex: rexText, launch: launchNamer });
+			out = await handle(event, { env, agyPid: () => findAgyPid(process.ppid, psParent, env), rex: rexText, launch: launchNamer, rexServer: () => discoverRexServer(process.ppid) });
 		}
 	} catch {
 		out = {};

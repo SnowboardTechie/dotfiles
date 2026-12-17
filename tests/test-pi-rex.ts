@@ -2,11 +2,12 @@
 // Run: node --test tests/test-pi-rex.ts
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, symlinkSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import init, { applyNames, briefing, fileClaims, findReference, locate, namerPrompt, ollamaNamer, withReference, renameRule, placeholder, requestText, rexCommand, shortSlug, slug, title, wordsNames, type Claims, type Namer, type Run, type TitleReader, type Wanted } from "../dot-pi/agent/extensions/pi-rex.ts";
+import * as namer from "../dot-pi/agent/extensions/pi-rex.ts";
 
 const S = "session:1";
 const B = "block:2";
@@ -474,4 +475,79 @@ test("Pi's default claims use the shared directory and still honour Pi's old one
 	assert.equal(claims.take("session:old", "New"), false);
 	assert.equal(claims.take("session:new", "New"), true);
 	assert.equal(fileClaims(join(env.XDG_STATE_HOME, "rex-namer/sessions")).has("session:new"), true);
+});
+
+// Custom Rex servers (`rex server run --listen unix://...`) don't give their panes REX_SERVER, so
+// the rex CLI talks to the default server, can't find the pane, and nothing gets named. The
+// enclosing server is found among the agent's ancestor processes instead.
+const REX_APP = "/Users/bryan/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex";
+
+test("a rex server run ancestor's --listen endpoint is read from its arguments", () => {
+	assert.deepEqual(namer.parseRexServerListen(`${REX_APP} --autostart=false server run --listen unix:///Users/bryan/.local/state/pi-durable/sgg-rex/server.sock --state-dir /Users/bryan/.local/state/pi-durable/sgg-rex --no-fs --restore=false --tailscale --tailscale-hostname sgg-rex`), { listen: "unix:///Users/bryan/.local/state/pi-durable/sgg-rex/server.sock" });
+	assert.deepEqual(namer.parseRexServerListen("rex server run --listen=unix:///tmp/a.sock"), { listen: "unix:///tmp/a.sock" });
+	assert.deepEqual(namer.parseRexServerListen("/opt/rex -v --timeout 2s server run --state-dir /s --listen unix:///tmp/b.sock"), { listen: "unix:///tmp/b.sock" });
+	assert.deepEqual(namer.parseRexServerListen("rex server run"), { listen: undefined });
+	assert.deepEqual(namer.parseRexServerListen("rex server run --listen unix:///tmp/a.sock -v"), { listen: "unix:///tmp/a.sock" });
+	assert.deepEqual(namer.parseRexServerListen("rex server run --listen --state-dir /s"), { listen: undefined });
+	assert.deepEqual(namer.parseRexServerListen(`${REX_APP} --autostart=false server run --state-dir /s`), { listen: undefined });
+});
+
+test("a command that only mentions rex server run is not a Rex server", () => {
+	assert.equal(namer.parseRexServerListen(`/bin/sh -c "rex server run --listen unix:///tmp/a.sock"`), undefined);
+	assert.equal(namer.parseRexServerListen(`bash -c '/path/to/rex server run --listen unix:///tmp/a.sock'`), undefined);
+	assert.equal(namer.parseRexServerListen("grep server run"), undefined);
+	assert.equal(namer.parseRexServerListen("rex session inspect block:1 --json"), undefined);
+	assert.equal(namer.parseRexServerListen("-zsh"), undefined);
+});
+
+test("the enclosing Rex server is found by walking up the process tree", () => {
+	const tree: Record<number, { ppid: number; args: string }> = {
+		95506: { ppid: 94881, args: "agy" },
+		94881: { ppid: 94493, args: "-zsh" },
+		94493: { ppid: 8436, args: "/usr/bin/login -flp bryan /bin/zsh -l" },
+		8436: { ppid: 1, args: `${REX_APP} --autostart=false server run --listen unix:///custom.sock --state-dir /s` },
+	};
+	assert.equal(namer.discoverRexServer(95506, (pid: number) => tree[pid]), "unix:///custom.sock");
+});
+
+test("the nearest rex server run wins, even without --listen", () => {
+	const tree: Record<number, { ppid: number; args: string }> = {
+		10: { ppid: 20, args: "-zsh" },
+		20: { ppid: 30, args: "rex server run --state-dir /default" },
+		30: { ppid: 1, args: "rex server run --listen unix:///outer.sock" },
+	};
+	assert.equal(namer.discoverRexServer(10, (pid: number) => tree[pid]), undefined);
+});
+
+test("server discovery survives cycles, missing processes and no server at all", () => {
+	let calls = 0;
+	const cycle = (pid: number) => (calls++, pid === 10 ? { ppid: 20, args: "-zsh" } : { ppid: 10, args: "sh" });
+	assert.equal(namer.discoverRexServer(10, cycle), undefined);
+	assert.ok(calls <= 2, `walked ${calls} times`);
+	assert.equal(namer.discoverRexServer(10, () => undefined), undefined);
+	assert.equal(namer.discoverRexServer(1, () => { throw new Error("never asked"); }), undefined);
+	let depth = 0;
+	assert.equal(namer.discoverRexServer(1000, (pid: number) => (depth++, { ppid: pid + 1, args: "sh" })), undefined);
+	assert.ok(depth <= 16, `walked ${depth} levels`);
+});
+
+test("rexEnv keeps a REX_SERVER Rex set, and otherwise fills it from the enclosing server", () => {
+	let asked = 0;
+	const set = { REX_SERVER: "unix:///given.sock", HOME: "/h" };
+	assert.equal(namer.rexEnv(set, () => (asked++, "unix:///other.sock")), set);
+	assert.equal(asked, 0);
+	assert.deepEqual(namer.rexEnv({ HOME: "/h" }, () => "unix:///found.sock"), { HOME: "/h", REX_SERVER: "unix:///found.sock" });
+	assert.deepEqual(namer.rexEnv({ HOME: "/h", REX_SERVER: " " }, () => "unix:///found.sock"), { HOME: "/h", REX_SERVER: "unix:///found.sock" });
+	const unset = { HOME: "/h" };
+	assert.equal(namer.rexEnv(unset, () => undefined), unset);
+	assert.deepEqual(unset, { HOME: "/h" });
+});
+
+test("rexRunner hands its environment to the rex it runs", async () => {
+	const dir = mkdtempSync(join(tmpdir(), "pi-rex-runner-"));
+	const rex = join(dir, "rex");
+	writeFileSync(rex, `#!/bin/sh\nprintf '%s' "$REX_SERVER"\n`);
+	chmodSync(rex, 0o755);
+	const out = await namer.rexRunner(rex, { PATH: process.env.PATH ?? "", REX_SERVER: "unix:///runner.sock" })(["session", "inspect", "block:1"]);
+	assert.deepEqual(out, { code: 0, stdout: "unix:///runner.sock" });
 });

@@ -22,13 +22,17 @@ function home() {
 function deps(env: NodeJS.ProcessEnv, pid: number | null = 4242) {
 	const rexCalls: string[][] = [];
 	const launches: string[][] = [];
+	const rexEnvs: NodeJS.ProcessEnv[] = [];
+	const launchEnvs: NodeJS.ProcessEnv[] = [];
 	const d: Deps = {
 		env,
 		agyPid: () => pid ?? undefined,
-		rex: async (args) => (rexCalls.push(args), "You're running in a Rex terminal.\n\nThe Rex setup for this agent is out of date. Run it.\n"),
-		launch: (args) => void launches.push(args),
+		rex: async (args, e) => (rexCalls.push(args), rexEnvs.push(e), "You're running in a Rex terminal.\n\nThe Rex setup for this agent is out of date. Run it.\n"),
+		launch: (args, e) => void (launches.push(args), launchEnvs.push(e)),
+		// No real process walk in unit tests.
+		rexServer: () => undefined,
 	};
-	return { d, rexCalls, launches };
+	return { d, rexCalls, launches, rexEnvs, launchEnvs };
 }
 
 const start = (extra: Partial<HookEvent> = {}): HookEvent => ({ hookEventName: "SessionStart", conversationId: "conv-1", cwd: "/work/dotfiles", ...extra });
@@ -116,6 +120,29 @@ test("PreInvocation starts the namer once, at the start of the first turn, and r
 	assert.equal(launches.length, 1, "a later turn doesn't name again");
 });
 
+test("without REX_SERVER, the enclosing Rex server is found and handed to rex and the namer", async () => {
+	const { env } = home();
+	const { d, rexEnvs, launchEnvs } = deps({ ...env, REX_BLOCK: "block:1" });
+	let asked = 0;
+	d.rexServer = () => (asked++, "unix:///tmp/custom-rex/server.sock");
+	await handle(start(), d);
+	await handle(pre({ artifactDirectoryPath: join(env.HOME!, "a") }), d);
+	assert.equal(rexEnvs[0]?.REX_SERVER, "unix:///tmp/custom-rex/server.sock");
+	assert.equal(launchEnvs[0]?.REX_SERVER, "unix:///tmp/custom-rex/server.sock");
+	assert.equal(rexEnvs[0]?.REX_BLOCK, "block:1");
+	assert.ok(asked >= 1);
+});
+
+test("a REX_SERVER Rex already set is kept, and no process walk happens", async () => {
+	const { env } = home();
+	const { d, rexEnvs, launchEnvs } = deps({ ...env, REX_BLOCK: "block:1", REX_SERVER: "unix:///given.sock" });
+	d.rexServer = () => assert.fail("rexServer must not be called");
+	await handle(start(), d);
+	await handle(pre({ artifactDirectoryPath: join(env.HOME!, "a") }), d);
+	assert.equal(rexEnvs[0]?.REX_SERVER, "unix:///given.sock");
+	assert.equal(launchEnvs[0]?.REX_SERVER, "unix:///given.sock");
+});
+
 test("PreInvocation names nothing outside Rex, or for an empty request", async () => {
 	const { env } = home();
 	const outside = deps(env);
@@ -177,7 +204,9 @@ test("the namer's model and URL come from agent-config.json unless overridden", 
 });
 
 // End to end: the hook as the CLI runs it, through a symlink, with a fake rex on REX_BIN_DIR.
-function fakeRexDir(root: string) {
+// With `server`, the fake rex answers `session inspect` only when REX_SERVER names that server,
+// as a custom `rex server run --listen` server's panes need.
+function fakeRexDir(root: string, server?: string) {
 	const bin = join(root, "rexbin");
 	mkdirSync(bin, { recursive: true });
 	const log = join(root, "rex.log");
@@ -186,7 +215,9 @@ function fakeRexDir(root: string) {
 printf '%s\\n' "$*" >> '${log}'
 case "$*" in
   *"__internal session-start"*) printf "You're running in a Rex terminal.\\n" ;;
-  *"session inspect"*) printf '%s' '${JSON.stringify(view)}' ;;
+  *"session inspect"*)
+    ${server ? `[ "$REX_SERVER" = '${server}' ] || { echo "no open block has ID" >&2; exit 1; }` : ":"}
+    printf '%s' '${JSON.stringify(view)}' ;;
 esac
 `);
 	chmodSync(join(bin, "rex"), 0o755);
@@ -238,6 +269,47 @@ test("run through a symlink, the hook prints protojson, records the pane and nam
 		"session rename session:9 Fix The Rex Namer",
 	]);
 	assert.ok(existsSync(join(root, "state/rex-namer/sessions/session_9.json")), "the shared claim marker was taken");
+});
+
+test("on a custom Rex server that sets no REX_SERVER, the detached namer still finds the pane", async () => {
+	const root = mkdtempSync(join(tmpdir(), "agy-rex-server-"));
+	const link = join(root, "hooks/agy-rex-hook.ts");
+	mkdirSync(dirname(link), { recursive: true });
+	symlinkSync(HOOK, link);
+	const server = "unix:///tmp/custom-rex/server.sock";
+	const { bin, log } = fakeRexDir(root, server);
+	// A fake ps: the hook's parent is a login shell under a custom Rex server.
+	const psDir = join(root, "psbin");
+	mkdirSync(psDir, { recursive: true });
+	writeFileSync(join(psDir, "ps"), `#!/bin/sh
+pid=""
+while [ $# -gt 0 ]; do [ "$1" = "-p" ] && pid="$2"; shift; done
+if [ "$pid" = "4000" ]; then printf '    1 /Users/x/Library/Application Support/Rex Server.app/Contents/MacOS/rex --autostart=false server run --listen ${server} --state-dir /tmp/custom-rex\n'
+else printf ' 4000 -zsh\n'; fi
+`);
+	chmodSync(join(psDir, "ps"), 0o755);
+	const env = {
+		PATH: `${psDir}:${process.env.PATH ?? ""}`,
+		HOME: join(root, "home"),
+		XDG_STATE_HOME: join(root, "state"),
+		REX_BLOCK: "block:9",
+		REX_BIN_DIR: bin,
+		AGY_REX_HOOK_AGY_PID: "31337",
+		PI_REX_NAMER_URL: "http://127.0.0.1:9",
+	};
+	const invoked = runHook(link, pre({ artifactDirectoryPath: join(root, "artifacts") }), env);
+	assert.equal(invoked.status, 0, invoked.stderr);
+	assert.equal(invoked.stdout.trim(), "{}");
+	let renames: string[] = [];
+	for (let i = 0; i < 100 && renames.length < 3; i++) {
+		await new Promise((r) => setTimeout(r, 100));
+		renames = existsSync(log) ? readFileSync(log, "utf8").split("\n").filter((l) => l.includes(" rename ")) : [];
+	}
+	assert.deepEqual(renames.map((l) => l.replace(/^--autostart=false --timeout 2s /, "")), [
+		"block rename -s session:9 block:9 fix-the-rex",
+		"window rename -s session:9 window:9 Fix The Rex Namer",
+		"session rename session:9 Fix The Rex Namer",
+	]);
 });
 
 test("run with AGENT_HOOKS_DISABLE=1, the hook prints {} and touches nothing", () => {

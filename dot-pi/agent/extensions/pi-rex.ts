@@ -29,13 +29,13 @@
 
 import { basename } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { applyNames, briefing, fileClaims, ghTitle, nameFromRequest, ollamaNamer, renameRule, rexCommand, rexRunner, slug, type Claims, type Namer, type Run, type TitleReader } from "../../../dot-agents/lib/rex-namer.ts";
+import { applyNames, briefing, fileClaims, ghTitle, nameFromRequest, ollamaNamer, renameRule, rexCommand, rexEnv, rexRunner, slug, type Claims, type Namer, type Run, type TitleReader } from "../../../dot-agents/lib/rex-namer.ts";
 
 export * from "../../../dot-agents/lib/rex-namer.ts";
 
 export default function (
 	pi: ExtensionAPI,
-	run: Run = rexRunner(rexCommand()),
+	injectedRun?: Run,
 	claims: Claims = fileClaims(),
 	env: NodeJS.ProcessEnv = process.env,
 	namer: Namer = ollamaNamer(env),
@@ -46,6 +46,12 @@ export default function (
 	const blockId = env.REX_BLOCK;
 	const sessionRef = env.REX_SESSION || blockId;
 	if (!sessionRef || !blockId) return;
+	// A custom Rex server (`rex server run --listen ...`) sets no REX_SERVER in its panes; find it
+	// among Pi's ancestors so rex asks the server that holds this pane. Only for the real runner.
+	const run: Run = injectedRun ?? (() => {
+		const effectiveEnv = rexEnv(env);
+		return rexRunner(rexCommand(effectiveEnv), effectiveEnv);
+	})();
 
 	let interactive = false;
 	let directory = "";

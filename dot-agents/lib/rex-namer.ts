@@ -9,7 +9,7 @@
 //
 // Run directly, it names one pane in the foreground, for a hook that starts it detached:
 //   node rex-namer.ts name --block <REX_BLOCK> [--session <ref>] [--directory <name>] --request <text>
-import { execFile } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -38,6 +38,62 @@ export interface Claims {
 export function rexCommand(env: NodeJS.ProcessEnv = process.env): string {
 	// Rex's CLI is not on PATH in every pane; Rex exports its directory instead.
 	return env.REX_BIN_DIR ? join(env.REX_BIN_DIR, "rex") : "rex";
+}
+
+/** A process's parent PID and full command line; undefined when it can't be read. */
+export type ProcessLookup = (pid: number) => { ppid: number; args: string } | undefined;
+
+export const psProcess: ProcessLookup = (pid) => {
+	try {
+		const out = execFileSync("ps", ["-ww", "-o", "ppid=,args=", "-p", String(pid)], { encoding: "utf8", timeout: 2000 });
+		const m = /^\s*(\d+)\s+(.*?)\s*$/.exec(out.split("\n").find((l) => l.trim()) ?? "");
+		return m ? { ppid: Number(m[1]), args: m[2] } : undefined;
+	} catch {
+		return undefined;
+	}
+};
+
+// A `rex [global flags] server run ...` command line. The executable is `rex`, bare or at an
+// absolute path that may hold spaces (`.../Rex Server.app/Contents/MacOS/rex`) but no quote and no
+// ` -` flag, so a shell or grep that merely mentions `rex server run` in its arguments never matches.
+const rexServerRun = /^(?:\/(?:[^'"\s]|\s(?!-))*\/)?rex((?:\s+-{1,2}[\w-]+(?:=\S*)?(?:\s+(?!-)(?!server\b)\S+)?)*)\s+server\s+run(?:\s+(.*))?$/;
+
+/**
+ * Whether a command line is a Rex server (`rex ... server run ...`), and if so the endpoint its
+ * `--listen` flag names (`listen` undefined when it has none). Undefined for any other command.
+ */
+export function parseRexServerListen(args: string): { listen?: string } | undefined {
+	const m = rexServerRun.exec(args.trim());
+	if (!m) return undefined;
+	const flag = /(?:^|\s)--listen(?:=|\s+)((?!-).*?)(?=\s+-|$)/.exec(m[2] ?? "");
+	return { listen: flag?.[1].trim() || undefined };
+}
+
+/**
+ * The endpoint of the Rex server this process runs under, from the nearest `rex server run`
+ * ancestor's `--listen`. A custom server (`rex server run --listen unix://...`) doesn't give its
+ * panes REX_SERVER, so without this the rex CLI asks the default server about a pane it doesn't
+ * hold. Undefined when the nearest server has no `--listen` (it is the default one) or none is found.
+ */
+export function discoverRexServer(startPid: number = process.ppid, lookup: ProcessLookup = psProcess): string | undefined {
+	const seen = new Set<number>();
+	let pid = startPid;
+	for (let depth = 0; pid > 1 && depth < 16 && !seen.has(pid); depth++) {
+		seen.add(pid);
+		const info = lookup(pid);
+		if (!info) return undefined;
+		const server = parseRexServerListen(info.args);
+		if (server) return server.listen;
+		pid = info.ppid;
+	}
+	return undefined;
+}
+
+/** `env` with REX_SERVER filled from the enclosing Rex server when Rex didn't set it. */
+export function rexEnv(env: NodeJS.ProcessEnv = process.env, discover: () => string | undefined = () => discoverRexServer()): NodeJS.ProcessEnv {
+	if (env.REX_SERVER?.trim()) return env;
+	const server = discover()?.trim();
+	return server ? { ...env, REX_SERVER: server } : env;
 }
 
 export const placeholder = {
@@ -175,11 +231,11 @@ export function fileClaims(dir?: string, legacy?: string[], env: NodeJS.ProcessE
 	};
 }
 
-export function rexRunner(command: string): Run {
+export function rexRunner(command: string, env?: NodeJS.ProcessEnv): Run {
 	// Never start a server, and never let a hung one stall Pi.
 	return (args) =>
 		new Promise((done) =>
-			execFile(command, ["--autostart=false", "--timeout", "2s", ...args], { timeout: 2500, maxBuffer: 4 * 1024 * 1024 }, (err, stdout) =>
+			execFile(command, ["--autostart=false", "--timeout", "2s", ...args], { timeout: 2500, maxBuffer: 4 * 1024 * 1024, ...(env ? { env } : {}) }, (err, stdout) =>
 				done({ code: err ? 1 : 0, stdout: String(stdout ?? "") })),
 		);
 }
@@ -394,12 +450,13 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv = process.env)
 	const blockId = opt("--block") || env.REX_BLOCK;
 	const request = opt("--request");
 	if (!blockId || !request?.trim() || env.PI_REX_NO_RENAME === "1") return 0;
+	const effectiveEnv = rexEnv(env);
 	await nameFromRequest({
-		run: rexRunner(rexCommand(env)),
+		run: rexRunner(rexCommand(effectiveEnv), effectiveEnv),
 		sessionRef: opt("--session") || env.REX_SESSION || blockId,
 		blockId,
-		claims: fileClaims(undefined, undefined, env),
-		namer: ollamaNamer(env),
+		claims: fileClaims(undefined, undefined, effectiveEnv),
+		namer: ollamaNamer(effectiveEnv),
 		readTitle: ghTitle(),
 		directory: opt("--directory") ?? "",
 	}, request).catch(() => undefined);
