@@ -75,9 +75,13 @@ Run these in order, as `~/.agents/skills/pr-self-review/references/review-contra
 
 1. Read the complete three-dot diff (`git diff -M -C --find-copies-harder {base_sha}...{head_sha} --`) without
    skipping truncated chunks, plus the commit list, the repository instructions and the callers and tests next to
-   each change. Record `git diff --stat` and the total diff line count under `## Commands Run & Evidence`.
-2. Run targeted tests, linters, type checks or probes against the frozen `head_sha`, in the foreground. Never
-   leave a background process running and never cite a run you did not make.
+   each change. Batch independent file reads, greps and caller checks into parallel tool calls or combined shell
+   commands rather than issuing one tiny command per turn — aim to finish in ~10–20 tool turns, not 60+. Record
+   `git diff --stat` and the total diff line count under `## Commands Run & Evidence`.
+2. Run targeted tests, linters, type checks or probes for the changed modules directly in `{REVIEWER_WORKTREE}`, in
+   the foreground. Do not run full-repo test suites or repo-wide gates (such as `canonical-gate.ts`), and do not
+   archive or clone the repository into `/tmp` — the orchestrator prepares dependencies in the worktree and runs
+   the full gate once before merge. Never leave a background process running and never cite a run you did not make.
 3. Apply the review contract's finding bar. Each finding (`Critical`, `Major`, `Minor`, `Nit`) names a real
    `path:line`, what happens, why it matters and the smallest fix you verified. Back every claim that a setting,
    flag or override is needed with a command you ran. Zero findings is valid only after auditing every changed path.
