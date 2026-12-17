@@ -274,6 +274,14 @@ Location: `dot-agents/bin/forgejo-map` + `scripts/reconcile-agent-commands.sh` (
 
 The launcher runs `dot-agents/forgejo-tracker/scripts/forgejo_wayfinder.py` (beside its tests and `references/forgejo-tracker.md`, which describes the map and ticket shapes and claim arbitration; that directory is not a skill), resolving it through its own real path so it works through a symlink, and passes every argument through. Without `--origin` it fills it from the `origin` remote of the Git repository around the current directory, and stops when there is none; `--tracker` is never inferred. The reconciler links every executable in `dot-agents/bin/` into `~/.local/bin` (on PATH in Pi's tool shells): it creates a missing link, repoints its own dangling one, and never replaces a file or a link elsewhere (including a live link into another checkout): it reports it and exits 1, in both modes. Tests: `bash tests/test-reconcile-agent-commands.sh`; the adapter's own: `python3 -m unittest dot-agents/forgejo-tracker/tests/test_forgejo_wayfinder.py`.
 
+### gws wrapper
+
+Task: `gws` with the file credential backend for every caller, agents included.
+
+Location: `dot-agents/bin/gws` + `scripts/reconcile-agent-commands.sh` (which links it into `~/.local/bin`, ahead of Homebrew's `gws` on PATH)
+
+gws 0.22.5 deletes `~/.config/gws/credentials.enc` when it can't decrypt it, which happens whenever the file was written under the other backend (macOS Keychain versus `~/.config/gws/.encryption_key`). The SGG prep and Hermes launchd jobs pin `GOOGLE_WORKSPACE_CLI_KEYRING_BACKEND=file`, and interactive zsh exports it from `dot-config/zsh/env.zsh`, but agent tool shells (Pi's bash, non-interactive zsh) load neither. Their `gws` calls used the Keychain, and on 2026-12-17 the prep job then deleted a fresh login. The wrapper defaults the variable to `file` (an explicit value wins) and execs the next `gws` on PATH that isn't itself; with none it exits 127. Tests: `bash tests/test-gws-wrapper.sh`.
+
 ### Forgejo templates
 
 Task: Forgejo templates for Matt Pocock's skills.
