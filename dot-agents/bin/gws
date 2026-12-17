@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# gws: run the real Google Workspace CLI with the file credential backend.
+#
+# gws 0.22.5 deletes ~/.config/gws/credentials.enc when it can't decrypt it, and
+# it can't when the file was written under the other backend (macOS Keychain
+# versus ~/.config/gws/.encryption_key). The SGG prep and Hermes launchd jobs
+# pin GOOGLE_WORKSPACE_CLI_KEYRING_BACKEND=file; interactive zsh gets it from
+# dot-config/zsh/env.zsh, but agent tool shells (Pi's bash, non-interactive zsh)
+# load neither, so their gws calls used the Keychain and the jobs then deleted
+# the credentials. This wrapper sits ahead of the real gws on PATH, so every
+# caller uses the same backend. An explicit value in the environment still wins.
+#
+# The real gws is the next `gws` on PATH that isn't this file.
+# Linked into ~/.local/bin by scripts/reconcile-agent-commands.sh.
+set -euo pipefail
+
+export GOOGLE_WORKSPACE_CLI_KEYRING_BACKEND="${GOOGLE_WORKSPACE_CLI_KEYRING_BACKEND:-file}"
+
+resolve() { # <path>: the file a path finally points to
+    local p="$1" t
+    while [[ -L "$p" ]]; do
+        t="$(readlink "$p")"
+        if [[ "$t" == /* ]]; then p="$t"; else p="$(dirname "$p")/$t"; fi
+    done
+    printf '%s/%s\n' "$(cd "$(dirname "$p")" && pwd -P)" "$(basename "$p")"
+}
+
+self="$(resolve "${BASH_SOURCE[0]}")"
+IFS=: read -r -a dirs <<<"${PATH:-}"
+for dir in "${dirs[@]}"; do
+    candidate="${dir:-.}/gws"
+    [[ -f "$candidate" && -x "$candidate" ]] || continue
+    [[ "$(resolve "$candidate")" == "$self" ]] && continue
+    exec "$candidate" "$@"
+done
+
+echo "gws wrapper: no other gws found on PATH" >&2
+exit 127

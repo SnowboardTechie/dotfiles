@@ -20,8 +20,8 @@ Markup** in **Manta Reviews**.
 
 Use this skill when Bryan wants to read or mark up a document on the Manta,
 refresh synced vault notes immediately, or inspect returned markup. When
-sharing a vault note in chat, provide its clickable local/Obsidian file link
-alongside the Manta action.
+sharing a vault note in chat, provide its clickable `file://` link (Obsidian
+opens `.md` by default; skip `obsidian://` URIs) alongside the Manta action.
 
 Run on Studio (reads/writes Studio's bridge state directly; `manta-review` if
 on `PATH`):
@@ -62,6 +62,11 @@ on `PATH`):
   Reviews → Reviews**.
 - Push the document itself, not a summary of it. Done when the command exits 0
   and prints `review_id` (or `open_request.request_id` for `mode: "vault"`).
+- **Format for the narrow column:** the 8 mm dot-grid `NOTES` margin narrows
+  rendered pages, so wide multi-column Markdown tables wrap into tall
+  unreadable strips. Use short bullet blocks instead of wide tables in
+  Manta-bound notes, and check the returned `pages` count (target 2–4 pages
+  including `--trailing-grid` for a meeting prep).
 
 ### Sync curated vaults on demand
 

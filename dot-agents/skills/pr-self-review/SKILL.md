@@ -103,10 +103,18 @@ wt switch --create "<branch>-opus-review" --base "$head_sha" --no-cd
 wt switch --create "<branch>-neon-review" --base "$head_sha" --no-cd
 ```
 
+If the candidate changed manifests or lockfiles, sync gitignored dependencies
+(such as `node_modules`) in both review worktrees and verify
+`git status --porcelain --untracked-files=all` is empty before launching
+reviewers, so they can run targeted checks directly without cloning to `/tmp`.
+
 Each reviewer is told only what `references/blind-review-prompt.md` carries:
 the frozen candidate identity, the selected dimensions, outcome-only governing
 authorities (the issue or PR description, repository instructions,
-outcome-level acceptance criteria), its worktree and its report path. Never
+outcome-level acceptance criteria), its worktree and its report path. Keep
+full-repo gate commands (such as `canonical-gate.ts`) out of the blind prompt's
+acceptance criteria — the orchestrator runs the full gate once before merge,
+while cold reviewers run targeted checks for the changed modules. Never
 give either one the orchestrator's conversation, `plan.md`, `impl-prompt.md`,
 correction briefs, prior review rounds, the other reviewer's prompt, report or
 pane, or any SGG pre-review draft.

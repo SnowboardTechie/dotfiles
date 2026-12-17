@@ -1755,6 +1755,7 @@ class PromptTemplateTests(unittest.TestCase):
 
     def test_review_rules(self) -> None:
         for needle in ("git status --porcelain --untracked-files=all", "without\n   skipping truncated chunks",
+                       "Batch independent file reads", "Do not run full-repo test suites",
                        "git diff --stat", "total diff line count", "foreground", "git diff --name-only",
                        "Lean already. Ship."):
             self.assertIn(needle, self.body)
