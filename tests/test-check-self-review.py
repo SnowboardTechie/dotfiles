@@ -349,7 +349,7 @@ class CheckSelfReviewTests(unittest.TestCase):
         self.identity = self.recompute()
         return reviewed, nit
 
-    def write_nit_review(self, reviewed: dict, nits: str, *, cold_review_head: str | None = None) -> None:
+    def write_nit_review(self, reviewed: dict, nits: str | None, *, cold_review_head: str | None = None) -> None:
         """Current consolidated artifacts; cold reports kept from the reviewed head."""
         self.write_review()
         head = reviewed["head_sha"] if cold_review_head is None else cold_review_head
@@ -362,6 +362,25 @@ class CheckSelfReviewTests(unittest.TestCase):
         for reviewer in COLD_MODELS:
             self.write_cold_report(reviewer)
         self.identity = current
+
+    def cold_at(self, reviewed: dict, reviewer: str, **kwargs) -> None:
+        """Rewrite one cold report for the reviewed head."""
+        current, self.identity = self.identity, reviewed
+        self.write_cold_report(reviewer, **kwargs)
+        self.identity = current
+
+    def evil_merge(self, change: dict[str, str]) -> str:
+        """Merge a `main` commit with `--no-commit`, apply `change` on top, and commit the merge."""
+        self.git("switch", "-q", "main")
+        (self.repo / "n.txt").write_text("main again\n")
+        self.commit("Main moves again")
+        self.git("switch", "-q", "feature")
+        self.git("merge", "-q", "--no-commit", "--no-ff", "main")
+        for path, content in change.items():
+            (self.repo / path).write_text(content)
+        self.commit("Merge main")
+        self.identity = self.recompute()
+        return self.git("rev-parse", "HEAD")
 
     def test_nit_only_correction_and_main_merge_pass(self) -> None:
         reviewed, nit = self.nit_correction()
@@ -415,6 +434,93 @@ class CheckSelfReviewTests(unittest.TestCase):
         self.identity = current
         (self.state / "review-standards.md").write_text(f"{fm}# standards\n")
         self.assert_fails("review-standards.md head_sha")
+
+    def test_nit_commit_adding_a_new_file_fails(self) -> None:
+        reviewed, nit = self.nit_correction()
+        (self.repo / "b.txt").write_text("new\n")
+        self.commit("Nit that is not one")
+        added = self.git("rev-parse", "HEAD")
+        self.identity = self.recompute()
+        self.write_nit_review(reviewed, f"- {nit}\n- {added}\n")
+        self.assert_fails("review-opus.md never reviewed paths changed after cold_review_head: b.txt")
+
+    def test_evil_merge_changing_a_reviewed_file_fails_unless_listed(self) -> None:
+        reviewed, nit = self.nit_correction()
+        merge = self.evil_merge({"a.txt": "one\ntwo!\nsmuggled\n"})
+        self.write_nit_review(reviewed, f"- {nit}\n")
+        self.assert_fails(f"Merge {merge} after cold_review_head is not a clean merge")
+        self.write_nit_review(reviewed, f"- {nit}\n- {merge[:10]} resolved by hand\n")
+        code, report = self.run_verifier()
+        self.assertEqual(code, 0, report)
+
+    def test_evil_merge_adding_a_file_fails(self) -> None:
+        reviewed, nit = self.nit_correction()
+        merge = self.evil_merge({"b.txt": "smuggled\n"})
+        self.write_nit_review(reviewed, f"- {nit}\n- {merge}\n")
+        self.assert_fails("never reviewed paths changed after cold_review_head: b.txt")
+
+    def test_report_base_from_a_candidate_commit_fails(self) -> None:
+        first = self.identity["head_sha"]
+        (self.repo / "a.txt").write_text("one\ntwo\n2b\n")
+        self.commit("Second candidate commit")
+        self.identity = self.recompute()
+        reviewed, nit = self.nit_correction()
+        self.write_nit_review(reviewed, f"- {nit}\n")
+        self.cold_at(reviewed, "opus", overrides={"base_sha": first})
+        self.assert_fails(f"review-opus.md base_sha {first} is not an ancestor of the current base")
+
+    def test_report_base_equal_to_cold_review_head_fails(self) -> None:
+        reviewed, nit = self.nit_correction()
+        self.write_nit_review(reviewed, f"- {nit}\n")
+        self.cold_at(reviewed, "neon", overrides={"base_sha": reviewed["head_sha"]})
+        self.assert_fails("review-neon.md base_sha")
+
+    def test_cold_review_head_in_the_base_fails(self) -> None:
+        reviewed, nit = self.nit_correction()
+        self.write_nit_review(reviewed, f"- {nit}\n", cold_review_head=reviewed["base_sha"])
+        self.assert_fails("no candidate commit was cold-reviewed")
+
+    def test_short_cold_review_head_fails(self) -> None:
+        reviewed, nit = self.nit_correction()
+        self.write_nit_review(reviewed, f"- {nit}\n", cold_review_head=reviewed["head_sha"][:12])
+        self.assert_fails("is not a full SHA")
+
+    def test_report_base_not_a_full_sha_fails(self) -> None:
+        reviewed, nit = self.nit_correction()
+        self.write_nit_review(reviewed, f"- {nit}\n")
+        self.cold_at(reviewed, "opus", overrides={"base_sha": reviewed["base_sha"][:12]})
+        self.assert_fails("review-opus.md base_sha")
+
+    def test_wrong_merge_base_on_the_earlier_head_fails(self) -> None:
+        reviewed, nit = self.nit_correction()
+        self.write_nit_review(reviewed, f"- {nit}\n")
+        self.cold_at(reviewed, "opus", overrides={"merge_base_sha": "0" * 40})
+        self.assert_fails("review-opus.md merge_base_sha")
+
+    def test_missing_earlier_reviewed_paths_fails(self) -> None:
+        reviewed, nit = self.nit_correction()
+        self.write_nit_review(reviewed, f"- {nit}\n")
+        self.cold_at(reviewed, "neon", reviewed_paths=[])
+        self.assert_fails("review-neon.md reviewed_paths is missing changed paths: a.txt")
+
+    def test_branch_mismatch_on_the_earlier_head_fails(self) -> None:
+        reviewed, nit = self.nit_correction()
+        self.write_nit_review(reviewed, f"- {nit}\n")
+        self.cold_at(reviewed, "opus", overrides={"expected_head_branch": "elsewhere"})
+        self.assert_fails("review-opus.md expected_head_branch")
+
+    def test_cold_review_head_equal_to_head_passes_without_section(self) -> None:
+        summary = (self.state / "summary.md").read_text()
+        summary = summary.replace("review_context:", f"cold_review_head: {self.identity['head_sha']}\nreview_context:", 1)
+        (self.state / "summary.md").write_text(summary)
+        code, report = self.run_verifier()
+        self.assertEqual(code, 0, report)
+
+    def test_fenced_heading_does_not_end_the_nit_section(self) -> None:
+        reviewed, nit = self.nit_correction()
+        self.write_nit_review(reviewed, f"```sh\n# comment\n```\n\n- {nit}\n")
+        code, report = self.run_verifier()
+        self.assertEqual(code, 0, report)
 
     def test_unswept_criterion_fails(self) -> None:
         self.write_review(verdict="unswept")

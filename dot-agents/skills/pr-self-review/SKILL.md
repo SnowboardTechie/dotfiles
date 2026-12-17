@@ -81,9 +81,10 @@ stays the issue's durable record and is never given to a cold reviewer. After
 the final clean rereview, or the Nit-only correction after it (§6), copy the
 settled final-head artifacts (`review-opus.md`, `review-neon.md`,
 `review-standards.md`, `review-spec.md`, optional `review-risk.md`,
-`review-ponytail.md`, `intent-checklist.json`, `summary.md`) into the `issue-work` state directory and run
-`check_self_review.py` there, or record the final per-head directory as the
-verified review state and run it on that directory.
+`review-ponytail.md`, `intent-checklist.json`, `summary.md`) into the
+`issue-work` state directory and run `check_self_review.py` there, or record
+the final per-head directory as the verified review state and run it on that
+directory.
 
 ## 1. Dispatch two blind cold reviewers
 
@@ -465,17 +466,17 @@ Nit in the review contract's meaning (optional wording, naming, or local
 simplification), made after a final dual round that found no Critical, Major or
 unfixed Minor. A Major fix always gets a fresh cold dual rereview. A Minor fix
 gets one too, unless it is as local and behaviour-neutral as a Nit; when unsure,
-rereview. A Nit-only correction still counts as a correction pass. The
+rereview. A correction that touches a path the cold reviewers did not review is
+not Nit-only. A Nit-only correction still counts as a correction pass. The
 orchestrator still inspects its diff itself, runs the full checks on the final
 head (§7), and writes `review-standards.md`, `review-spec.md`,
 `review-ponytail.md`, optional `review-risk.md`, `intent-checklist.json` and
 `summary.md` for the final head's exact identity. Only `review-opus.md` and
 `review-neon.md` stay at the reviewed head, which `summary.md` names (§8).
-Merging `main` in afterwards also needs no new round, unless resolving a
-conflict in the candidate's own changes takes new logic.
-(Bryan, 2026-12-17: round 6 of durable-pi-workspace #699 at `eb8f7338` was
-clean apart from five Nits; their fixes plus a `main` merge failed the verifier
-only because the cold reports named the reviewed head.)
+Merging `main` in afterwards also needs no new round. A merge that resolves
+conflicts or edits anything beyond what Git merges cleanly is listed like a
+commit, and if its resolution is more than a Nit, it gets a rereview.
+(Bryan, 2026-12-17.)
 
 At counter `5`, freeze the resulting candidate and run one complete fresh cold
 dual rereview; no further correction is available, and any remaining validated
@@ -538,8 +539,8 @@ cold_review_head: {reviewed head_sha}  # only after a Nit-only correction (§6)
 
 `cold_review_head` is the full SHA the cold reports were written for, set only
 when it differs from `candidate`. `## Nit-only corrections` then names, by SHA,
-every commit on the candidate after it except merges and what they brought in,
-each with the Nit it fixes.
+every commit on the candidate after it, each with the Nit it fixes. Merges that
+Git made cleanly, and the `main` commits they brought in, are left out.
 
 Read acceptance results from `intent-checklist.json`. Read finding counts from
 the current consolidated artifacts and `consolidated-audit.md`. Ship Readiness
