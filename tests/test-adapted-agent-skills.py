@@ -863,6 +863,9 @@ class ReviewContractTest(_MatchMixin, unittest.TestCase):
         self.assertNotIn("ponytail:ponytail-review", self.body + self.code_review)
 
     def test_correction_bound_is_five_passes(self) -> None:
+        handoff = (
+            REPO_ROOT / "dot-agents/skills/coding-agent-handoff-supervision/SKILL.md"
+        ).read_text(encoding="utf-8").lower()
         for token in (
             "up to five correction passes",
             "never a sixth correction",
@@ -870,8 +873,18 @@ class ReviewContractTest(_MatchMixin, unittest.TestCase):
             with self.subTest(token=token):
                 self.assertIn(token, self.body.lower())
                 self.assertIn(token, self.issue_work.lower())
+        for retired in (
+            "one-plus-one",
+            "one normal correction",
+            "conditional second correction",
+            "one normal plus one conditional",
+            "never a third correction",
+        ):
+            with self.subTest(retired=retired):
+                self.assertNotIn(retired, self.body.lower())
+                self.assertNotIn(retired, self.issue_work.lower())
+                self.assertNotIn(retired, handoff)
         self.assertNotIn("final_review_only", self.body)
-        self.assertNotIn("sixth correction pass", self.body)
 
     def test_exact_candidate_and_untracked_guard_remain(self) -> None:
         for token in (

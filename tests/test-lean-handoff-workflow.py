@@ -92,6 +92,14 @@ class LeanIssueWorkContractTests(unittest.TestCase):
         self.assertIn("five-pass bound", self.review)
         self.assertIn("up to five correction passes", self.review)
         self.assertIn("never a sixth correction", self.review)
+        for retired in (
+            "one-plus-one",
+            "one normal plus one conditional",
+            "never a third correction",
+        ):
+            with self.subTest(retired=retired):
+                self.assertNotIn(retired, self.review.lower())
+                self.assertNotIn(retired, self.issue_work.lower())
         self.assertNotIn("final_review_only", self.review)
 
     def test_one_correction_counter_spans_implementation_and_review(self) -> None:

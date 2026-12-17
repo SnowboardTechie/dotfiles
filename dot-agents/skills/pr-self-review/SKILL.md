@@ -425,12 +425,14 @@ must not reset it. Standalone modes initialize it to `0`.
 
 ### Correction passes (1 through 5)
 
-A correction pass is available while the counter is below `5` and every
-remaining blocker is a bounded implementation defect that preserves goal, scope,
-architecture, public contract, and security model. Batch every validated
-in-scope blocker into one self-contained correction, increment the counter by
-`1` before submitting accepted input, and preserve the increment if the turn
-fails after submission. On a delegated implementation route, return it to the
+While the counter is below `5`, batch every validated in-scope blocker into one
+self-contained correction, increment the counter by `1` before submitting
+accepted input, and preserve the increment if the turn fails after submission.
+Passes `2` through `5` are for bounded implementation defects that preserve
+goal, scope, architecture, public contract, and security model — do not spend
+passes on a plan defect, open architecture, scope expansion, unavailable proof,
+repeated systemic failure, or a new product decision (stop and report those
+instead). On a delegated implementation route, return each correction to the
 original background agent:
 
 - visible Pi/Claude uses the existing `background-agent-identity.json` with the
@@ -440,20 +442,15 @@ original background agent:
 - a native orchestrator correction follows normal harness editing only when that orchestrator
   remains the authorized editor.
 
-Do not spend correction passes on a plan defect, open architecture, scope
-expansion, unavailable proof, repeated systemic failure, or a new product
-decision. Stop and report those instead.
-
 The correcting background agent does not publish. The orchestrator inspects the real diff, runs
 affected targeted checks, commits only accepted paths when authorized, freezes
 the new candidate, and runs one complete fresh cold dual rereview: fresh `opus`
 and `neon` sessions, fresh review worktrees, and a fresh per-head state
 directory for the new head.
 
-At counter `5`, no further correction is available. After the fifth correction,
-freeze the resulting candidate and run one complete fresh cold dual rereview.
-Apply no further correction. Any validated blocker sets the result to
-`Correction bound reached — do not merge.`
+At counter `5`, freeze the resulting candidate and run one complete fresh cold
+dual rereview; no further correction is available, and any remaining validated
+blocker sets the result to `Correction bound reached — do not merge.`
 
 Provider capacity is an independent hard limit. Before every background agent correction,
 the orchestrator must verify capacity and confirm no other turn is in flight in

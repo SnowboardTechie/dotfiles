@@ -495,7 +495,7 @@ batch), follow this shape:
   When an existing rule settles the choice (an invariant from an earlier merged
   change, for example), write `decision-N.md`: the choice, the rule behind it, the
   added assertion or mutant, and the reruns. Send it to the same background agent. It
-  doesn't spend the issue's correction. Ask Bryan only when no existing authority
+  doesn't spend a correction pass. Ask Bryan only when no existing authority
   settles it.
 - **Never file issues from review findings without Bryan's approval.** A finding
   that the issue's acceptance criteria cover is fixed in that workstream before merge;
@@ -529,9 +529,9 @@ batch), follow this shape:
   tests whole, report rather than work around a behavioural clash, one authorized
   `git commit --no-edit`). Send it to a fresh background agent identity
   (`integration-background-agent-identity.json`). The orchestrator doesn't hand-resolve code
-  conflicts, and the turn doesn't spend the issue's correction.
-- **Final-review findings mid-batch.** Bundle the in-scope blockers into the one
-  correction right away and dispatch it. Post the items that are Bryan's call
+  conflicts, and the turn doesn't spend a correction pass.
+- **Final-review findings mid-batch.** Bundle the in-scope blockers into the next
+  correction pass right away and dispatch it. Post the items that are Bryan's call
   (scope or semantics the authority left open) on the issue, each with a
   recommendation, and keep going. Don't hold the workstream waiting for him. If the
   candidate changes text he must approve (laws, contracts), park the correction

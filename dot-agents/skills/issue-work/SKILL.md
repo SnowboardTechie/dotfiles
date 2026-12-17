@@ -476,12 +476,13 @@ The review writes `review-opus.md`, `review-neon.md`, consolidated
 `review-ponytail.md`, `intent-checklist.json`, and `summary.md` for one exact
 candidate.
 
-There are up to five correction passes in total across Phases 3 and 4. While
-`correction_passes_consumed` is below `5`, batch all validated blockers into a
-bundled correction for the original background agent, increment the counter by
-`1`, and run one complete fresh cold dual rereview. At `5`, no correction
-remains. There is never a sixth correction. Unresolved blockers stop
-publication.
+There are up to five correction passes in total across Phases 3 and 4, governed
+by `pr-self-review` §6. While `correction_passes_consumed` is below `5`, batch
+validated in-scope blockers into a bundled correction for the original
+background agent, increment the counter by `1`, and run one complete fresh cold
+dual rereview (passes 2–5 are for bounded implementation defects, not plan or
+architecture churn). At `5`, no correction remains.
+There is never a sixth correction. Unresolved blockers stop publication.
 
 For security, persistence, migration, protocol, concurrency,
 public-contract, or deployment changes, add one targeted Risk reviewer after the
@@ -779,7 +780,7 @@ weaker review, or fabricated completion claim.
 - [ ] Orchestrator inspected actual bytes and ran targeted checks
 - [ ] Repository planning closeout completed
 - [ ] Two fresh cold blind reviewers (Claude Opus 5.5, Gemini 4 Neon) reviewed each candidate, and the orchestrator verified their leads and swept AC
-- [ ] Corrections stayed within one normal plus one conditional pass
+- [ ] Corrections stayed within the five-pass bound
 - [ ] Targeted Risk deepening ran only when required
 - [ ] Full verification ran once on the stable candidate
 - [ ] Review artifacts match exact candidate identity: `check_self_review.py` exited 0 before `ship` and again after the final review
