@@ -358,10 +358,8 @@ class CheckSelfReviewTests(unittest.TestCase):
         if nits is not None:
             summary += f"\n## Nit-only corrections\n\n{nits}"
         (self.state / "summary.md").write_text(summary)
-        current, self.identity = self.identity, reviewed
         for reviewer in COLD_MODELS:
-            self.write_cold_report(reviewer)
-        self.identity = current
+            self.cold_at(reviewed, reviewer)
 
     def cold_at(self, reviewed: dict, reviewer: str, **kwargs) -> None:
         """Rewrite one cold report for the reviewed head."""
@@ -412,18 +410,14 @@ class CheckSelfReviewTests(unittest.TestCase):
     def test_cold_report_head_differs_from_cold_review_head_fails(self) -> None:
         reviewed, nit = self.nit_correction()
         self.write_nit_review(reviewed, f"- {nit}\n")
-        current, self.identity = self.identity, reviewed
-        self.write_cold_report("opus", overrides={"head_sha": nit})
-        self.identity = current
+        self.cold_at(reviewed, "opus", overrides={"head_sha": nit})
         self.assert_fails("review-opus.md head_sha")
 
     def test_cold_report_wrong_diff_for_its_own_base_fails(self) -> None:
         reviewed, nit = self.nit_correction()
         self.write_nit_review(reviewed, f"- {nit}\n")
-        current, self.identity = self.identity, reviewed
         # The hash of the current candidate, not of the reviewed one.
-        self.write_cold_report("neon", overrides={"diff_sha256": current["diff_sha256"]})
-        self.identity = current
+        self.cold_at(reviewed, "neon", overrides={"diff_sha256": self.identity["diff_sha256"]})
         self.assert_fails("review-neon.md diff_sha256")
 
     def test_consolidated_artifacts_at_the_old_head_fail(self) -> None:
@@ -501,7 +495,20 @@ class CheckSelfReviewTests(unittest.TestCase):
         reviewed, nit = self.nit_correction()
         self.write_nit_review(reviewed, f"- {nit}\n")
         self.cold_at(reviewed, "neon", reviewed_paths=[])
-        self.assert_fails("review-neon.md reviewed_paths is missing changed paths: a.txt")
+        report = self.assert_fails("review-neon.md reviewed_paths is missing changed paths: a.txt")
+        self.assertFalse(any("never reviewed" in p for p in report["problems"]), report["problems"])
+
+    def test_reviewed_paths_naming_a_path_outside_the_reviewed_diff_fails(self) -> None:
+        reviewed, nit = self.nit_correction()
+        (self.repo / "b.txt").write_text("new\n")
+        self.commit("Adds b.txt")
+        added = self.git("rev-parse", "HEAD")
+        self.identity = self.recompute()
+        self.write_nit_review(reviewed, f"- {nit}\n- {added}\n")
+        for reviewer in COLD_MODELS:
+            self.cold_at(reviewed, reviewer, reviewed_paths=["a.txt", "b.txt"])
+        self.assert_fails("review-opus.md never reviewed paths changed after cold_review_head: b.txt")
+        self.assert_fails("review-neon.md never reviewed paths changed after cold_review_head: b.txt")
 
     def test_branch_mismatch_on_the_earlier_head_fails(self) -> None:
         reviewed, nit = self.nit_correction()

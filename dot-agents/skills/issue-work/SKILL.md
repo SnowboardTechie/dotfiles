@@ -480,7 +480,7 @@ There are up to five correction passes in total across Phases 3 and 4, governed
 by `pr-self-review` §6. While `correction_passes_consumed` is below `5`, batch
 validated in-scope blockers into a bundled correction for the original
 background agent, increment the counter by `1`, and run one complete fresh cold
-dual rereview (passes 2–5 are for bounded implementation defects, not plan or
+dual rereview unless the correction is Nit-only (`pr-self-review` §6) (passes 2–5 are for bounded implementation defects, not plan or
 architecture churn). At `5`, no correction remains.
 There is never a sixth correction. Unresolved blockers stop publication.
 
@@ -491,7 +491,8 @@ dual review has stabilized the candidate. It reviews only that boundary.
 During corrections run targeted checks. Run full repository verification once
 after the final candidate is stable: one full test run per PR, on the reviewed final head,
 before merge. The final review reads the background agent's targeted results, not a full test run. A candidate change invalidates current
-review artifacts; replace them during the required fresh dual rereview.
+review artifacts; replace them during the required fresh dual rereview, or, after
+a Nit-only correction, the consolidated ones only.
 
 Complete when current artifacts, acceptance criteria, and final verification all
 match one exact candidate with ready Ship Readiness, the final-head artifacts are

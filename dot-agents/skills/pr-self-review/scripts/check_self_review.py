@@ -18,8 +18,8 @@ When `summary.md` sets `cold_review_head` to an earlier head (a Nit-only
 correction, `SKILL.md` §6), the cold reports are checked against it instead:
 it is a full SHA, a candidate commit and an ancestor of HEAD; each report's
 `base_sha` is an ancestor of the current base, and its identity and
-`reviewed_paths` are recomputed from `base_sha...cold_review_head`; its
-`reviewed_paths` also cover every path the current candidate changes. Every
+`reviewed_paths` are recomputed from `base_sha...cold_review_head`; that
+reviewed diff also covers every path the current candidate changes. Every
 candidate commit after it, and every merge other than a clean two-parent one,
 is named under `## Nit-only corrections`.
 
@@ -263,10 +263,6 @@ def earlier_cold_report_problems(worktree: Path, name: str, text: str, fm: dict[
                                  cold_head: str, cold_head_valid: bool, expected_paths: list[str]) -> list[str]:
     """Check a cold report written for the earlier reviewed head `cold_head`, against its own recorded base."""
     problems = []
-    covered = set(frontmatter_list(text, "reviewed_paths"))
-    unseen = [p for p in expected_paths if p not in covered]
-    if unseen:
-        problems.append(f"{name} never reviewed paths changed after cold_review_head: {', '.join(unseen)}.")
     if fm.get("head_sha") != cold_head:
         problems.append(f"{name} head_sha is {fm.get('head_sha')!r}, but summary.md cold_review_head is {cold_head!r}.")
     if fm.get("expected_head_branch") != identity["expected_head_branch"]:
@@ -295,6 +291,11 @@ def earlier_cold_report_problems(worktree: Path, name: str, text: str, fm: dict[
             problems.append(
                 f"{name} {key} is {fm.get(key)!r}, but {report_base}...{cold_head} gives {earlier[key]!r}."
             )
+    reviewed_diff = set(earlier_paths)
+    unseen = [p for p in expected_paths if p not in reviewed_diff]
+    if unseen:
+        problems.append(f"{name} never reviewed paths changed after cold_review_head: {', '.join(unseen)}.")
+    covered = set(frontmatter_list(text, "reviewed_paths"))
     missing = [p for p in earlier_paths if p not in covered]
     if missing:
         problems.append(f"{name} reviewed_paths is missing changed paths: {', '.join(missing)}.")
