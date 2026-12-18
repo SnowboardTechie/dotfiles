@@ -463,13 +463,13 @@ directory for the new head.
 
 A Nit-only correction skips that rereview. It is one whose every change fixes a
 Nit in the review contract's meaning (optional wording, naming, or local
-simplification), made after a final dual round that found no Critical, Major or
-unfixed Minor. A Major fix always gets a fresh cold dual rereview. A Minor fix
-gets one too, unless it is as local and behaviour-neutral as a Nit; when unsure,
-rereview. A correction that touches a path the cold reviewers did not review is
-not Nit-only. A Nit-only correction still counts as a correction pass. The
-orchestrator still inspects its diff itself, runs the full checks on the final
-head (§7), and writes `review-standards.md`, `review-spec.md`,
+simplification), or a Minor as local and behaviour-neutral as a Nit, made after
+a final dual round that found no Critical or Major finding and no Minor this
+correction leaves unfixed. A Major fix always gets a fresh cold dual rereview;
+when unsure, rereview. A correction that touches a path the cold reviewers did
+not review is not Nit-only. A Nit-only correction still counts as a correction
+pass. The orchestrator still inspects its diff itself, runs the full checks on
+the final head (§7), and writes `review-standards.md`, `review-spec.md`,
 `review-ponytail.md`, optional `review-risk.md`, `intent-checklist.json` and
 `summary.md` for the final head's exact identity. Only `review-opus.md` and
 `review-neon.md` stay at the reviewed head, which `summary.md` names (§8).
@@ -523,7 +523,7 @@ dimensions: [standards, spec, risk?]
 quality_gates: [ponytail]
 review_invocations: {N}
 correction_passes: {0..5}
-cold_review_head: {reviewed head_sha}  # only after a Nit-only correction (§6)
+cold_review_head: {reviewed head_sha}
 ---
 
 ## Headline

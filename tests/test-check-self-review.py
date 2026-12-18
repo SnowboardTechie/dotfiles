@@ -579,6 +579,30 @@ class CheckSelfReviewTests(unittest.TestCase):
         code, report = self.run_verifier()
         self.assertEqual(code, 0, report)
 
+    def test_dotfile_edit_does_not_hide_behind_a_reviewed_plain_name(self) -> None:
+        # The reviewed diff edits `env`; a later listed commit edits `.env`, which must not normalize to `env`.
+        (self.repo / "env").write_text("reviewed\n")
+        self.commit("Add env")
+        reviewed = self.recompute()
+        (self.repo / ".env").write_text("SMUGGLED=1\n")
+        self.commit("Nit that edits .env")
+        later = self.git("rev-parse", "HEAD")
+        self.identity = self.recompute()
+        self.write_review(reviewed_paths=["a.txt", "env", ".env"])
+        summary = (self.state / "summary.md").read_text()
+        summary = summary.replace("review_context:", f"cold_review_head: {reviewed['head_sha']}\nreview_context:", 1)
+        (self.state / "summary.md").write_text(summary + f"\n## Nit-only corrections\n\n- {later}\n")
+        for reviewer in COLD_MODELS:
+            self.cold_at(reviewed, reviewer, reviewed_paths=["a.txt", "env"])
+        report = self.assert_fails("review-opus.md never reviewed paths changed after cold_review_head: .env")
+        self.assertTrue(any("review-neon.md never reviewed" in p and ".env" in p for p in report["problems"]),
+                        report["problems"])
+
+    def test_dot_slash_reviewed_paths_still_match(self) -> None:
+        self.write_review(reviewed_paths=["./a.txt"])
+        code, report = self.run_verifier()
+        self.assertEqual(code, 0, report)
+
     def test_unswept_criterion_fails(self) -> None:
         self.write_review(verdict="unswept")
         self.assert_fails("AC-1")

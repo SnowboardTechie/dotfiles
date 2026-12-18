@@ -15,14 +15,14 @@ line in the final section (outside code fences, as `rex_wait.sh` reads it). A
 missing or malformed agent config is a problem, never a built-in fallback.
 
 When `summary.md` sets `cold_review_head` to an earlier head (a Nit-only
-correction, `SKILL.md` §6), the cold reports are checked against it instead:
-it is a full SHA, a candidate commit and an ancestor of HEAD; each report's
-`base_sha` is an ancestor of the current base, and its identity and
-`reviewed_paths` are recomputed from `base_sha...cold_review_head`; that
-reviewed diff also covers every path the current candidate changes, both
-compared without rename detection. Every
-candidate commit after it, and every merge other than a clean two-parent one,
-is named under `## Nit-only corrections`.
+correction, `SKILL.md` §6), the cold reports are checked against it instead.
+It must be a full SHA, a candidate commit and an ancestor of HEAD. Each
+report's `base_sha` must be an ancestor of the current base, its identity and
+`reviewed_paths` are recomputed from `base_sha...cold_review_head`, and every
+path the current candidate changes must appear in that reviewed diff (both
+listed without rename detection). Every candidate commit after it, and every
+merge other than a clean two-parent one, is named under
+`## Nit-only corrections`.
 
 Prints one JSON object: `ok`, the recomputed `identity`, the `readiness` line,
 and `problems` (one plain sentence per failed condition). Exits 0 only when
@@ -131,7 +131,7 @@ def changed_paths(worktree: Path, base_sha: str, head_sha: str, *, renames: bool
     """
     detection = ("-M", "-C", "--find-copies-harder") if renames else ("--no-renames",)
     raw = git(worktree, "diff", "--name-only", "-z", *detection, f"{base_sha}...{head_sha}", "--")
-    return sorted({p.lstrip("./") for p in raw.decode("utf-8", "replace").split("\0") if p})
+    return sorted({p.removeprefix("./") for p in raw.decode("utf-8", "replace").split("\0") if p})
 
 
 def section_text(text: str, title: str) -> str | None:
@@ -187,13 +187,13 @@ def frontmatter_list(text: str, key: str) -> list[str]:
             if sep and k.strip() == key:
                 val = v.strip()
                 if val:
-                    return [p.strip("'\"").lstrip("./") for p in listed(val) if p.strip("'\"")]
+                    return [p.strip("'\"").removeprefix("./") for p in listed(val) if p.strip("'\"")]
                 in_key = True
             continue
         if in_key:
             stripped = line.strip()
             if stripped.startswith("-"):
-                item = stripped[1:].strip().strip("'\"").lstrip("./")
+                item = stripped[1:].strip().strip("'\"").removeprefix("./")
                 if item:
                     items.append(item)
     return items
