@@ -69,9 +69,12 @@ review is mandatory before publication:
   `references/review-contract.md` against immutable base/head SHAs:
   Standards and Spec, conditional Risk, then mandatory Ponytail in one review
   context; use an independent background agent when the active orchestrator authored the code;
-- require every artifact to identify the same base SHA, head SHA, merge-base SHA,
-  diff hash, expected branch, and clean worktree;
-- invalidate the review after any candidate change and rerun the complete review.
+- require every artifact (the cold reports may stay at `summary.md`'s
+  `cold_review_head` after a Nit-only correction, `pr-self-review` §6) to
+  identify the same base SHA, head SHA, merge-base SHA, diff hash, expected
+  branch, and clean worktree;
+- invalidate the review after any candidate change and rerun the complete
+  review, except after a Nit-only correction (`pr-self-review` §6).
 
 When dispatching that background agent, hand it the spec as acceptance criteria stated as
 outcomes, one line each (`the release gate blocks at high`, `the job graph is

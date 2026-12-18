@@ -349,9 +349,11 @@ class CheckSelfReviewTests(unittest.TestCase):
         self.identity = self.recompute()
         return reviewed, nit
 
-    def write_nit_review(self, reviewed: dict, nits: str | None, *, cold_review_head: str | None = None) -> None:
+    def write_nit_review(self, reviewed: dict, nits: str | None, *, cold_review_head: str | None = None,
+                         reviewed_paths: list[str] | None = None,
+                         cold_reviewed_paths: list[str] | None = None) -> None:
         """Current consolidated artifacts; cold reports kept from the reviewed head."""
-        self.write_review()
+        self.write_review(reviewed_paths=reviewed_paths)
         head = reviewed["head_sha"] if cold_review_head is None else cold_review_head
         summary = (self.state / "summary.md").read_text()
         summary = summary.replace("review_context:", f"cold_review_head: {head}\nreview_context:", 1)
@@ -359,7 +361,7 @@ class CheckSelfReviewTests(unittest.TestCase):
             summary += f"\n## Nit-only corrections\n\n{nits}"
         (self.state / "summary.md").write_text(summary)
         for reviewer in COLD_MODELS:
-            self.cold_at(reviewed, reviewer)
+            self.cold_at(reviewed, reviewer, reviewed_paths=cold_reviewed_paths)
 
     def cold_at(self, reviewed: dict, reviewer: str, **kwargs) -> None:
         """Rewrite one cold report for the reviewed head."""
@@ -504,9 +506,7 @@ class CheckSelfReviewTests(unittest.TestCase):
         self.commit("Adds b.txt")
         added = self.git("rev-parse", "HEAD")
         self.identity = self.recompute()
-        self.write_nit_review(reviewed, f"- {nit}\n- {added}\n")
-        for reviewer in COLD_MODELS:
-            self.cold_at(reviewed, reviewer, reviewed_paths=["a.txt", "b.txt"])
+        self.write_nit_review(reviewed, f"- {nit}\n- {added}\n", cold_reviewed_paths=["a.txt", "b.txt"])
         self.assert_fails("review-opus.md never reviewed paths changed after cold_review_head: b.txt")
         self.assert_fails("review-neon.md never reviewed paths changed after cold_review_head: b.txt")
 
@@ -544,9 +544,7 @@ class CheckSelfReviewTests(unittest.TestCase):
         self.commit("Rename old.txt over new.txt")
         moved = self.git("rev-parse", "HEAD")
         self.identity = self.recompute()
-        self.write_nit_review(reviewed, f"- {moved}\n")
-        for reviewer in COLD_MODELS:
-            self.cold_at(reviewed, reviewer, reviewed_paths=["a.txt", "new.txt"])
+        self.write_nit_review(reviewed, f"- {moved}\n", cold_reviewed_paths=["a.txt", "new.txt"])
         self.assert_fails("review-opus.md never reviewed paths changed after cold_review_head: old.txt")
 
     def test_nit_edit_that_breaks_a_reviewed_rename_passes(self) -> None:
@@ -570,12 +568,8 @@ class CheckSelfReviewTests(unittest.TestCase):
         self.identity = self.recompute()
         self.assertIn("big.txt", self.git("diff", "--name-only", "-M", "-C", "--find-copies-harder",
                                           f"{self.identity['base_sha']}...HEAD").split())
-        self.write_review(reviewed_paths=["a.txt", "big.txt", "moved.txt"])
-        summary = (self.state / "summary.md").read_text()
-        summary = summary.replace("review_context:", f"cold_review_head: {reviewed['head_sha']}\nreview_context:", 1)
-        (self.state / "summary.md").write_text(summary + f"\n## Nit-only corrections\n\n- {nit}\n")
-        for reviewer in COLD_MODELS:
-            self.cold_at(reviewed, reviewer, reviewed_paths=reviewed_paths)
+        self.write_nit_review(reviewed, f"- {nit}\n", reviewed_paths=["a.txt", "big.txt", "moved.txt"],
+                              cold_reviewed_paths=reviewed_paths)
         code, report = self.run_verifier()
         self.assertEqual(code, 0, report)
 
@@ -588,12 +582,8 @@ class CheckSelfReviewTests(unittest.TestCase):
         self.commit("Nit that edits .env")
         later = self.git("rev-parse", "HEAD")
         self.identity = self.recompute()
-        self.write_review(reviewed_paths=["a.txt", "env", ".env"])
-        summary = (self.state / "summary.md").read_text()
-        summary = summary.replace("review_context:", f"cold_review_head: {reviewed['head_sha']}\nreview_context:", 1)
-        (self.state / "summary.md").write_text(summary + f"\n## Nit-only corrections\n\n- {later}\n")
-        for reviewer in COLD_MODELS:
-            self.cold_at(reviewed, reviewer, reviewed_paths=["a.txt", "env"])
+        self.write_nit_review(reviewed, f"- {later}\n", reviewed_paths=["a.txt", "env", ".env"],
+                              cold_reviewed_paths=["a.txt", "env"])
         report = self.assert_fails("review-opus.md never reviewed paths changed after cold_review_head: .env")
         self.assertTrue(any("review-neon.md never reviewed" in p and ".env" in p for p in report["problems"]),
                         report["problems"])
