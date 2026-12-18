@@ -2,16 +2,38 @@
   "version": 1,
   "checkout": "~/.local/share/pi-durable/supervisor-checkout",
   "workspaces": [
-    "sampler"
+    "sampler",
+    "planning",
+    "sgg",
+    "second-brain"
   ],
   "networks": {
     "pi-durable-planning": {
       "gateway": "192.168.129.1"
+    },
+    "pi-durable-planning-sandbox": {
+      "gateway": "192.168.130.1"
+    },
+    "pi-durable-sgg-service": {
+      "gateway": "192.168.131.1"
+    },
+    "pi-durable-sgg-sandbox": {
+      "gateway": "192.168.132.1"
+    },
+    "pi-durable-second-brain-service": {
+      "gateway": "192.168.133.1"
+    },
+    "pi-durable-second-brain-sandbox": {
+      "gateway": "192.168.134.1"
     }
   },
   "mount_allowlist": [
     {
       "path": "~/.config/pi-durable/sampler-vm",
+      "match": "exact"
+    },
+    {
+      "path": "~/.config/pi-durable/planning-vm",
       "match": "exact"
     },
     {
@@ -31,18 +53,32 @@
       "match": "exact"
     },
     {
-      "path": "~/.pi/agent/sessions",
+      "path": "~/.config/pi-durable/sgg-vm",
       "match": "exact"
     },
     {
-      "path": "~/.local/state/pi-bots",
-      "match": "subtree"
+      "path": "~/.local/state/pi-durable/sgg-host",
+      "match": "exact"
+    },
+    {
+      "path": "~/.local/state/pi-durable/supervisor/exports/sgg",
+      "match": "exact"
+    },
+    {
+      "path": "~/.config/pi-durable/second-brain-vm",
+      "match": "exact"
+    },
+    {
+      "path": "~/Library/Mobile Documents/iCloud~com~rungap~RunGap/Documents/Export",
+      "match": "exact"
     }
   ],
   "git": [
     "git",
     "-c",
-    "gpg.program=/run/current-system/sw/bin/pi-durable-verify-commit-signature"
+    "gpg.program=/run/current-system/sw/bin/pi-durable-verify-commit-signature",
+    "-c",
+    "gpg.ssh.allowedSignersFile=/Users/bryan/.config/pi-durable/follower-allowed-signers"
   ],
   "auto_deploy": {
     "enabled": true,

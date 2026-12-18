@@ -8,6 +8,14 @@
     {
       "host": "192.168.129.1",
       "port": 8892
+    },
+    {
+      "host": "192.168.131.1",
+      "port": 8892
+    },
+    {
+      "host": "192.168.133.1",
+      "port": 8892
     }
   ],
   "routes": {
@@ -17,12 +25,24 @@
         "sgg": {
           "file": "~/.secrets/pi-durable/sgg.env",
           "name": "TYPESAFE_API_KEY"
+        },
+        "planning": {
+          "file": "~/.secrets/pi-durable/planning/jev.env",
+          "name": "TYPESAFE_API_KEY"
         }
       }
     },
     "opencode-go": {
       "keys": {
         "planning": {
+          "file": "~/.secrets/pi-durable/opencode-go.env",
+          "name": "OPENCODE_API_KEY"
+        },
+        "second-brain": {
+          "file": "~/.secrets/pi-durable/opencode-go.env",
+          "name": "OPENCODE_API_KEY"
+        },
+        "sampler": {
           "file": "~/.secrets/pi-durable/opencode-go.env",
           "name": "OPENCODE_API_KEY"
         }
