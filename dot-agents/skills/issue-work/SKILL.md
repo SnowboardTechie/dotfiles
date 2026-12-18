@@ -781,7 +781,7 @@ weaker review, or fabricated completion claim.
 - [ ] Background agent identity remained complete and unchanged
 - [ ] Orchestrator inspected actual bytes and ran targeted checks
 - [ ] Repository planning closeout completed
-- [ ] Two fresh cold blind reviewers (Claude Opus 5.5, Gemini 4 Neon) reviewed each candidate, and the orchestrator verified their leads and swept AC
+- [ ] Two fresh cold blind reviewers (Claude Opus 5.5, Gemini 4 Neon) reviewed each candidate (or the cold-reviewed head before a Nit-only correction, `pr-self-review` §6), and the orchestrator verified their leads and swept AC
 - [ ] Corrections stayed within the five-pass bound
 - [ ] Targeted Risk deepening ran only when required
 - [ ] Full verification ran once on the stable candidate

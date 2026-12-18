@@ -19,7 +19,8 @@ correction, `SKILL.md` §6), the cold reports are checked against it instead:
 it is a full SHA, a candidate commit and an ancestor of HEAD; each report's
 `base_sha` is an ancestor of the current base, and its identity and
 `reviewed_paths` are recomputed from `base_sha...cold_review_head`; that
-reviewed diff also covers every path the current candidate changes. Every
+reviewed diff also covers every path the current candidate changes, both
+compared without rename detection. Every
 candidate commit after it, and every merge other than a clean two-parent one,
 is named under `## Nit-only corrections`.
 
@@ -123,9 +124,13 @@ def is_ancestor(worktree: Path, ancestor: str, head: str) -> bool:
                           capture_output=True).returncode == 0
 
 
-def changed_paths(worktree: Path, base_sha: str, head_sha: str) -> list[str]:
-    """Paths touched in `{base_sha}...{head_sha}` via NUL-delimited name-only diff."""
-    raw = git(worktree, "diff", "--name-only", "-z", "-M", "-C", "--find-copies-harder", f"{base_sha}...{head_sha}", "--")
+def changed_paths(worktree: Path, base_sha: str, head_sha: str, *, renames: bool = True) -> list[str]:
+    """Paths touched in `{base_sha}...{head_sha}` via NUL-delimited name-only diff.
+
+    With `renames=False`, both sides of every rename or copy are listed, so no deletion hides behind one.
+    """
+    detection = ("-M", "-C", "--find-copies-harder") if renames else ("--no-renames",)
+    raw = git(worktree, "diff", "--name-only", "-z", *detection, f"{base_sha}...{head_sha}", "--")
     return sorted({p.lstrip("./") for p in raw.decode("utf-8", "replace").split("\0") if p})
 
 
@@ -260,7 +265,7 @@ def clean_merge(worktree: Path, merge: str) -> bool:
 
 
 def earlier_cold_report_problems(worktree: Path, name: str, text: str, fm: dict[str, str], identity: dict,
-                                 cold_head: str, cold_head_valid: bool, expected_paths: list[str]) -> list[str]:
+                                 cold_head: str, cold_head_valid: bool, current_literal_paths: list[str]) -> list[str]:
     """Check a cold report written for the earlier reviewed head `cold_head`, against its own recorded base."""
     problems = []
     if fm.get("head_sha") != cold_head:
@@ -284,6 +289,7 @@ def earlier_cold_report_problems(worktree: Path, name: str, text: str, fm: dict[
     try:
         earlier = diff_identity(worktree, report_base, cold_head)
         earlier_paths = changed_paths(worktree, report_base, cold_head)
+        earlier_literal_paths = set(changed_paths(worktree, report_base, cold_head, renames=False))
     except (RuntimeError, OSError) as error:
         return [*problems, f"Could not recompute {name}'s reviewed candidate {report_base}...{cold_head}: {error}."]
     for key in ("merge_base_sha", "diff_sha256"):
@@ -291,8 +297,8 @@ def earlier_cold_report_problems(worktree: Path, name: str, text: str, fm: dict[
             problems.append(
                 f"{name} {key} is {fm.get(key)!r}, but {report_base}...{cold_head} gives {earlier[key]!r}."
             )
-    reviewed_diff = set(earlier_paths)
-    unseen = [p for p in expected_paths if p not in reviewed_diff]
+    # Without rename detection on both sides, so a rename can neither hide a deletion nor invent a path.
+    unseen = [p for p in current_literal_paths if p not in earlier_literal_paths]
     if unseen:
         problems.append(f"{name} never reviewed paths changed after cold_review_head: {', '.join(unseen)}.")
     covered = set(frontmatter_list(text, "reviewed_paths"))
@@ -374,6 +380,12 @@ def check(state_dir: Path, worktree: Path, base: str) -> dict:
             expected_paths = changed_paths(worktree, identity["base_sha"], identity["head_sha"])
         except (RuntimeError, OSError) as error:
             problems.append(f"Could not list changed paths for {worktree}: {error}.")
+    literal_paths: list[str] = []
+    if identity is not None and cold_head != identity["head_sha"]:
+        try:
+            literal_paths = changed_paths(worktree, identity["base_sha"], identity["head_sha"], renames=False)
+        except (RuntimeError, OSError) as error:
+            problems.append(f"Could not list changed paths for {worktree}: {error}.")
 
     try:
         cold = cold_reviewers()
@@ -396,7 +408,7 @@ def check(state_dir: Path, worktree: Path, base: str) -> dict:
             continue
         if name in cold and cold_head != (identity or {}).get("head_sha"):
             problems.extend(earlier_cold_report_problems(worktree, name, art_text, art_fm, identity, cold_head,
-                                                         cold_head_valid, expected_paths))
+                                                         cold_head_valid, literal_paths))
         else:
             if identity is not None:
                 for key in ARTIFACT_KEYS:

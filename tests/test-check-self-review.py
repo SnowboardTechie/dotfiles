@@ -529,6 +529,56 @@ class CheckSelfReviewTests(unittest.TestCase):
         code, report = self.run_verifier()
         self.assertEqual(code, 0, report)
 
+    def test_rename_over_a_base_file_fails(self) -> None:
+        # Base holds old.txt; the reviewed head adds new.txt; a later commit renames old.txt over it.
+        self.git("switch", "-q", "main")
+        (self.repo / "old.txt").write_text("old content\nthat main owns\n")
+        self.commit("Main adds old.txt")
+        self.git("switch", "-q", "feature")
+        self.git("-c", "user.name=Review Test", "-c", "user.email=review@example.invalid",
+                 "-c", "commit.gpgsign=false", "merge", "-q", "--no-edit", "main")
+        (self.repo / "new.txt").write_text("brand new\n")
+        self.commit("Add new.txt")
+        reviewed = self.recompute()
+        self.git("mv", "-f", "old.txt", "new.txt")
+        self.commit("Rename old.txt over new.txt")
+        moved = self.git("rev-parse", "HEAD")
+        self.identity = self.recompute()
+        self.write_nit_review(reviewed, f"- {moved}\n")
+        for reviewer in COLD_MODELS:
+            self.cold_at(reviewed, reviewer, reviewed_paths=["a.txt", "new.txt"])
+        self.assert_fails("review-opus.md never reviewed paths changed after cold_review_head: old.txt")
+
+    def test_nit_edit_that_breaks_a_reviewed_rename_passes(self) -> None:
+        # Base holds big.txt; the reviewed head renames it to moved.txt; a Nit rewrite drops the similarity.
+        lines = "".join(f"line {n}\n" for n in range(20))
+        self.git("switch", "-q", "main")
+        (self.repo / "big.txt").write_text(lines)
+        self.commit("Main adds big.txt")
+        self.git("switch", "-q", "feature")
+        self.git("-c", "user.name=Review Test", "-c", "user.email=review@example.invalid",
+                 "-c", "commit.gpgsign=false", "merge", "-q", "--no-edit", "main")
+        self.git("mv", "big.txt", "moved.txt")
+        self.commit("Rename big.txt")
+        reviewed = self.recompute()
+        reviewed_paths = ["a.txt", "moved.txt"]
+        self.assertEqual(self.git("diff", "--name-only", "-M", "-C", "--find-copies-harder",
+                                  f"{reviewed['base_sha']}...{reviewed['head_sha']}").split(), reviewed_paths)
+        (self.repo / "moved.txt").write_text("".join(f"reworded {n}\n" for n in range(20)))
+        self.commit("Nit: reword moved.txt")
+        nit = self.git("rev-parse", "HEAD")
+        self.identity = self.recompute()
+        self.assertIn("big.txt", self.git("diff", "--name-only", "-M", "-C", "--find-copies-harder",
+                                          f"{self.identity['base_sha']}...HEAD").split())
+        self.write_review(reviewed_paths=["a.txt", "big.txt", "moved.txt"])
+        summary = (self.state / "summary.md").read_text()
+        summary = summary.replace("review_context:", f"cold_review_head: {reviewed['head_sha']}\nreview_context:", 1)
+        (self.state / "summary.md").write_text(summary + f"\n## Nit-only corrections\n\n- {nit}\n")
+        for reviewer in COLD_MODELS:
+            self.cold_at(reviewed, reviewer, reviewed_paths=reviewed_paths)
+        code, report = self.run_verifier()
+        self.assertEqual(code, 0, report)
+
     def test_unswept_criterion_fails(self) -> None:
         self.write_review(verdict="unswept")
         self.assert_fails("AC-1")

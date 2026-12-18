@@ -478,9 +478,10 @@ conflicts or edits anything beyond what Git merges cleanly is listed like a
 commit, and if its resolution is more than a Nit, it gets a rereview.
 (Bryan, 2026-12-17.)
 
-At counter `5`, freeze the resulting candidate and run one complete fresh cold
-dual rereview; no further correction is available, and any remaining validated
-blocker sets the result to `Correction bound reached — do not merge.`
+At counter `5`, unless the fifth pass was Nit-only, freeze the resulting
+candidate and run one complete fresh cold dual rereview; no further correction
+is available, and any remaining validated blocker sets the result to
+`Correction bound reached — do not merge.`
 
 Provider capacity is an independent hard limit. Before every background agent correction,
 the orchestrator must verify capacity and confirm no other turn is in flight in
@@ -597,7 +598,8 @@ merge.
       `claude-code/claude-opus-5-5` on Pi and `gemini-4-neon-high` on `agy`),
       via `scripts/dual_review_runner.py`
 - [ ] Neither reviewer saw orchestrator context, recipes, prior rounds, the other
-      reviewer, or a pre-review draft; each had its own clean worktree at `head_sha`
+      reviewer, or a pre-review draft; each had its own clean worktree at the head
+      it reviewed
 - [ ] No route failure was silently downgraded
 - [ ] Issue/worktree/repository identities verified
 - [ ] Named branch and clean tracked/untracked state verified
