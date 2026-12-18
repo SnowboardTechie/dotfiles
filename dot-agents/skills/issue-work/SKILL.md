@@ -480,8 +480,9 @@ There are up to five correction passes in total across Phases 3 and 4, governed
 by `pr-self-review` §6. While `correction_passes_consumed` is below `5`, batch
 validated in-scope blockers into a bundled correction for the original
 background agent, increment the counter by `1`, and run one complete fresh cold
-dual rereview unless the correction is Nit-only (`pr-self-review` §6) (passes 2–5 are for bounded implementation defects, not plan or
-architecture churn). At `5`, no correction remains.
+dual rereview unless the correction is Nit-only (`pr-self-review` §6). Passes
+2–5 are for bounded implementation defects, not plan or architecture churn. At
+`5`, no correction remains.
 There is never a sixth correction. Unresolved blockers stop publication.
 
 For security, persistence, migration, protocol, concurrency,
