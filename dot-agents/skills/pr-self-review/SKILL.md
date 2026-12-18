@@ -216,9 +216,9 @@ fi
 Record `base_sha`, `head_sha`, `merge_base_sha`, `diff_sha256`, and
 `expected_head_branch`. Before every review and resolution boundary, recompute
 them and require the branch and worktree to remain unchanged. A candidate change
-invalidates prior review artifacts; the next rereview writes replacements for
-the new identity (after a Nit-only correction, only the cold reports carry
-over, §6).
+invalidates prior review artifacts; the next rereview, or after a Nit-only
+correction the orchestrator (§6), writes replacements for the new identity,
+except the cold reports a Nit-only correction keeps.
 
 Complete when the exact candidate is reproducible from direct Git state.
 
@@ -471,8 +471,9 @@ not review is not Nit-only. A Nit-only correction still counts as a correction
 pass. The orchestrator still inspects its diff itself, runs the full checks on
 the final head (§7), and writes `review-standards.md`, `review-spec.md`,
 `review-ponytail.md`, optional `review-risk.md`, `intent-checklist.json` and
-`summary.md` for the final head's exact identity. Only `review-opus.md` and
-`review-neon.md` stay at the reviewed head, which `summary.md` names (§8).
+`summary.md` for the final head's exact identity, in a fresh per-head directory
+for the final head with copies of the two cold reports. Only `review-opus.md`
+and `review-neon.md` stay at the reviewed head, which `summary.md` names (§8).
 Merging `main` in afterwards also needs no new round. A merge that resolves
 conflicts or edits anything beyond what Git merges cleanly is listed like a
 commit, and if its resolution is more than a Nit, it gets a rereview.

@@ -69,7 +69,7 @@ review is mandatory before publication:
   `references/review-contract.md` against immutable base/head SHAs:
   Standards and Spec, conditional Risk, then mandatory Ponytail in one review
   context; use an independent background agent when the active orchestrator authored the code;
-- require every artifact (the cold reports may stay at `summary.md`'s
+- require every artifact (the cold reports may keep the identity of `summary.md`'s
   `cold_review_head` after a Nit-only correction, `pr-self-review` §6) to
   identify the same base SHA, head SHA, merge-base SHA, diff hash, expected
   branch, and clean worktree;
