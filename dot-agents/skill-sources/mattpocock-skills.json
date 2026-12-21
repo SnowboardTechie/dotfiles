@@ -1,11 +1,11 @@
 {
   "upstream": "https://github.com/mattpocock/skills",
   "version": "1.3.2",
-  "commit": "61703f8f71d668e40369940cc95e0d758d02e67b",
+  "commit": "6634aff3416b6cd9cc6ac825ab68349096ff35eb",
   "license": "MIT",
   "licenseFile": "mattpocock-skills-LICENSE",
   "attribution": "Portions adapted from Matt Pocock's agent skills, MIT licensed, Copyright (c) 2026 Matt Pocock. Retained in mattpocock-skills-LICENSE.",
-  "verifiedOn": "2026-12-17",
+  "verifiedOn": "2026-12-21",
   "excluded": ["ask-matt", "grill-me", "handoff", "implement", "implement-spec", "pr", "setup-matt-pocock-skills", "wait-what"],
   "notes": [
     "Every harness loads his promoted skills unmodified at `commit` from one checkout, kept by `scripts/reconcile-mattpocock-skills.sh` at `~/.local/share/mattpocock-skills`. The promoted skills are the directories with a `SKILL.md` directly under the checkout's `skills/engineering` and `skills/productivity`, less the names in `excluded` (superfluous here or handled natively; the reconciler links none of them and the watch job does not expect them to load); `skills/in-progress`, `skills/misc` and `skills/deprecated` are not promoted and do not load.",
