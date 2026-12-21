@@ -2,7 +2,7 @@
 # reconcile-antigravity.sh — link the repository's Antigravity CLI hooks file,
 # dot-gemini/config/hooks.json, to ~/.gemini/config/hooks.json. That file wires
 # dot-agents/hooks/agy-rex-hook.ts (SessionStart, PreInvocation: Rex briefing,
-# naming and restore record) and dot-agents/hooks/agy-guardrails-hook.ts
+# naming and OSC 7577 resume) and dot-agents/hooks/agy-guardrails-hook.ts
 # (PostToolUse, Stop: the background-agent watch, the self-review gate, the stream
 # rules and the vault check).
 #

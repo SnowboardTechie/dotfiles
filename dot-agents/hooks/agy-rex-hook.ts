@@ -1,20 +1,19 @@
 #!/usr/bin/env node
 // The Antigravity CLI's Rex hook, for its SessionStart and PreInvocation events: the counterpart
-// of Pi's pi-rex.ts and rex-agent-sessions.ts. It reads the event's camelCase JSON on stdin and
-// writes strict camelCase protojson on stdout (an unknown key fails the CLI's parse), always
-// exiting 0 so a failure here never blocks a turn.
-//   SessionStart   records which conversation this `agy` process runs, for restoring it after a
-//                  Rex server restart, and, inside a Rex pane, gives the model Rex's own briefing
-//                  plus the rule that pane names are not its to change.
-//   PreInvocation  re-records the conversation when it changed (/resume), and at the start of a
-//                  conversation's first turn starts the shared namer (dot-agents/lib/rex-namer.ts)
-//                  detached, so the model call never waits for it.
+// of Pi's pi-rex.ts and native OSC 7577 resume reporting. It reads the event's camelCase JSON on
+// stdin and writes strict camelCase protojson on stdout (an unknown key fails the CLI's parse),
+// always exiting 0 so a failure here never blocks a turn.
+//   SessionStart   reports the conversation to Rex via OSC 7577 (when OSC7577_TOKEN is set), and,
+//                  inside a Rex pane, gives the model Rex's own briefing plus the rule that pane
+//                  names are not its to change.
+//   PreInvocation  re-reports OSC 7577 at invocationNum 0 (so /resume or /new updates Rex), and at
+//                  the start of a conversation's first turn starts the shared namer
+//                  (dot-agents/lib/rex-namer.ts) detached, so the model call never waits for it.
 // AGENT_HOOKS_DISABLE=1 makes every event a no-op; PI_REX_NO_RENAME=1 turns off the briefing
-// and the naming but keeps the restore record.
-// The record goes to ${XDG_STATE_HOME:-~/.local/state}/rex-agent-sessions/agy/<agy pid>.json,
-// where scripts/rex-agent-sessions.py looks for it under the PID Rex reports for the pane.
+// and the naming but keeps OSC 7577 resume reporting.
 import { execFile, execFileSync, spawn } from "node:child_process";
-import { chmodSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { constants as fsConstants, closeSync, mkdirSync, openSync, realpathSync, writeFileSync, writeSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -34,87 +33,93 @@ export interface HookEvent {
 	initialNumSteps?: number;
 }
 
-/** A process's parent PID and command name; undefined when it can't be read. */
-export type ParentLookup = (pid: number) => { ppid: number; comm: string } | undefined;
+/** A process's parent PID, controlling TTY, and command name; undefined when it can't be read. */
+export type ParentLookup = (pid: number) => { ppid: number; tty: string; comm: string } | undefined;
 
 export const psParent: ParentLookup = (pid) => {
 	try {
-		const out = execFileSync("ps", ["-o", "ppid=,comm=", "-p", String(pid)], { encoding: "utf8", timeout: 2000 }).trim();
-		const m = /^(\d+)\s+(.+)$/.exec(out);
-		return m ? { ppid: Number(m[1]), comm: m[2].trim() } : undefined;
+		const out = execFileSync("ps", ["-o", "ppid=,tty=,comm=", "-p", String(pid)], { encoding: "utf8", timeout: 2000 });
+		const line = out.split("\n").find((l) => l.trim())?.trim() ?? "";
+		const m = /^(\d+)\s+(\S+)\s+(.+)$/.exec(line);
+		return m ? { ppid: Number(m[1]), tty: m[2], comm: m[3].trim() } : undefined;
 	} catch {
 		return undefined;
 	}
 };
 
 const AGY_NAMES = new Set(["agy", "antigravity-cli"]);
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const CONTROL_RE = /[\u0000-\u001f\u007f-\u009f]/;
+const MAX_OSC7577_BYTES = 2048;
 
 /**
- * The PID of the nearest `agy` process above `start` (the hook's parent, a `sh -c` the CLI spawns):
- * the PID Rex reports as the pane's foreground process. Undefined outside `agy`.
- * AGY_REX_HOOK_AGY_PID overrides the walk, for tests.
+ * The PID and controlling TTY of the nearest `agy` process above `start` (the hook's parent, a
+ * `sh -c` the CLI spawns). Undefined outside `agy`.
+ * AGY_REX_HOOK_AGY_PID and AGY_REX_HOOK_TTY override the lookup, for tests.
  */
-export function findAgyPid(start: number = process.ppid, lookup: ParentLookup = psParent, env: Env = process.env): number | undefined {
+export function findAgyProcess(start: number = process.ppid, lookup: ParentLookup = psParent, env: Env = process.env): { pid: number; tty?: string } | undefined {
 	if (env.AGY_REX_HOOK_AGY_PID !== undefined) {
 		const pid = Number(env.AGY_REX_HOOK_AGY_PID);
-		return Number.isInteger(pid) && pid > 1 ? pid : undefined;
+		return Number.isInteger(pid) && pid > 1 ? { pid, tty: env.AGY_REX_HOOK_TTY || undefined } : undefined;
 	}
+	const seen = new Set<number>();
 	let pid = start;
-	for (let depth = 0; pid > 1 && depth < 16; depth++) {
+	for (let depth = 0; pid > 1 && depth < 16 && !seen.has(pid); depth++) {
+		seen.add(pid);
 		const info = lookup(pid);
 		if (!info) return undefined;
-		if (AGY_NAMES.has(basename(info.comm))) return pid;
+		if (AGY_NAMES.has(basename(info.comm))) return { pid, tty: env.AGY_REX_HOOK_TTY || info.tty };
 		pid = info.ppid;
 	}
 	return undefined;
 }
 
-export function sessionsDir(env: Env = process.env): string {
-	return join(env.XDG_STATE_HOME || join(env.HOME || homedir(), ".local/state"), "rex-agent-sessions/agy");
+/** Resolve a `ps` TTY name (or absolute path override in tests) to a writable path. */
+export function ttyDevicePath(tty: string | undefined): string | undefined {
+	if (!tty || CONTROL_RE.test(tty)) return undefined;
+	const value = tty.trim();
+	if (!value || /^\?+$/.test(value) || value === "-" || value.includes("..")) return undefined;
+	if (value.startsWith("/")) return value;
+	if (/^[A-Za-z0-9._/-]+$/.test(value)) return `/dev/${value}`;
+	return undefined;
 }
 
-export interface PidRecord {
-	schema_version: 1;
-	agent: "agy";
-	pid: number;
-	conversation_id: string;
-	cwd: string;
-	rex_block: string;
-	updated_at: string;
-}
+/** Format a signed OSC 7577 Program Resume Protocol sequence within the 2048-byte spec limit. */
+export function formatOsc7577(params: { pid: number; time: number; argv: string[]; cwd?: string; token: string }): string | undefined {
+	const { pid, time, argv, cwd, token } = params;
+	if (!Number.isInteger(pid) || pid <= 0) return undefined;
+	if (!Number.isInteger(time) || time <= 0) return undefined;
+	if (!argv.length || !argv[0] || !token) return undefined;
+	if (argv.some((arg) => CONTROL_RE.test(arg))) return undefined;
 
-export function readRecord(pid: number, env: Env = process.env): PidRecord | undefined {
-	try {
-		return JSON.parse(readFileSync(join(sessionsDir(env), `${pid}.json`), "utf8"));
-	} catch {
-		return undefined;
-	}
-}
+	const encodedArgv = argv.map((arg) => Buffer.from(arg, "utf8").toString("base64")).join(",");
+	const validCwd = cwd && cwd.startsWith("/") && !CONTROL_RE.test(cwd)
+		? Buffer.from(cwd, "utf8").toString("base64")
+		: undefined;
 
-/** Write the restore record atomically, unless it already holds this conversation and directory. */
-export function writeRecord(pid: number, event: HookEvent, env: Env = process.env): boolean {
-	const conversationId = event.conversationId ?? "";
-	if (!conversationId) return false;
-	const cwd = event.cwd || event.workspacePaths?.[0] || "";
-	const current = readRecord(pid, env);
-	if (current?.conversation_id === conversationId && current.cwd === cwd && current.rex_block === (env.REX_BLOCK ?? "")) return false;
-	const dir = sessionsDir(env);
-	mkdirSync(dir, { recursive: true, mode: 0o700 });
-	chmodSync(dir, 0o700);
-	const record: PidRecord = {
-		schema_version: 1,
-		agent: "agy",
-		pid,
-		conversation_id: conversationId,
-		cwd,
-		rex_block: env.REX_BLOCK ?? "",
-		updated_at: new Date().toISOString(),
+	const encode = (includeCwd: boolean): string => {
+		const cwdPart = includeCwd && validCwd ? `:cwd=${validCwd}` : "";
+		const body = `pid=${pid}:time=${time}:argv=${encodedArgv}${cwdPart}`;
+		const mac = createHash("sha256").update(`${body}:${token}`, "utf8").digest("hex");
+		return `\x1b]7577;${body}:mac=${mac}\x1b\\`;
 	};
-	const target = join(dir, `${pid}.json`);
-	const tmp = `${target}.${process.pid}.tmp`;
-	writeFileSync(tmp, JSON.stringify(record) + "\n", { mode: 0o600 });
-	renameSync(tmp, target);
-	return true;
+
+	const withCwd = encode(true);
+	if (Buffer.byteLength(withCwd, "utf8") <= MAX_OSC7577_BYTES) return withCwd;
+	if (validCwd) {
+		const withoutCwd = encode(false);
+		if (Buffer.byteLength(withoutCwd, "utf8") <= MAX_OSC7577_BYTES) return withoutCwd;
+	}
+	return undefined;
+}
+
+export function writeTty(ttyPath: string, data: string): void {
+	const fd = openSync(ttyPath, fsConstants.O_WRONLY | fsConstants.O_NOCTTY | fsConstants.O_NONBLOCK);
+	try {
+		writeSync(fd, data, null, "utf8");
+	} finally {
+		closeSync(fd);
+	}
 }
 
 /** Runs the rex CLI; tests replace it. */
@@ -157,21 +162,36 @@ function takeMarker(path: string): boolean {
 
 export interface Deps {
 	env: Env;
-	agyPid: () => number | undefined;
+	agyProcess: () => { pid: number; tty?: string } | undefined;
+	writeTty: (ttyPath: string, sequence: string) => void;
+	now?: () => number;
 	rex: RexText;
 	launch: Launch;
 	/** The enclosing Rex server's endpoint, for when Rex set no REX_SERVER; tests replace it. */
 	rexServer?: () => string | undefined;
 }
 
-function recordFor(event: HookEvent, deps: Deps): void {
-	if (!event.conversationId) return;
-	const pid = deps.agyPid();
-	if (pid === undefined) return;
+function reportResume(event: HookEvent, deps: Deps): boolean {
+	const token = deps.env.OSC7577_TOKEN?.trim();
+	const conversationId = event.conversationId?.trim();
+	if (!token || !conversationId || !UUID_RE.test(conversationId)) return false;
+	const proc = deps.agyProcess();
+	const ttyPath = ttyDevicePath(proc?.tty);
+	if (!proc || !ttyPath) return false;
+	const sequence = formatOsc7577({
+		pid: proc.pid,
+		time: Math.floor((deps.now?.() ?? Date.now()) / 1000),
+		argv: ["agy", "--conversation", conversationId],
+		cwd: event.cwd || event.workspacePaths?.[0],
+		token,
+	});
+	if (!sequence) return false;
 	try {
-		writeRecord(pid, event, deps.env);
+		deps.writeTty(ttyPath, sequence);
+		return true;
 	} catch {
-		// A record that can't be written only costs the restore.
+		// Resume reporting is best-effort; never block a turn.
+		return false;
 	}
 }
 
@@ -181,14 +201,14 @@ export async function handle(event: HookEvent, deps: Deps): Promise<Record<strin
 	if (env.AGENT_HOOKS_DISABLE === "1") return {};
 	const naming = !!env.REX_BLOCK && env.PI_REX_NO_RENAME !== "1";
 	if (event.hookEventName === "SessionStart") {
-		recordFor(event, deps);
+		reportResume(event, deps);
 		if (!naming) return {};
 		const rex = briefing(await deps.rex(["__internal", "session-start", "--agent", "agy", "--feature-session-naming=false"], rexEnv(env, deps.rexServer)).catch(() => ""));
 		const text = rex ? `${rex}\n\n${renameRule}` : "";
 		return text ? { injectSteps: [{ systemMessage: { systemMessage: text } }] } : {};
 	}
 	if (event.hookEventName === "PreInvocation") {
-		recordFor(event, deps);
+		if (event.invocationNum === 0 || event.invocationNum === undefined) reportResume(event, deps);
 		const request = (event.lastUserInput ?? "").trim();
 		if (naming && event.invocationNum === 0 && request && event.conversationId && takeMarker(firedMarker(event, env))) {
 			const directory = basename(event.cwd || event.workspacePaths?.[0] || process.cwd());
@@ -228,7 +248,13 @@ export async function main(argv: string[] = process.argv.slice(2), env: Env = pr
 			}
 			const flag = argv.indexOf("--event");
 			if (!event.hookEventName && flag >= 0) event.hookEventName = argv[flag + 1];
-			out = await handle(event, { env, agyPid: () => findAgyPid(process.ppid, psParent, env), rex: rexText, launch: launchNamer });
+			out = await handle(event, {
+				env,
+				agyProcess: () => findAgyProcess(process.ppid, psParent, env),
+				writeTty,
+				rex: rexText,
+				launch: launchNamer,
+			});
 		}
 	} catch {
 		out = {};

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Install the Rex agent-session restorer: the Pi extension link and the launchd watcher.
+# Retire the legacy Rex agent-session watcher (replaced by Rex 1.0.1 native
+# Program Resume / OSC 7577 + dot-config/rex/init.lua) and validate/reload Rex.
 # Usage: reconcile-rex-agent-sessions.sh --check | --apply
 # Never replaces a foreign file or symlink. macOS only (Rex server + launchd).
 set -e
@@ -7,15 +8,12 @@ set -e
 MODE="${1:-}"
 [[ "$MODE" == "--check" || "$MODE" == "--apply" ]] || { echo "Usage: $0 --check|--apply" >&2; exit 2; }
 
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 HOME_DIR="${REX_AGENT_SESSIONS_HOME:-$HOME}"
 LABEL="com.snowboardtechie.rex-agent-sessions"
-EXT_SRC="$REPO_ROOT/dot-pi/agent/extensions/rex-agent-sessions.ts"
 EXT_DEST="$HOME_DIR/.pi/agent/extensions/rex-agent-sessions.ts"
-PLIST_SRC="$REPO_ROOT/scripts/$LABEL.plist"
 PLIST_DEST="$HOME_DIR/Library/LaunchAgents/$LABEL.plist"
-STATE_DIR="$HOME_DIR/.local/state/rex-agent-sessions"
 LAUNCHCTL="${REX_AGENT_SESSIONS_LAUNCHCTL:-launchctl}"
+REX_CONFIG_FILE="$HOME_DIR/.config/rex/init.lua"
 drift=0
 
 if [[ "$OSTYPE" != darwin* ]]; then
@@ -23,40 +21,70 @@ if [[ "$OSTYPE" != darwin* ]]; then
     exit 0
 fi
 
-# Pi extension link
-if [[ -L "$EXT_DEST" && "$(readlink "$EXT_DEST")" == "$EXT_SRC" ]]; then
-    echo "  OK   $EXT_DEST"
-elif [[ -e "$EXT_DEST" || -L "$EXT_DEST" ]]; then
+# Retire launchd watcher plist if this repository installed it
+if [[ -e "$PLIST_DEST" || -L "$PLIST_DEST" ]]; then
+    if [[ -f "$PLIST_DEST" && ! -L "$PLIST_DEST" ]] && grep -q "rex-agent-sessions.py" "$PLIST_DEST"; then
+        if [[ "$MODE" == "--apply" ]]; then
+            "$LAUNCHCTL" bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
+            rm "$PLIST_DEST"
+            echo "  Removed retired $PLIST_DEST"
+        else
+            echo "  RETIRED $PLIST_DEST"; drift=1
+        fi
+    else
+        echo "  WARNING: $PLIST_DEST is foreign (this repository did not make it), skipping"
+    fi
+else
+    echo "  OK   $PLIST_DEST (retired)"
+fi
+
+# Retire Pi extension symlink if it points into this repository
+if [[ -L "$EXT_DEST" ]]; then
+    target="$(readlink "$EXT_DEST")"
+    if [[ "$target" == */dot-pi/agent/extensions/rex-agent-sessions.ts ]]; then
+        if [[ "$MODE" == "--apply" ]]; then
+            rm "$EXT_DEST"
+            echo "  Removed retired $EXT_DEST"
+        else
+            echo "  RETIRED $EXT_DEST"; drift=1
+        fi
+    else
+        echo "  WARNING: $EXT_DEST is foreign (this repository did not make it), skipping"
+    fi
+elif [[ -e "$EXT_DEST" ]]; then
     echo "  WARNING: $EXT_DEST is foreign (this repository did not make it), skipping"
-elif [[ "$MODE" == "--apply" ]]; then
-    mkdir -p "$(dirname "$EXT_DEST")"
-    ln -s "$EXT_SRC" "$EXT_DEST"
-    echo "  Linked $EXT_DEST"
 else
-    echo "  MISSING $EXT_DEST"; drift=1
+    echo "  OK   $EXT_DEST (retired)"
 fi
 
-# launchd watcher (rendered: launchd plists need absolute paths)
-rendered="$(sed -e "s|__REPO__|$REPO_ROOT|g" -e "s|__HOME__|$HOME_DIR|g" "$PLIST_SRC")"
-if [[ -f "$PLIST_DEST" && "$(cat "$PLIST_DEST")" == "$rendered" ]]; then
-    echo "  OK   $PLIST_DEST"
-elif [[ -e "$PLIST_DEST" ]] && ! grep -q "rex-agent-sessions.py" "$PLIST_DEST"; then
-    echo "  WARNING: $PLIST_DEST is foreign (this repository did not make it), skipping"
-    exit 0
-elif [[ "$MODE" == "--apply" ]]; then
-    mkdir -p "$(dirname "$PLIST_DEST")" "$STATE_DIR"
-    chmod 700 "$STATE_DIR"
-    printf '%s\n' "$rendered" > "$PLIST_DEST"
-    "$LAUNCHCTL" bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
-    "$LAUNCHCTL" bootstrap "gui/$(id -u)" "$PLIST_DEST"
-    echo "  Installed and loaded $LABEL"
+# Validate (and on --apply, reload) Rex's native resume configuration
+if [[ -n "${REX_AGENT_SESSIONS_REX+x}" ]]; then
+    REX_BIN="$REX_AGENT_SESSIONS_REX"
+elif [[ -n "${REX_BIN_DIR:-}" && -x "$REX_BIN_DIR/rex" ]]; then
+    REX_BIN="$REX_BIN_DIR/rex"
+elif command -v rex >/dev/null 2>&1; then
+    REX_BIN="$(command -v rex)"
+elif [[ -x "$HOME_DIR/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex" ]]; then
+    REX_BIN="$HOME_DIR/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex"
 else
-    echo "  STALE/MISSING $PLIST_DEST"; drift=1
+    REX_BIN=""
 fi
 
-if [[ "$MODE" == "--apply" ]] && ! "$LAUNCHCTL" print "gui/$(id -u)/$LABEL" >/dev/null 2>&1; then
-    "$LAUNCHCTL" bootstrap "gui/$(id -u)" "$PLIST_DEST"
-    echo "  Loaded $LABEL"
+if [[ -n "$REX_BIN" && -f "$REX_CONFIG_FILE" ]]; then
+    if REX_CONFIG="$REX_CONFIG_FILE" "$REX_BIN" --autostart=false config check >/dev/null 2>&1; then
+        echo "  OK   $REX_CONFIG_FILE"
+        if [[ "$MODE" == "--apply" ]] && "$REX_BIN" --autostart=false whoami --json >/dev/null 2>&1; then
+            if "$REX_BIN" --autostart=false config reload >/dev/null 2>&1; then
+                echo "  Reloaded Rex config"
+            else
+                echo "  WARNING: rex config reload failed"
+                drift=1
+            fi
+        fi
+    else
+        echo "  WARNING: rex config check failed for $REX_CONFIG_FILE"
+        drift=1
+    fi
 fi
 
 exit $drift

@@ -2,8 +2,8 @@
 # Link repository-owned Pi extensions into ~/.pi/agent/extensions.
 # The global rules (~/.pi/agent/AGENTS.md) are owned by reconcile-agent-rules.sh.
 # Usage: reconcile-pi-extensions.sh --check | --apply
-# Never replaces a foreign file or symlink. rex-agent-sessions.ts is owned by
-# reconcile-rex-agent-sessions.sh and is not listed here. --check only reports
+# Never replaces a foreign file or symlink. The retired rex-agent-sessions.ts
+# link is cleaned up by reconcile-rex-agent-sessions.sh and is not listed here. --check only reports
 # and exits 0, like the other reconcilers setup-omarchy.sh runs.
 # Files this repository renamed leave a link under the old name; --apply removes
 # such a link only when it points at this repository's old path.

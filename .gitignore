@@ -25,6 +25,7 @@ dot-config/*
 !dot-config/git/
 !dot-config/nvim/
 !dot-config/opencode/
+!dot-config/rex/
 !dot-config/shell/
 !dot-config/worktrunk/
 !dot-config/pi-durable/
@@ -59,6 +60,10 @@ dot-gemini/*
 !dot-gemini/config/
 dot-gemini/config/*
 !dot-gemini/config/hooks.json
+
+# Rex - track init.lua only, ignore any local runtime files
+dot-config/rex/*
+!dot-config/rex/init.lua
 
 # Secrets - machine-specific, never committed
 .secrets/

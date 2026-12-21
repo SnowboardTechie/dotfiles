@@ -142,11 +142,11 @@ else
     "$REPO_ROOT/scripts/reconcile-agent-skills.sh" --apply
 fi
 
-# Rex agent sessions: resume Claude/Pi in their panes after a Rex server restart.
+# Rex agent sessions: retire legacy watcher and validate/reload native Rex resume config.
 echo ""
-echo "Setting up Rex agent-session restore..."
+echo "Reconciling Rex native session resume..."
 "$REPO_ROOT/scripts/reconcile-rex-agent-sessions.sh" --apply || \
-    echo "  (Rex agent-session restore incomplete; resolve the reported file and re-run)"
+    echo "  (Rex native session resume reconciliation incomplete; resolve the reported problem and re-run)"
 
 # Pi extensions owned by this repository (e.g. /subscription, the Claude subscription in use).
 echo ""
