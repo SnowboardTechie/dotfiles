@@ -196,8 +196,20 @@ to add (his earlier approval stands, the new head only applies his suggestion) i
 posting nothing doesn't make it ➖ (Bryan, 2026-11-17, PR 1401 at `8d592c59`).
 
 Bryan sets the rating himself in `sgg-tui` (which mirrors the reaction to the notification); `evidence.js rate` and the
-old `:8790` web UI are retired (`:8790` serves only `sgg-tui`'s API). After posting, ask Bryan to record the rating in
-`sgg-tui` and capture it in the vault note once he confirms. With no draft there is nothing to rate: say so.
+old `:8790` web UI are retired (`:8790` serves only `sgg-tui`'s API). He often rates before you get here, so after
+posting, and again right before any message that mentions the rating, read it from the service (it answers only on its
+public address, not localhost):
+
+```bash
+SGG_API="$(jq -r .page.url ~/code/dotfiles/dot-config/pi-durable/sgg.json)"
+HEAD_SHA="<full 40-character head>"
+curl -fsS "${SGG_API}api/reviews/<owner>/<name>/<N>/$HEAD_SHA" |
+  jq -er --arg head "$HEAD_SHA" '.pull.reviews[] | select(.key.head == $head) | .rating'
+```
+
+A rating there is Bryan's: write it in the vault note and the index row, and don't ask for it. Ask him to rate only when
+this prints `unrated`. On an error or no output, say you couldn't check; never call the rating pending. With no draft
+there is nothing to rate: say so.
 
 ## 8. Record the feedback
 
