@@ -81,16 +81,11 @@ export const MODEL_OVERRIDES = new Map<string, ModelOverride>([
 // SGG/CommonGrants-only skills that add prompt noise for small local models
 // when working outside those repositories. Explicit /skill:<name> still works.
 export const SGG_ONLY_SKILLS = new Set([
-  "catalog-review",
   "conforming-tech-specs",
   "dependency-review",
-  "dependency-triage",
-  "dx-preview",
   "dx-target",
   "pre-review-cleanup",
   "sprint-deliverable-update",
-  "sync-hold-branch",
-  "technical-demo-preparation",
 ]);
 
 // Code/PR-workflow skills excluded on Ollama outside code repositories (e.g. ~
@@ -110,7 +105,6 @@ export const CODE_REPO_ONLY_SKILLS = new Set([
   "multiagent-pr-review",
   "pr-self-review",
   "prototype",
-  "proven-cores",
   "session-handoff",
   "ship",
   "skill-retrospective",

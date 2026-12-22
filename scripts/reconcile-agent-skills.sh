@@ -80,7 +80,9 @@ RETIRED_SKILL_POOL_TARGETS=(agent-workspace git-master vault-capture apple-notes
     hex-meeting-notes multiagent-pr-review
     # Retired 2026-12-16: dual_review_runner.py drives both cold reviewers (Opus and Neon) natively
     # from dot-agents/agent-config.json, so Antigravity's bridge skill is no longer needed.
-    dual-pr-review)
+    dual-pr-review
+    # Retired 2026-12-22: no session, bot or scheduled job had opened them in a month.
+    catalog-review dependency-triage dx-preview proven-cores sync-hold-branch technical-demo-preparation)
 
 is_retired_skill_pool_link() { # <link-path> -> 0 when it names a skill retired from the skill pool
     local raw legacy
@@ -121,14 +123,14 @@ COMMON_SKILLS=(ship worktrunk update-pr-description pr-self-review teammate-pr-r
 # is `teammate-pr-review` (in COMMON_SKILLS), which loads his `code-review`.
 
 # Shared (~/.agents/skills) serves Pi, the Antigravity CLI and Claude Code alike
-# (39 portable dev, SGG, VPS, life-ops and Rex orchestration skills). The Rex
+# (33 portable dev, SGG, VPS, life-ops and Rex orchestration skills). The Rex
 # workflows (next-session, draw-it, coding-agent-handoff-supervision) are here,
 # not Pi-only, because the Antigravity CLI drives Rex background agents too.
 SHARED_SKILLS=("${COMMON_SKILLS[@]}"
-    manual-merge issue-create issue-plan issue-work loop-issue sync-hold-branch
-    adr-and-spec-coach dx-target dx-preview conforming-tech-specs proven-cores
-    catalog-review dependency-review dependency-triage sprint-deliverable-update
-    pre-review-cleanup technical-demo-preparation voice-bryan
+    manual-merge issue-create issue-plan issue-work loop-issue
+    adr-and-spec-coach dx-target conforming-tech-specs
+    dependency-review sprint-deliverable-update
+    pre-review-cleanup voice-bryan
     server-update-checks yunohost-updates
     meeting-notes personal-calendar mt-bachelor-conditions manta-notes manta-review
     next-session draw-it coding-agent-handoff-supervision)

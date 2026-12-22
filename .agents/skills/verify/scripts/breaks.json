@@ -11,8 +11,8 @@
   "journey": "agent-skills",
   "file": "scripts/reconcile-agent-skills.sh",
   "break": "draw-it dropped from Pi's curation",
-  "old": "technical-demo-preparation draw-it)",
-  "new": "technical-demo-preparation)",
+  "old": "next-session draw-it coding-agent-handoff-supervision)",
+  "new": "next-session coding-agent-handoff-supervision)",
   "fails_at": "Pi gets draw-it (Pi-only)"
  },
  {

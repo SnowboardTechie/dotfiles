@@ -73,7 +73,7 @@ test("filterOllamaSkills trims SGG and code skills outside code repos, preserves
   const all = [
     { name: "rex", filePath: "/Users/bryan/.agents/skills/rex/SKILL.md" },
     { name: "vault-pkm", filePath: "/Users/bryan/.pi/agent/skills/vault-pkm/SKILL.md" },
-    { name: "catalog-review", filePath: "/Users/bryan/.pi/agent/skills/catalog-review/SKILL.md" },
+    { name: "dependency-review", filePath: "/Users/bryan/.pi/agent/skills/dependency-review/SKILL.md" },
     { name: "worktrunk", filePath: "/Users/bryan/.pi/agent/skills/worktrunk/SKILL.md" },
     { name: "pr-self-review", filePath: "/Users/bryan/.pi/agent/skills/pr-self-review/SKILL.md" },
     { name: "local-custom", filePath: "/Users/bryan/.agents/skills/local-custom/SKILL.md" },
@@ -85,25 +85,25 @@ test("filterOllamaSkills trims SGG and code skills outside code repos, preserves
   assert.ok(inHome.includes("rex"));
   assert.ok(inHome.includes("vault-pkm"));
   assert.ok(inHome.includes("local-custom"));
-  assert.ok(!inHome.includes("catalog-review"));
+  assert.ok(!inHome.includes("dependency-review"));
   assert.ok(!inHome.includes("worktrunk"));
   assert.ok(!inHome.includes("pr-self-review"));
 
   // Personal vault: treated as non-code even though it is a git repo
   const inVault = filterOllamaSkills(all, "/Users/bryan/second-brain", () => false, "/Users/bryan").map((s) => s.name);
   assert.ok(inVault.includes("vault-pkm"));
-  assert.ok(!inVault.includes("catalog-review"));
+  assert.ok(!inVault.includes("dependency-review"));
   assert.ok(!inVault.includes("worktrunk"));
 
   // Non-SGG code repo: keeps code skills, drops SGG-only skills
   const inCode = filterOllamaSkills(all, "/Users/bryan/code/dotfiles", () => false, "/Users/bryan").map((s) => s.name);
   assert.ok(inCode.includes("worktrunk"));
   assert.ok(inCode.includes("pr-self-review"));
-  assert.ok(!inCode.includes("catalog-review"));
+  assert.ok(!inCode.includes("dependency-review"));
 
   // SGG repo: keeps all skills
   const inSgg = filterOllamaSkills(all, "/Users/bryan/code/sgg/HHS/simpler-grants-protocol", () => false, "/Users/bryan").map((s) => s.name);
-  assert.ok(inSgg.includes("catalog-review"));
+  assert.ok(inSgg.includes("dependency-review"));
   assert.ok(inSgg.includes("worktrunk"));
 
   // Project-local skill inside cwd (or ancestor project-scoped skill from a subdir) is never dropped
@@ -112,15 +112,15 @@ test("filterOllamaSkills trims SGG and code skills outside code repos, preserves
   const ancestorScoped = [
     ...all,
     {
-      name: "catalog-review",
-      filePath: "/tmp/my-app/.agents/skills/catalog-review/SKILL.md",
+      name: "dependency-review",
+      filePath: "/tmp/my-app/.agents/skills/dependency-review/SKILL.md",
       sourceInfo: { scope: "project" },
     },
   ];
   const inSubdir = filterOllamaSkills(ancestorScoped, "/tmp/my-app/packages/ui", () => false, "/Users/bryan").map(
     (s) => s.name,
   );
-  assert.ok(inSubdir.includes("catalog-review"));
+  assert.ok(inSubdir.includes("dependency-review"));
 });
 
 test("isSggCwd and isCodeRepoCwd classify paths cleanly", () => {

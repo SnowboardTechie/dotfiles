@@ -325,6 +325,4 @@ Use this format:
 
 ## Related Skills
 
-- `dependency-triage` — queue-level classification and review routing.
-- `catalog-review` — stricter review for catalog-managed updates.
 - `coding-agent-handoff-supervision` — normal visible, issue-backed fix handoff.

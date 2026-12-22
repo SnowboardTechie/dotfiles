@@ -48,7 +48,7 @@ one-line change to a curation array.
 
 ## Curation
 
-`~/.agents/skills` is the **Shared** pool for Pi + Antigravity parity (39 portable
+`~/.agents/skills` is the **Shared** pool for Pi + Antigravity parity (33 portable
 dev, SGG, VPS, life-ops and Rex orchestration skills, including `next-session`,
 `draw-it` and `coding-agent-handoff-supervision`, since the Antigravity CLI drives
 Rex background agents too); Pi and Claude Code get the same set. Antigravity's own
@@ -61,7 +61,8 @@ Retired skills (`apple-notes-pkm`, `vault-capture`, `code-review`, `grilling`,
 `wayfinder`, `tdd`, `diagnosing-bugs`, `codebase-architecture`, `guided-learning`,
 `bot-planning`, `bot-reminders`, `rex`, `gamedev`, `obsidian`, `find-skills`,
 `superwhisper-meetings`, `weekly-planning`, `hex-meeting-notes`,
-`multiagent-pr-review`, `dual-pr-review`) are listed in
+`multiagent-pr-review`, `dual-pr-review`, `catalog-review`, `dependency-triage`,
+`dx-preview`, `proven-cores`, `sync-hold-branch`, `technical-demo-preparation`) are listed in
 `RETIRED_SKILL_POOL_TARGETS` so the reconciler prunes any stale symlinks.
 
 The **single authoritative curation source** is the set of `*_SKILLS` Bash arrays
