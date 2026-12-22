@@ -193,7 +193,7 @@ describes: the capacity limit, a pane in this session's "Background Agents" tab,
 prompt file as the Pi background agent's first turn (so it is submitted exactly once), and the
 identity record. Add `engagement_mode: status-only` to that record.
 
-The background agent is Pi (Bryan, 2026-11-10) on `claude-code/claude-opus-5-5`. When
+The background agent is Pi (Bryan, 2026-11-10) on `claude-code/claude-opus-5-6`. When
 Bryan explicitly selects another model or harness, pass its exact full name and
 carry that choice in the prompt; never add a fallback model. Thinking defaults
 to `medium` (Bryan, 2026-10-23); pass a higher value only when Bryan asks for one.

@@ -25,11 +25,11 @@ test("the launcher is found through the ~/.pi symlink", () => {
 test("a split carries the model, thinking level and prompt, and no subscription", () => {
 	const args = launchArgs({
 		launcher: "/r/launch.py", name: "split-ab12", cwd: "/w",
-		model: { provider: "claude-code", id: "claude-opus-5-5" }, thinking: "medium",
+		model: { provider: "claude-code", id: "claude-opus-5-6" }, thinking: "medium",
 		promptFile: "/t/prompt.md",
 	});
 	assert.deepEqual(args, ["/r/launch.py", "launch", "--agent", "pi", "--name", "split-ab12", "--cwd", "/w",
-		"--prompt-file", "/t/prompt.md", "--model", "claude-code/claude-opus-5-5", "--thinking", "medium"]);
+		"--prompt-file", "/t/prompt.md", "--model", "claude-code/claude-opus-5-6", "--thinking", "medium"]);
 });
 
 test("a fork without a prompt passes the session file and no prompt", () => {

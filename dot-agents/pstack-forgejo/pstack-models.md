@@ -4,7 +4,7 @@ Per-role model overrides for pstack skills. Each pstack SKILL.md names its defau
 
 This sheet runs on one machine. It is tracked in the dotfiles repository (`dot-agents/pstack-forgejo/pstack-models.md`) and linked into the pstack Pi agent directory by `scripts/reconcile-pi-pstack.sh`; edit it there, and see `models.md` beside it for what each line was proven with. Panels are two wide, never the ten live lanes upstream sizes for cloud machines: one Claude model and a second, different Claude model, not a model from another family. Only the scheduled ticket runner reads this sheet, and no scheduled job spends on OpenCode Go, whose subscription is kept for the bots Bryan talks to (decided 2026-11-17).
 
-pi models: opus=claude-code/claude-opus-5-5, fable=claude-code/claude-fable-5-2, sonnet=claude-code/claude-sonnet-5-5, haiku=claude-code/claude-haiku-5-5
+pi models: opus=claude-code/claude-opus-5-6, fable=claude-code/claude-fable-5-2, sonnet=claude-code/claude-sonnet-5-5, haiku=claude-code/claude-haiku-5-5
 
 feature, refactoring: sonnet
 bug-fix: opus

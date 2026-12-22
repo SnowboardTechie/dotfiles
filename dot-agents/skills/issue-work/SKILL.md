@@ -17,7 +17,7 @@ the issue repository and code in an isolated implementation worktree.
 The lean path is deliberate: the orchestrator leads and a Pi background agent implements, including
 single-loop changes, fixtures, harnesses, and tooling repairs. Investigate only
 unresolved questions, use one implementation context per bounded assignment,
-accept through `pr-self-review`'s two blind cold reviewers (Claude Opus 5.5 and
+accept through `pr-self-review`'s two blind cold reviewers (Claude Opus 5.6 and
 Gemini 4 Neon) with orchestrator verification, batch corrections, and run full
 verification once when stable. For Bryan's SGG issue implementation, closeout
 then includes a verified draft PR whose exact head has passed that dual review.
@@ -454,8 +454,8 @@ must continue from this value rather than initializing a new allowance.
 
 `pr-self-review` always dispatches two fresh cold blind sessions, whoever
 authored the candidate: the `opus` and `neon` reviewers that
-`dot-agents/agent-config.json` configures (today Claude Opus 5.5,
-`claude-code/claude-opus-5-5`, on Pi, and Gemini 4 Neon on the Antigravity CLI),
+`dot-agents/agent-config.json` configures (today Claude Opus 5.6,
+`claude-code/claude-opus-5-6`, on Pi, and Gemini 4 Neon on the Antigravity CLI),
 through `dual_review_runner.py`, each in its own clean review worktree at
 `head_sha` and a fresh per-head state directory. Both open as visible Rex panes
 by default and are each watched with `watch_background_agent` from Pi (or
@@ -781,7 +781,7 @@ weaker review, or fabricated completion claim.
 - [ ] Background agent identity remained complete and unchanged
 - [ ] Orchestrator inspected actual bytes and ran targeted checks
 - [ ] Repository planning closeout completed
-- [ ] Two fresh cold blind reviewers (Claude Opus 5.5, Gemini 4 Neon) reviewed each candidate (or the cold-reviewed head before a Nit-only correction, `pr-self-review` §6), and the orchestrator verified their leads and swept AC
+- [ ] Two fresh cold blind reviewers (Claude Opus 5.6, Gemini 4 Neon) reviewed each candidate (or the cold-reviewed head before a Nit-only correction, `pr-self-review` §6), and the orchestrator verified their leads and swept AC
 - [ ] Corrections stayed within the five-pass bound
 - [ ] Targeted Risk deepening ran only when required
 - [ ] Full verification ran once on the stable candidate

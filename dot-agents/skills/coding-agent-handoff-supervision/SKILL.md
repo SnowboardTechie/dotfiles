@@ -139,7 +139,7 @@ Recover the permitted background agent route or report its concrete blocker.
 Do not spend an orchestrator implementation session before handoff and then use a background agent only as reviewer. Do not start your own generic background agent to review
 the first: the orchestrator is the independent pre-publication acceptance context, and
 its review is `pr-self-review`, which always runs its two cold reviewer sessions
-(Claude Opus 5.5 and Gemini 4 Neon, started through `dual_review_runner.py`) and
+(Claude Opus 5.6 and Gemini 4 Neon, started through `dual_review_runner.py`) and
 adjudicates them itself. For SGG issue implementation, `issue-work` owns the
 required sequence: orchestrator acceptance, verified draft PR, a fresh final
 `pr-self-review` (again with both cold reviewer sessions) on the PR head, orchestrator
@@ -631,7 +631,7 @@ resume a visible Rex background agent's identity.
 7. Using "all call sites" as permission for an exhaustive domain audit rather than bounded application of the selected mechanism.
 8. Starting a fresh background agent for corrections instead of resuming the recorded one.
 9. Duplicating the orchestrator's pre-publication acceptance through a generic fresh reviewer.
-   `pr-self-review`'s two cold reviewer sessions (Claude Opus 5.5 and Gemini 4 Neon via
+   `pr-self-review`'s two cold reviewer sessions (Claude Opus 5.6 and Gemini 4 Neon via
    `dual_review_runner.py`) and Bryan's required post-draft-PR SGG final review are not
    this pitfall.
 10. Leaving a settled pane open as a status marker.

@@ -5,6 +5,9 @@
 > so each panel's second member is now another Claude model. What follows records what was
 > proven on 2026-11-16.
 
+> **2026-12-22:** the sheet maps `opus` to `claude-code/claude-opus-5-6`. The lines below are the
+> 2026-11-16 record, on Opus 5.5; the panels have not been rerun on 5.6.
+
 Read this when you set up the Pi agent directory pstack runs in, or change which
 models its roles use. Everything here was run on 2026-11-16 in the trial agent
 directory (`~/.pi/pstack-trial`), with Pi 1.5.2, the pstack port at

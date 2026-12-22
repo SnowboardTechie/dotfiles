@@ -8,7 +8,7 @@
 #   - settings.json: the pi-claude-code package and the pstack port
 #     (git:github.com/michael-denyer/pstack-claude@<commit>, the commit read
 #     from dot-agents/skill-sources/pstack-claude.json; another pin of the port is
-#     removed), defaultProvider claude-code, defaultModel claude-opus-5-5.
+#     removed), defaultProvider claude-code, defaultModel claude-opus-5-6.
 #     Packages go through `pi install`/`pi remove` with PI_CODING_AGENT_DIR set.
 #   - pstack-models.md: a link to dot-agents/pstack-forgejo/pstack-models.md.
 #   - auth.json (mode 600) with the opencode-go key as a `!cat` command that
@@ -57,7 +57,7 @@ AUTH="$DIR/auth.json"
 CLAUDE_CODE="https://github.com/earendil-works/pi-claude-code"
 PSTACK_REPO="git:github.com/michael-denyer/pstack-claude"
 PROVIDER="claude-code"
-MODEL="claude-opus-5-5"
+MODEL="claude-opus-5-6"
 
 echo "Pi pstack directory ($MODE) for $DIR"
 

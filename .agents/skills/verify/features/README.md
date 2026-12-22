@@ -90,7 +90,7 @@ restored. Rerun them all with `../scripts/prove-breaks`. Add a row and an entry 
 | a foreign link on one of his names is repointed to his skill | `scripts/reconcile-mattpocock-skills.sh` | `platform-setup` | a foreign link on one of his names is kept |
 | pi runs without PI_CODING_AGENT_DIR, so pstack's packages land in the main Pi directory | `scripts/reconcile-pi-pstack.sh` | `platform-setup` | pstack's port is not installed into the main Pi directory |
 | the pstack port is never installed | `scripts/reconcile-pi-pstack.sh` | `platform-setup` | pstack's directory holds pi-claude-code and the port at its pin |
-| pstack's default model is another one | `scripts/reconcile-pi-pstack.sh` | `platform-setup` | pstack's directory defaults to claude-code and claude-opus-5-5 |
+| pstack's default model is another one | `scripts/reconcile-pi-pstack.sh` | `platform-setup` | pstack's directory defaults to claude-code and claude-opus-5-6 |
 | the model sheet is never linked | `scripts/reconcile-pi-pstack.sh` | `platform-setup` | pstack's model sheet is linked |
 | pstack's AGENTS.md is never linked | `scripts/reconcile-pi-pstack.sh` | `platform-setup` | pstack's AGENTS.md is linked |
 | auth.json created readable by everyone | `scripts/reconcile-pi-pstack.sh` | `platform-setup` | pstack's auth.json is mode 600 |

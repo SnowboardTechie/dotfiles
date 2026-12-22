@@ -47,7 +47,7 @@ test("the repository config loads with every role", () => {
 	assert.equal(getPrimaryHarness(config), "agy");
 	assert.deepEqual(getImplementer(config), {
 		harness: "pi",
-		model: "claude-code/claude-opus-5-5",
+		model: "claude-code/claude-opus-5-6",
 		thinking: "medium",
 		requires_claude_capacity: true,
 	});
@@ -56,7 +56,7 @@ test("the repository config loads with every role", () => {
 	assert.deepEqual(reviewers.opus, {
 		harness: "pi",
 		surface: "rex",
-		model: "claude-code/claude-opus-5-5",
+		model: "claude-code/claude-opus-5-6",
 		thinking: "medium",
 		model_match: "claude-opus",
 		requires_claude_capacity: true,

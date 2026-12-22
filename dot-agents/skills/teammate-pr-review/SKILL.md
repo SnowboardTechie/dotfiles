@@ -19,7 +19,7 @@ with
 [`../pr-self-review/references/blind-review-prompt.md`](../pr-self-review/references/blind-review-prompt.md):
 `opus` and `neon`, whose harness, surface, model and thinking come from
 `dot-agents/agent-config.json` `roles.reviewers` (today `opus` is Pi with
-`claude-code/claude-opus-5-5` and `neon` is the Antigravity CLI, `agy`; each
+`claude-code/claude-opus-5-6` and `neon` is the Antigravity CLI, `agy`; each
 runs on the `surface` the config gives it, a visible Rex pane or headless).
 Matt Pocock's `code-review`
 skill supplies only the Standards and Spec passes' baseline; `pr-self-review`'s

@@ -12,7 +12,7 @@ after a visible Rex background agent was successfully created.
 Use a positional prompt so Claude creates an attachable background session:
 
 ```sh
-claude --bg --permission-mode auto --model claude-opus-5-5 --effort medium \
+claude --bg --permission-mode auto --model claude-opus-5-6 --effort medium \
   --name "Short task name" "<one-line prompt pointing at the assignment>"
 ```
 
