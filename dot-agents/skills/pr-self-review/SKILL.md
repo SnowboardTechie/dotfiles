@@ -417,12 +417,6 @@ issue because the file lives in another package's directory. Directory is
 not ownership; the repo's AGENTS.md says follow-up issues are for decisions,
 not edits. State the release consequence (release-please bumps every package
 the squash touches) in the PR body instead of using it as a reason to defer.
-(Bryan, 2026-11-09, #1399: a three-line Python SDK sentinel move was drafted
-as a follow-up issue. "Why would you not fix it on your PR?")
-(Bryan, 2026-11-09: a sealed-schema Major on #1387 was escalated although the
-ADR draft stated the additive rule, `form.tsp` already used `...Record<unknown>`,
-and the recommendation was that fix. "How did six must-ask questions become
-one?")
 
 Run the acceptance-criteria sweep independently of reviewer findings. An omitted
 feature may have no diff line for Spec to flag.
@@ -574,48 +568,3 @@ their own recorded base, and requires every later correction commit listed.
 In standalone PR mode, update the existing branch only when already authorized
 and read it back. In `pre-pr`, return to `issue-work` for publication. Do not
 merge.
-
-## Common Pitfalls
-
-1. Reviewing in the orchestrator's own context instead of dispatching both cold
-   reviewers, or launching only one.
-2. Paying for one reviewer per dimension instead of one integrated pass per cold
-   reviewer.
-3. Leaking orchestrator context into a cold reviewer: the plan, the
-   implementation prompt, a correction brief, an earlier round, the other
-   reviewer's report, or a reused state directory.
-4. Treating two reviewers' agreement as proof, or dropping a lead only one raised.
-5. Stopping after consolidation to ask Bryan whether to apply validated fixes.
-6. Running final full CI after every correction instead of once when stable.
-7. Rebuilding acceptance criteria from a body excerpt or memory.
-8. Treating green conventional tests as proof of adversarial boundary behavior.
-9. Using a correction pass for plan or architecture churn.
-10. Applying a sixth correction instead of reporting the bound.
-11. Leaving a reviewer pane or review worktree open after its report is admitted.
-
-## Verification Checklist
-
-- [ ] Two fresh cold sessions reviewed, `opus` and `neon` as
-      `dot-agents/agent-config.json` configures them (today
-      `claude-code/claude-opus-5-6` on Pi and `gemini-4-neon-high` on `agy`),
-      via `scripts/dual_review_runner.py`
-- [ ] Neither reviewer saw orchestrator context, recipes, prior rounds, the other
-      reviewer, or a pre-review draft; each had its own clean worktree at the head
-      it reviewed
-- [ ] No route failure was silently downgraded
-- [ ] Issue/worktree/repository identities verified
-- [ ] Named branch and clean tracked/untracked state verified
-- [ ] Exact candidate recorded and rechecked at each boundary
-- [ ] `intent-checklist.json` includes every available authority
-- [ ] Standards, Spec, conditional Risk, and Ponytail ran as one integrated pass
-      in each cold reviewer
-- [ ] Every lead in `consolidated-audit.md` has provenance and an independently
-      verified resolution
-- [ ] Both panes closed, watches released, review worktrees removed with `wt remove -D`
-- [ ] Targeted Risk reviewer used only for a qualifying stable boundary
-- [ ] Corrections did not exceed five passes, each followed by a fresh cold dual
-      rereview unless it was Nit-only (§6)
-- [ ] Final full verification ran once against the stable candidate
-- [ ] Current artifacts and summary match the exact candidate
-- [ ] Ship Readiness reflects blockers honestly
-- [ ] `scripts/check_self_review.py` exits 0 for the exact candidate

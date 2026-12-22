@@ -678,22 +678,6 @@ class IssueWorkRoutingTest(_MatchMixin, unittest.TestCase):
             with self.subTest(operation=operation):
                 self.assertIn(operation, region)
 
-    def test_compact_efficiency_record_is_complete(self) -> None:
-        for field in (
-            "task_shape",
-            "exploration_children",
-            "claude_prompts",
-            "correction_passes",
-            "review_invocations",
-            "targeted_risk_reviews",
-            "provider_capacity_start",
-            "provider_capacity_end",
-            "blocking_findings_after_initial_review",
-            "elapsed_to_reviewable_pr_seconds",
-        ):
-            with self.subTest(field=field):
-                self.assertIn(field, self.body)
-
 
 class CodingAgentHandoffContractTest(_MatchMixin, unittest.TestCase):
     """Visible handoffs are short, deterministic, and globally serialized."""

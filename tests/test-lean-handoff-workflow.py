@@ -138,22 +138,11 @@ class LeanIssueWorkContractTests(unittest.TestCase):
         self.assertIn("skip labels", self.ship.lower())
         self.assertIn("generic mode", self.ship.lower())
 
-    def test_metrics_are_compact_and_required(self) -> None:
-        for field in (
-            "claude_prompts",
-            "correction_passes",
-            "review_invocations",
-            "elapsed_to_reviewable_pr_seconds",
-            "blocking_findings_after_initial_review",
-            "provider_capacity_start",
-            "provider_capacity_end",
-            "quota_interruptions",
-            "escaped_critical_major",
-        ):
-            with self.subTest(field=field):
-                self.assertIn(field, self.issue_work)
-        self.assertIn("issue-work-efficiency-pilot.json", self.issue_work)
-        self.assertIn("record_efficiency.py", self.issue_work)
+    def test_project_rules_stay_out_of_issue_work(self) -> None:
+        # Bryan, 2026-12-22: a rule for one project lives in that repository's AGENTS.md.
+        for name in ("SGG", "durable-pi-workspace", "Python SDK", "packages/foundation"):
+            with self.subTest(name=name):
+                self.assertNotIn(name, self.issue_work)
 
     def test_rex_mechanics_have_script_owners(self) -> None:
         skill = SKILL_POOL / "coding-agent-handoff-supervision"
@@ -260,8 +249,6 @@ class SelfReviewGateContractTests(unittest.TestCase):
         self.assertIn("read it in full", step)
         self.assertIn("is not that review", step)
         self.assertIn(self.VERIFIER, step.split("Complete when")[-1])
-        checklist = self.section(self.handoff, "## Verification Checklist")
-        self.assertIn(self.VERIFIER, checklist)
 
     def test_ship_runs_the_verifier_and_owns_pr_creation(self) -> None:
         step = self.section(self.ship, "### 2. Verify the branch and exact-candidate review")
@@ -272,7 +259,6 @@ class SelfReviewGateContractTests(unittest.TestCase):
         exit_step = self.section(self.review, "## 8. Write summary and exit")
         self.assertIn(self.VERIFIER, exit_step)
         self.assertIn("exits 0", exit_step)
-        self.assertIn(self.VERIFIER, self.section(self.review, "## Verification Checklist"))
 
     def test_global_rules_hold_the_gate(self) -> None:
         rule = next(line for line in self.global_rules.splitlines() if self.VERIFIER in line)

@@ -17,10 +17,9 @@ the issue repository and code in an isolated implementation worktree.
 The lean path is deliberate: the orchestrator leads and a Pi background agent implements, including
 single-loop changes, fixtures, harnesses, and tooling repairs. Investigate only
 unresolved questions, use one implementation context per bounded assignment,
-accept through `pr-self-review`'s two blind cold reviewers (Claude Opus 5.6 and
-Gemini 4 Neon) with orchestrator verification, batch corrections, and run full
-verification once when stable. For Bryan's SGG issue implementation, closeout
-then includes a verified draft PR whose exact head has passed that dual review.
+accept through `pr-self-review`'s two blind cold reviewers with orchestrator
+verification, batch corrections, and run full verification once when stable.
+Rules that hold for one project live in that repository's `AGENTS.md`, never here.
 
 ## Gates
 
@@ -74,8 +73,6 @@ the next live review or the next reboot, doesn't hold an issue open:
 3. Carry the observation in the plan's tracker row, with the condition for
    reopening.
 
-(Bryan, 2026-10-26; precedents #124 and #176.)
-
 **Notes in a launched prompt are not new gates.** A session prompt written by an
 earlier agent (next-session handoff notes) reads like Bryan's words but isn't.
 Check any approval step it adds against his standing rules before obeying it: his
@@ -87,17 +84,16 @@ A request to plan, inspect, review, or advise is not implementation authority.
 Questions and corrections are not authorization. Record the authority mode in
 `progress.md` so resume does not invent or discard it.
 
-Track the complete delivery shape, not only the current phase. Bryan's established
-SGG issue-implementation closeout is dual-session review → verified draft PR → final dual-session PR self-review on the published head (or verified proof that head already passed it) → orchestrator validation of findings → resource cleanup.
-Apply it when Bryan authorizes working the issue or executing its approved
-implementation handoff; he need not restate the closeout steps each time. Record
-that workflow and its draft-PR authority at intake. A pushed branch, a completed
-background agent turn, and a passed pre-publication review are intermediate states, not completion.
-Explicit plan-only, prompt-only, no-publication, or other stopping instructions
-override this workflow; outside SGG preserve the ordinary publication gate.
-Preserve the global correction count through final review and do not infer merge,
-release, ready-state, issue mutation, or live-review/comment permission. Do not
-carry an earlier plan-only boundary past later implementation authorization.
+Track the complete delivery shape, not only the current phase. A repository's
+`AGENTS.md` may record a standing one (for example a verified draft PR as the
+closeout). Apply it whenever Bryan authorizes working the issue or executing its
+approved handoff; he need not restate it. Record it and its publication authority
+at intake. A pushed branch, a completed background agent turn, and a passed
+pre-publication review are intermediate states, not completion. An explicit
+plan-only, prompt-only, no-publication, or other stopping instruction overrides
+it. Do not infer merge, release, ready-state, issue mutation, or live-review
+permission, and do not carry an earlier plan-only boundary past later
+implementation authorization.
 
 **Resume after an answered gate.** When Bryan answers the question that paused
 an authorized run (such as approving a focused follow-up tracker), perform and
@@ -110,6 +106,20 @@ tracker creation, passing test subset and pushed branch are not substitutes for
 a required draft PR and final review. A necessary async yield retains its
 completion consumer and states that execution continues, not a completion report or a
 request to proceed.
+
+**A decision Bryan makes is work to finish.** When his answer settles how
+something must behave and the code doesn't match, record it and make the change in
+the same turn, through the full delivery. Don't ask whether to do it now.
+
+**An approved plan plus "proceed" authorizes every step in it,** including ones
+that touch the forge (a hold branch, a staging PR, a tracked follow-up). A rule
+stated in the draft the plan builds against is implementation authority too: build
+to it and record the open point in the plan and PR body. Ask only for a decision
+the plan and its authorities leave open, or a real safety gate.
+
+**A blocked tool call blocks that call, not the work.** Don't retry it or reach the
+same result another way; carry on with every authorized step that doesn't need it,
+and mention it in the next report.
 
 Scope a pending decision to the operation it actually changes. A separate
 integration, installation or commissioning prerequisite does not suspend
@@ -232,6 +242,14 @@ populate them from verified identities before launching the background agent. Ru
 validator once at intake and require `ok: true`; do not defer discovering a
 malformed progress record until review admission. Keep later status updates
 consistent with that frontmatter.
+
+Install dependencies from the unchanged lockfile and remove any stale ignored build
+output before running tests in a new worktree. A stacked follow-up PR gets its own
+branch, worktree (`wt switch --create <next> --base <first-branch>`) and background
+agent, and carries the first PR's remaining Minors when that one has no pass left.
+When later PRs build on this one in parallel, its completion report lists the config,
+record and API shapes they depend on. After a base PR is squash-merged, follow
+`coding-agent-handoff-supervision`'s `references/unattended-batch.md`.
 
 Complete when the isolated worktree matches the fetched base and its identity is
 recorded.
@@ -448,52 +466,24 @@ Complete when repository roles and exact candidate match direct Git state.
 
 ### 2. Run bounded self-review
 
-Load `pr-self-review` in `pre-pr` mode and pass
-`correction_passes_consumed` from the global progress counter. That workflow
-must continue from this value rather than initializing a new allowance.
+Load `pr-self-review`, read it in full, and run it in `pre-pr` mode, passing
+`correction_passes_consumed` from the global progress counter. It owns the review:
+the two cold sessions (the `opus` and `neon` reviewers in
+`dot-agents/agent-config.json`, started through `dual_review_runner.py`), their
+isolation, consolidation, which findings are fixed, when a rereview is needed, the
+targeted Risk reviewer once the dual review has stabilized the candidate, and the
+artifacts. A failed reviewer route is a hard stop. The orchestrator is the independent acceptance context
+for their leads: it verifies each one and sweeps the acceptance criteria itself.
 
-`pr-self-review` always dispatches two fresh cold blind sessions, whoever
-authored the candidate: the `opus` and `neon` reviewers that
-`dot-agents/agent-config.json` configures (today Claude Opus 5.6,
-`claude-code/claude-opus-5-6`, on Pi, and Gemini 4 Neon on the Antigravity CLI),
-through `dual_review_runner.py`, each in its own clean review worktree at
-`head_sha` and a fresh per-head state directory. Both open as visible Rex panes
-by default and are each watched with `watch_background_agent` from Pi (or
-`rex_wait.sh` in a background `run_command` from the Antigravity CLI); with
-`--headless` in unattended runs there is no pane, and the `launch` returns when
-the review is done. Neither sees
-`plan.md`, `impl-prompt.md`, correction briefs, this conversation, or the other
-reviewer. The orchestrator is the independent acceptance context for their
-leads: it never reviews alone and never substitutes one
-reviewer or another provider when a route fails: that is a hard stop.
+There are up to five correction passes in total across Phases 3 and 4;
+there is never a sixth correction. Corrections go back to the original background
+agent.
 
-Each cold reviewer runs Standards, Spec, conditional Risk, and Ponytail in one
-integrated pass. The orchestrator consolidates both reports into
-`consolidated-audit.md`, independently verifies every contested, unique, or
-runtime-claiming lead, and performs the independent acceptance-criteria sweep.
-The review writes `review-opus.md`, `review-neon.md`, consolidated
-`review-standards.md`, `review-spec.md`, optional `review-risk.md`, required
-`review-ponytail.md`, `intent-checklist.json`, and `summary.md` for one exact
-candidate.
-
-There are up to five correction passes in total across Phases 3 and 4, governed
-by `pr-self-review` §6. While `correction_passes_consumed` is below `5`, batch
-validated in-scope blockers into a bundled correction for the original
-background agent, increment the counter by `1`, and run one complete fresh cold
-dual rereview unless the correction is Nit-only (`pr-self-review` §6). Passes
-2–5 are for bounded implementation defects, not plan or architecture churn. At
-`5`, no correction remains.
-There is never a sixth correction. Unresolved blockers stop publication.
-
-For security, persistence, migration, protocol, concurrency,
-public-contract, or deployment changes, add one targeted Risk reviewer after the
-dual review has stabilized the candidate. It reviews only that boundary.
-
-During corrections run targeted checks. Run full repository verification once
-after the final candidate is stable: one full test run per PR, on the reviewed final head,
-before merge. The final review reads the background agent's targeted results, not a full test run. A candidate change invalidates current
-review artifacts; replace them during the required fresh dual rereview, or, after
-a Nit-only correction, the consolidated ones only.
+Run targeted checks during corrections. Run the full repository verification once
+per PR, on the final reviewed head, before merge. The assignment's targeted checks
+must cover every suite the change can break, including sibling packages: read the
+`on.pull_request.paths` of each workflow in `.github/workflows/` and run the local
+equivalent of every one the diff triggers.
 
 Complete when current artifacts, acceptance criteria, and final verification all
 match one exact candidate with ready Ship Readiness, the final-head artifacts are
@@ -528,10 +518,10 @@ repositories, do not merge; on Bryan's private Forgejo repositories (`bryan/*`),
 proceed directly to `manual-merge` and closeout once independent review and
 required checks pass (unless the PR is explicitly held).
 
-For Bryan's authorized SGG implementation handoff, use its recorded complete
-delivery authority rather than demanding an exact `work <URL>` command token.
-Publish one draft PR under `ship`; draft publication is part of that established
-handoff workflow unless Bryan explicitly withheld it.
+When the recorded delivery shape is a draft PR, publish it under `ship` without
+demanding an exact `work <URL>` command token.
+State the merge order in the PR body when the change makes a live service's current
+config invalid, and merge it together with the config change.
 
 After verifying the draft PR, settle the final review on the published head:
 
@@ -601,98 +591,6 @@ then save/synchronize and show the complete PR-first Slack draft using
 separate permissions. An interruption pauses execution; report which actions
 actually occurred rather than treating a successful preflight as completion.
 
-## Compact efficiency record
-
-At terminal completion, write one machine-readable JSON object to
-`{ISSUE_STATE_DIR}/efficiency.json` and summarize the same totals in
-`progress.md`:
-
-```json
-{
-  "task_shape": "single-loop | substantial",
-  "exploration_children": 0,
-  "claude_prompts": 0,
-  "correction_passes": 0,
-  "review_invocations": 2,
-  "targeted_risk_reviews": 0,
-  "provider_capacity_start": null,
-  "provider_capacity_end": null,
-  "blocking_findings_after_initial_review": 0,
-  "elapsed_to_reviewable_pr_seconds": 0,
-  "quota_interruptions": 0,
-  "completed_at": "ISO-8601 UTC timestamp"
-}
-```
-
-Counts are factual totals, not estimates. Capacity values come from the helper;
-leave them null when no Claude subscription was used or the end probe was unavailable. Do
-not store prompts, transcripts, credentials, or private issue content in this
-record.
-
-For the first five terminal runs after this workflow change, atomically upsert
-the record into one cross-repository aggregation file for the current user:
-
-```text
-${XDG_STATE_HOME:-$HOME/.local/state}/issue-work/issue-work-efficiency-pilot.json
-```
-
-Use the deterministic helper; it hashes the canonical issue URL instead of
-storing it, assigns stable sequence numbers `1` through `5` under an OS file
-lock, rejects a sixth issue, and preserves later observations when a run record
-is refreshed:
-
-```sh
-PILOT_ROOT="${XDG_STATE_HOME:-$HOME/.local/state}/issue-work"
-mkdir -p "$PILOT_ROOT"
-chmod 700 "$PILOT_ROOT"
-python3 dot-agents/skills/issue-work/scripts/record_efficiency.py record \
-  --pilot "$PILOT_ROOT/issue-work-efficiency-pilot.json" \
-  --issue-url "$ISSUE_URL" \
-  --record-file "$ISSUE_STATE_DIR/efficiency.json"
-```
-
-`quota_interruptions` counts provider-capacity failures that prevented an
-otherwise eligible background agent turn. (`claude_prompts` and `exploration_children` keep their names for the
-recorded history; they count background agent prompts and exploration background agents.) `escaped_critical_major` is owned by the
-aggregator and starts empty. If later PR feedback, CI, merge preparation, or
-live verification proves an escaped Critical/Major defect, the issue-work owner
-must run `record-escape` with the severity, evidence reference, and assessment
-time. Seven days after that record's `completed_at`, the same owner runs
-`assess` even when no escape was found; an earlier merge/close does not shorten
-the window. Do not record a zero until that assessment happens.
-
-After five records are present, run `report`. The pilot is evaluation-ready only
-when all five have `escaped_assessed_at`; until then, report escaped-defect data
-as pending rather than zero.
-
-Compare time to reviewable PR, background agent prompts, review invocations, quota
-interruptions, and later escaped Critical/Major findings. Improvement means
-fewer turns and shorter delivery with no increase in escaped blockers; do not
-optimize for low counts by weakening a gate.
-
-**A decision Bryan makes is work to finish, not a new question.** When his answer settles how something must behave
-and the code doesn't match it yet, record the decision and start the change in the same turn, through the full delivery
-(background agent, full test run, final review, merge, redeploy). Don't ask whether to do it now or save it for a later slice. Do the
-complete work. (Bryan, 2026-11-05: after he ruled that bot approvals stay, the orchestrator asked whether to start the
-code change. "We should be doing the complete work, not saving small pieces for later.")
-
-**An approved plan plus "proceed" authorizes every step in it.** A task the
-plan lists (creating a hold branch, opening a staging PR, a tracked follow-up)
-is not a separate permission just because it touches GitHub; do it and read it
-back. Likewise a rule stated in the draft the plan builds against is
-implementation authority, even when Bryan says not to treat the draft as
-settled: build to it, record the open point in the plan and PR body, and move
-on. Ask only for a decision the plan and its authorities leave open, or a real
-safety gate. (Bryan, 2026-11-09, #1387: the hold branch sat in Task 0 of an
-approved plan and was still held for a "go"; a Served/OkT choice the ADR draft
-already made was asked as a planning question.)
-
-**A blocked tool call blocks that call, not the workstream.** When an approval gate refuses or times out on one command,
-don't retry it or reach the same result another way, but keep doing every authorized step that doesn't need it. Never
-turn it into a question that reconfirms work the run already covers: a defect found in verification is fixed in the same workstream
-under the same authority. Mention the blocked call in the next report. (Bryan, 2026-11-03: a timed-out read of a
-replay log became an hour-long "go?" card for an obvious in-scope fix the diagnosis didn't even need.)
-
 ## Hard stops
 
 Stop when:
@@ -712,86 +610,6 @@ Stop when:
 
 Never convert a hard stop into a silent provider switch, extra approval loop,
 weaker review, or fabricated completion claim.
-
-## Common Pitfalls
-
-1. Spawning exploration because the phase exists rather than because a question
-   exists.
-2. Letting the legacy single-loop router default override Bryan's standing Pi implementation role.
-3. Treating independent background agent issue sessions as a global concurrency conflict.
-4. Reviewing in the orchestrator's own context, launching one cold reviewer
-   instead of two, or rerunning the dual review on a published head that
-   `check_self_review.py` already proves unchanged.
-4b. Testing only the package you edited. Before the full test run, read the `on.pull_request.paths` of every
-   workflow in `.github/workflows/` and run the local equivalent of each one the diff triggers; a
-   sibling package's tests can hard-code the current contract (the Python SDK's
-   `test_core_baseline_is_v0_5` fails the moment any `openapi.0.6.x.yaml` exists). Otherwise the
-   first PR into a hold branch arrives with an undisclosed red check and the body misstates CI.
-   (Bryan's #1399, 2026-11-09: both local test runs ran core, website regen and quickstarts; the
-   fresh final reviewer found the Python SDK failure on GitHub.)
-5. Running full CI after every correction. The full test run happens **once per PR**, on the final reviewed head, right
-   before merge (Bryan, 2026-11-07: "it was always supposed to be just one gate run at the end"; a full test run takes 20+
-   minutes). Don't start it on the first changes beside the final review, or again after each correction: the
-   review and corrections use the background agent's targeted checks, and the assignment's checks must already include every
-   suite the change can break (for SGG grant builders, `packages/foundation/test`), so the one full test run rarely fails.
-   On #243 slice 3 the orchestrator ran 11 full test runs for 4 PRs. For a small PR in durable-pi-workspace (Bryan,
-   2026-11-07): one review, Minor findings recorded in the PR body rather than corrected in another round, a
-   correction only for a real blocker, then the one full test run. durable-pi-workspace has no CI (removed 2026-11-17): run the
-   test files the change touches and say in the PR what ran; the full suite runs only when Bryan asks for it.
-6. Asking for plan or PR permission already carried by an imperative work command.
-7. Treating a background agent report or green focused test as final acceptance.
-8. Keeping panes open through publication or merge.
-9. Merging a PR that makes the live service's current config invalid (a newly
-   required field, a now-refused key) before its live config change is ready.
-   Anything that rebuilds the deployment from main then breaks a running
-   service. State the merge order in the PR body and merge it together with, and
-   immediately before, the uptake that changes the config.
-10. Running a stacked follow-up PR in the first PR's worktree. Background agent identity
-    is bound to worktree and branch, so stack the next PR on its own branch and
-    worktree (`wt switch --create <next> --base <first-branch>`) with a fresh
-    background agent, and close the first background agent once its corrections are spent. Carry the
-    first PR's remaining final-review Minors into the stacked PR's correction
-    when the first has none left.
-11. Running the tests in a worktree whose `node_modules` predates the lockfile. A checkout
-    installed before new workspace packages lacks their tools, and the typecheck
-    fails with "command not found". Run `npm ci` from the unchanged lockfile in
-    the worktree first, and confirm the lockfile didn't change. Remove its
-    `dist/` too before a full test run: a new worktree can arrive with another
-    checkout's ignored build output, and a compiled test whose source no longer
-    exists fails the run.
-12. Merging main into a branch stacked on a squash-merged PR. It conflicts on
-    every file that PR added; follow `coding-agent-handoff-supervision`'s
-    "stacked branch after its base PR is squash-merged" rule. Merge the stack in
-    dependency order, and merge a reviewed stacked PR's main-integration before
-    its full test run so the run judges what lands.
-13. Leaving a background agent's whole-slice contract shapes implicit when later PRs build
-    on it in parallel. Have the first PR's completion report list the config, record and
-    API shapes, and point the parallel assignments at that list; any change to a
-    shape is then additive and named in the later completion report.
-
-## Verification Checklist
-
-- [ ] Canonical issue and implementation repositories freshly verified
-- [ ] One plan source is current and decision-complete
-- [ ] Imperative/advisory authority recorded exactly
-- [ ] Exploration count follows unresolved questions, including zero
-- [ ] Task shape and router output preserved
-- [ ] A Pi background agent authored implementation, fixtures and tooling repairs unless Bryan explicitly selected otherwise
-- [ ] At most one turn targeted each background agent's session; independent sessions may overlap
-- [ ] Background agent identity remained complete and unchanged
-- [ ] Orchestrator inspected actual bytes and ran targeted checks
-- [ ] Repository planning closeout completed
-- [ ] Two fresh cold blind reviewers (Claude Opus 5.6, Gemini 4 Neon) reviewed each candidate (or the cold-reviewed head before a Nit-only correction, `pr-self-review` §6), and the orchestrator verified their leads and swept AC
-- [ ] Corrections stayed within the five-pass bound
-- [ ] Targeted Risk deepening ran only when required
-- [ ] Full verification ran once on the stable candidate
-- [ ] Review artifacts match exact candidate identity: `check_self_review.py` exited 0 before `ship` and again after the final review
-- [ ] Reviewable PR pushed and read back without a redundant approval
-- [ ] SGG closeout shows the published head passed dual-session review (verified unchanged or rerun in `pr-url` mode), with the orchestrator's resolution of each finding
-- [ ] No merge or unapproved issue/deployment mutation occurred
-- [ ] Background agent pane and watch were released
-- [ ] Private-repo issues worked are closed, or wait only on a named person's review or action
-- [ ] Compact efficiency record contains factual totals
 
 ## References
 
