@@ -57,13 +57,8 @@ lives in `~/second-brain/` (Forgejo Git), written through `vault-pkm` like any
 other vault, with `knowledge-capture` routing resting-point captures between it
 and workspace vaults.
 
-Retired skills (`apple-notes-pkm`, `vault-capture`, `code-review`, `grilling`,
-`wayfinder`, `tdd`, `diagnosing-bugs`, `codebase-architecture`, `guided-learning`,
-`bot-planning`, `bot-reminders`, `rex`, `gamedev`, `obsidian`, `find-skills`,
-`superwhisper-meetings`, `weekly-planning`, `hex-meeting-notes`,
-`multiagent-pr-review`, `dual-pr-review`, `catalog-review`, `dependency-triage`,
-`dx-preview`, `proven-cores`, `sync-hold-branch`, `technical-demo-preparation`) are listed in
-`RETIRED_SKILL_POOL_TARGETS` so the reconciler prunes any stale symlinks.
+Retired skills are listed in `RETIRED_SKILL_POOL_TARGETS` in the same script, so the
+reconciler prunes any stale symlinks.
 
 The **single authoritative curation source** is the set of `*_SKILLS` Bash arrays
 in [`../scripts/reconcile-agent-skills.sh`](../scripts/reconcile-agent-skills.sh):

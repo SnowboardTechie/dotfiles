@@ -236,6 +236,8 @@ ln -s "$SKILL_POOL/vault-capture"   "$H11/.claude/skills/vault-capture"
 mkdir -p "$H11/.pi/agent/skills"
 ln -s "$SKILL_POOL/code-review"     "$H11/.pi/agent/skills/code-review"
 ln -s "$SKILL_POOL/multiagent-pr-review" "$H11/.pi/agent/skills/multiagent-pr-review"
+RETIRED_UNUSED="catalog-review dependency-triage dx-preview proven-cores sync-hold-branch technical-demo-preparation"
+for n in $RETIRED_UNUSED; do ln -s "$H11/code/dotfiles/dot-agents/skills/$n" "$H11/.pi/agent/skills/$n"; done
 # Unrelated broken and foreign links that must survive.
 ln -s "$H11/nowhere"    "$H11/.claude/skills/diagnose-crash"
 ln -s "$H11/other-pack" "$H11/.claude/skills/omarchy"
@@ -251,6 +253,7 @@ check "t11: check plans the second retired prune"      bash -c 'grep -qE "would 
 check "t11: check plans the local code-review prune" bash -c 'grep -qE "would prune (stale|retired) skill pool link: code-review$" <<<"$1"' _ "$out"
 check "t11: check plans the vault-capture prune"       bash -c 'grep -qE "would prune (stale|retired) skill pool link: vault-capture$" <<<"$1"' _ "$out"
 check "t11: check plans the multiagent-pr-review prune" bash -c 'grep -qE "would prune (stale|retired) skill pool link: multiagent-pr-review$" <<<"$1"' _ "$out"
+check "t11: check plans every unused-skill prune"      test "$(grep -cE "would prune (stale|retired) skill pool link: (${RETIRED_UNUSED// /|})$" <<<"$out")" -eq 6
 check "t11: unrelated broken link is preserved"       bash -c 'grep -q "preserved (foreign symlink): diagnose-crash" <<<"$1"' _ "$out"
 check "t11: foreign package link is preserved"        bash -c 'grep -q "preserved (foreign symlink): omarchy" <<<"$1"' _ "$out"
 check "t11: another skill pool path is preserved"           bash -c 'grep -q "preserved (foreign symlink): agent-workspace" <<<"$1"' _ "$out"
@@ -263,6 +266,7 @@ check "t11: second retired skill pool link is gone"         test ! -L "$H11/.cla
 check "t11: retired local code-review link is gone"  test ! -L "$H11/.pi/agent/skills/code-review"
 check "t11: retired vault-capture link is gone"       test ! -L "$H11/.claude/skills/vault-capture"
 check "t11: retired multiagent-pr-review link is gone" test ! -L "$H11/.pi/agent/skills/multiagent-pr-review"
+check "t11: retired unused-skill links are gone"      bash -c 'for n in $2; do [[ ! -L "$1/.pi/agent/skills/$n" ]] || exit 1; done' _ "$H11" "$RETIRED_UNUSED"
 check "t11: unrelated broken link survived apply"     test -L "$H11/.claude/skills/diagnose-crash"
 check "t11: foreign package link survived apply"      test -L "$H11/.claude/skills/omarchy"
 check "t11: another skill pool path survived apply"         test -L "$H11/.claude/skills/agent-workspace"
