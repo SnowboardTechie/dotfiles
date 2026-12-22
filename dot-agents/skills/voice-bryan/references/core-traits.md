@@ -225,7 +225,9 @@ Three distinct shapes by message type:
   the PR's technical title, and it is not a separate sentence. @ mentions land
   inline at the end of that clause, never as a prefix line. Scope caveats,
   verification status, and post-merge consequences stay in the PR body, not
-  the Slack message. See samples.md 2026-08-24.
+  the Slack message. Write the number bare (`#1539`) and put the full PR URL
+  alone on the next line, never as an inline Markdown link. See samples.md
+  2026-12-22.
 - **Substantive channel post or review ask:** three-paragraph "what / why /
   what to expect after merge" shape. Each paragraph led by a labeling phrase
   ("Quick context on why:", "The reason I think it's safe to land on its
