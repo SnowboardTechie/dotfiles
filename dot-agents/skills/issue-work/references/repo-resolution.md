@@ -137,7 +137,7 @@ Rules:
   `{IMPLEMENTATION_PRIMARY_CHECKOUT}`.
 - Prefer `wt` for creation/switching. The controlled fallback is `git -C
   "{IMPLEMENTATION_PRIMARY_CHECKOUT}" worktree add -b {branch} {path}
-  origin/{DEFAULT_BRANCH}`. See `issue-work` Phase 1.7.
+  origin/{DEFAULT_BRANCH}`. See `issue-work` Phase 1, step 4.
 
 ---
 

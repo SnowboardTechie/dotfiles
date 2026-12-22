@@ -265,9 +265,8 @@ it with `python3 ~/code/dotfiles/dot-agents/lib/terminal_host.py server` and exp
 (in the environment, never as `rex -S`). Before any `window ls` or pane creation,
 `rex whoami --json` must report `block_id == "$REX_BLOCK"` and a non-empty `session_id`.
 Carry `REX_SERVER` in every background command and in the background agent's own
-environment when it is set. If `$REX_BLOCK` still does not resolve, stop and report the
-blocker: when `$REX_BLOCK` does not resolve, never fall back
-to another Rex session or another Rex server.
+environment when it is set. If `$REX_BLOCK` does not resolve even then, stop and report the
+blocker: never fall back to another Rex session or another Rex server.
 
 **Start it silent,** so Rex raises no alerts for it: Pi `PI_PROGRAM_STATUS=0`; Antigravity
 CLI `AGY_CLI_OSC7501=off`, `AGY_CLI_OSC94=off` and `--settings` with `notifications: false`

@@ -9,7 +9,7 @@ batch), follow this shape:
   mid-run.
 - **Workstreams by shared files.** Issues that touch the same files run serially in one
   workstream. Independent workstreams all run in parallel. Bryan sets no cap on how many
-  builders run at once (2026-10-23); only the usage threshold above limits
+  builders run at once (2026-10-23); only the usage threshold in `SKILL.md` step 3 limits
   dispatch. Don't hold a ready workstream because other builders are busy.
 - **The assignment is a file.** Write it in the issue's state
   directory: authority links, settled open questions, required behaviour, tests,

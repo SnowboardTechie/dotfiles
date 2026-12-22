@@ -141,7 +141,7 @@ Say that plainly, and leave the timing to the author and their co-author.
 If several load-bearing decisions need fresh evidence (precedents, source
 constraints, standards), dispatch parallel **read-only** research background agents
 before Phase 3 (on Pi, headless `pi -p --no-session` background agents under the
-read-only-command exception in `coding-agent-handoff-supervision` pitfall 12,
+read-only-command exception in `coding-agent-handoff-supervision` "Hidden and background-only work",
 so they can run `git show` and fetch sources; each returns its draft in its
 final message and you write the file). Split them by decision cluster, not by source. Each background agent
 returns options, trade-offs, a recommendation, and the exact question the

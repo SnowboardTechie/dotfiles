@@ -113,8 +113,8 @@ the same turn, through the full delivery. Don't ask whether to do it now.
 
 **An approved plan plus "proceed" authorizes every step in it,** including ones
 that touch the forge (a hold branch, a staging PR, a tracked follow-up). A rule
-stated in the draft the plan builds against is implementation authority too: build
-to it and record the open point in the plan and PR body. Ask only for a decision
+stated in the draft the plan builds against is implementation authority too, even
+when Bryan says not to treat the draft as settled: build to it and record the open point in the plan and PR body. Ask only for a decision
 the plan and its authorities leave open, or a real safety gate.
 
 **A blocked tool call blocks that call, not the work.** Don't retry it or reach the
@@ -248,7 +248,9 @@ output before running tests in a new worktree. A stacked follow-up PR gets its o
 branch, worktree (`wt switch --create <next> --base <first-branch>`) and background
 agent, and carries the first PR's remaining Minors when that one has no pass left.
 When later PRs build on this one in parallel, its completion report lists the config,
-record and API shapes they depend on. After a base PR is squash-merged, follow
+record and API shapes they depend on. Point the parallel assignments at that list; any
+change to a shape is then additive and named in the later completion report. Merge a
+stack in dependency order. After a base PR is squash-merged, follow
 `coding-agent-handoff-supervision`'s `references/unattended-batch.md`.
 
 Complete when the isolated worktree matches the fetched base and its identity is
