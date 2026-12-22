@@ -65,7 +65,10 @@ FENCE_RE = re.compile(r"^[ \t]*(?:```|~~~)")
 HEADING_RE = re.compile(r"^#{1,6}[ \t]")
 DIVERGENCE_RE = re.compile(r"^(?:\*\*)?Divergence:")
 
-ENV_PREFIX = ["env", "-u", "PI_CLAUDE_CODE_CONFIG_DIR", "-u", "CLAUDE_CONFIG_DIR", "PI_PROGRAM_STATUS=0"]
+# AGENT_HOOKS_DISABLE keeps vault capture and stream rules out of a read-only reviewer: on 2026-12-16
+# vault capture led one to commit and push to the SGG workspace's vault.
+ENV_PREFIX = ["env", "-u", "PI_CLAUDE_CODE_CONFIG_DIR", "-u", "CLAUDE_CONFIG_DIR", "PI_PROGRAM_STATUS=0",
+              "AGENT_HOOKS_DISABLE=1"]
 
 MACOS_REX_CLI = Path(
     "Library/Application Support/com.superlogical.rex/"

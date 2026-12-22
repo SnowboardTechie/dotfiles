@@ -339,6 +339,11 @@ test("stays silent in non-TUI modes, when disabled via env, or when Jev fails", 
 		assert.equal(await disabled.emit("agent_before_settle", { entries: [] }), undefined);
 		assert.equal(disabled.getClassifyCalls().length, 0);
 
+		const reviewer = createHarness({ cwd: repo, homeDir: home, env: { AGENT_HOOKS_DISABLE: "1" } });
+		reviewer.setBranch([msg("u1", "user", "Q"), msg("a1", "assistant", LONG_ANSWER)]);
+		assert.equal(await reviewer.emit("agent_before_settle", { entries: [] }), undefined);
+		assert.equal(reviewer.getClassifyCalls().length, 0);
+
 		const failing = createHarness({
 			cwd: repo,
 			homeDir: home,

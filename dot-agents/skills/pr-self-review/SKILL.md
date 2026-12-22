@@ -126,7 +126,8 @@ Surfaces (each reviewer's `surface` in `agent-config.json`, or `--headless`):
   reviewer as a visible pane in the orchestrator's
   `"<caller tab> Background Agents"` 2x2 tab, the second split beside the
   first, and prints the `watch_background_agent` arguments. Pi starts as
-  `pi --session-id ... @prompt` (`PI_PROGRAM_STATUS=0`, `PI_REX_NO_RENAME=1`).
+  `pi --session-id ... @prompt` (`PI_PROGRAM_STATUS=0`,
+  `AGENT_HOOKS_DISABLE=1`, `PI_REX_NO_RENAME=1`).
   `agy` starts as interactive `agy -i "<prompt>"` with
   `--dangerously-skip-permissions --add-dir <state dir>`
   (`AGENT_HOOKS_DISABLE=1`, `PI_REX_NO_RENAME=1`, `AGY_CLI_OSC7501=off`,

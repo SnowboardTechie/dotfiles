@@ -5,7 +5,7 @@
 // Uses the classifier named in dot-agents/agent-config.json (TypeSafe's Jev decision model,
 // `typesafe/jev-latest`) through `ctx.modelRegistry.classify()` so routine turns cost zero chat-model tokens and
 // stay silent. Only runs in interactive TUI sessions; set `PI_VAULT_CAPTURE=0` to
-// disable. Never silently falls back to a chat model when Jev is unavailable. The vault discovery,
+// disable (`AGENT_HOOKS_DISABLE=1`, which cold reviewers run with, does too). Never silently falls back to a chat model when Jev is unavailable. The vault discovery,
 // questions and thresholds live in dot-agents/lib/vault-capture-core.ts, shared with the Antigravity
 // CLI hook.
 import { homedir } from "node:os";
@@ -108,7 +108,7 @@ export interface VaultCaptureOptions {
 
 export default function (pi: ExtensionAPI, options: VaultCaptureOptions = {}) {
 	const env = options.env ?? process.env;
-	if (env.PI_VAULT_CAPTURE === "0") return;
+	if (env.PI_VAULT_CAPTURE === "0" || env.AGENT_HOOKS_DISABLE === "1") return;
 
 	const homeDir = options.homeDir ?? homedir();
 	const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;

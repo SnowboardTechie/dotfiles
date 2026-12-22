@@ -2,6 +2,7 @@
 // Run: node --test tests/test-stream-rules.ts
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { linksOnlyInstruction, unlinkedReferences } from "../dot-agents/lib/stream-rules-core.ts";
 import init, { broken as brokenRules, prose, RULES } from "../dot-pi/agent/extensions/stream-rules.ts";
 
 const broken = (text: string) => brokenRules(text, new Set())[0]?.id;
@@ -35,8 +36,8 @@ test("prose drops code and link text", () => {
 
 test("a rule fires at most once per prompt", () => {
 	const fired = new Set(["bare-issue-reference"]);
-	assert.deepEqual(brokenRules("see #1", fired), []);
-	assert.deepEqual(brokenRules("see #1 in lane B", fired).map((r) => r.id), ["coined-label"]);
+	assert.deepEqual(brokenRules("see #12", fired), []);
+	assert.deepEqual(brokenRules("see #12 in lane B", fired).map((r) => r.id), ["coined-label"]);
 });
 
 test("every broken rule is reported together", () => {
@@ -59,14 +60,14 @@ function harness() {
 test("a broken reply is withdrawn and asked for again, once per prompt", async () => {
 	const h = harness();
 	await h.handlers.before_agent_start({ messageType: "user" });
-	const r = await h.turnEnd("Done in #12.");
+	const r = await h.turnEnd("Lane C is done.");
 	assert.equal(r.continue, true);
 	assert.deepEqual(r.entries[0], { type: "context_edit", targetId: "m1", replacement: null });
 	assert.equal(r.entries[1].type, "custom_message");
 	assert.equal(r.entries[1].display, false);
-	assert.match(r.entries[1].content, /bare issue or PR number/);
+	assert.match(r.entries[1].content, /labels of your own/);
 	assert.equal(h.notes.length, 1);
-	assert.equal(await h.turnEnd("Done in #12."), undefined, "retry that still breaks it is kept");
+	assert.equal(await h.turnEnd("Lane C is done."), undefined, "retry that still breaks it is kept");
 	await h.handlers.before_agent_start({ messageType: "user" });
 	const both = await h.turnEnd("Done in #12; lane C next.");
 	assert.match(both.entries[1].content, /bare issue[\s\S]*labels of your own/);
@@ -78,10 +79,10 @@ test("a broken reply is withdrawn and asked for again, once per prompt", async (
 
 test("replies with tool calls, errors and clean replies are left alone", async () => {
 	const h = harness();
-	assert.equal(await h.turnEnd("see #1", { toolResults: [{}] }), undefined);
-	assert.equal(await h.turnEnd("see #1", { outcome: "aborted" }), undefined);
+	assert.equal(await h.turnEnd("see #12", { toolResults: [{}] }), undefined);
+	assert.equal(await h.turnEnd("see #12", { outcome: "aborted" }), undefined);
 	assert.equal(
-		await h.turnEnd("", { message: { role: "assistant", content: [{ type: "text", text: "see #1" }, { type: "toolCall" }] } }),
+		await h.turnEnd("", { message: { role: "assistant", content: [{ type: "text", text: "see #12" }, { type: "toolCall" }] } }),
 		undefined,
 	);
 	assert.equal(await h.turnEnd("All clear."), undefined);
@@ -94,5 +95,36 @@ test("every rule has an id, pattern and instruction", () => {
 		assert.ok(r.id && r.instruction && r.pattern instanceof RegExp);
 		assert.ok(!ids.has(r.id));
 		ids.add(r.id);
+	}
+});
+
+test("a number the reply already links, a ranking and a file:// note pass", () => {
+	for (const ok of [
+		"[#123](https://git.example.com/r/issues/123), the login bug, is fixed. Nothing else touches #123.",
+		"See https://github.com/o/r/pull/1454 first. After that, #1454 can merge.",
+		"That's the #1 reason people leave; I'd pick #2.",
+		"Report: file:///Users/bryan/code/x/vault/note.md",
+	]) assert.equal(broken(ok), undefined, ok);
+	assert.equal(broken("PR #7 is ready."), "bare-issue-reference");
+	assert.deepEqual(unlinkedReferences("[#12](https://x/issues/12), #34, PR #7, #34 and `#56`"), ["#34", "#7"]);
+});
+
+test("a reply that only lacks links stays, and just the links are asked for", async () => {
+	const h = harness();
+	await h.handlers.before_agent_start({ messageType: "user" });
+	const r = await h.turnEnd("Done in #12.");
+	assert.equal(r.continue, true);
+	assert.equal(r.entries.length, 1, "the reply is not withdrawn");
+	assert.match(r.entries[0].content, /never links #12\. Reply with only the missing links/);
+	assert.match(h.notes[0], /missing links/);
+	assert.equal(linksOnlyInstruction(brokenRules("#12 in lane C", new Set()), "#12 in lane C"), undefined);
+});
+
+test("AGENT_HOOKS_DISABLE=1 registers nothing", () => {
+	process.env.AGENT_HOOKS_DISABLE = "1";
+	try {
+		assert.deepEqual(Object.keys(harness().handlers), []);
+	} finally {
+		delete process.env.AGENT_HOOKS_DISABLE;
 	}
 });

@@ -195,7 +195,8 @@ FAKE_PI = textwrap.dedent(
     Path(os.environ["FAKE_PI_LOG"]).write_text(json.dumps({
         "args": args,
         "cwd": os.getcwd(),
-        "env": {k: os.environ.get(k) for k in ("CLAUDE_CONFIG_DIR", "PI_CLAUDE_CODE_CONFIG_DIR", "PI_PROGRAM_STATUS")},
+        "env": {k: os.environ.get(k) for k in ("CLAUDE_CONFIG_DIR", "PI_CLAUDE_CODE_CONFIG_DIR", "PI_PROGRAM_STATUS",
+                                              "AGENT_HOOKS_DISABLE")},
     }))
     model = os.environ.get("FAKE_PI_MODEL") or args[args.index("--model") + 1]
     provider, _, model_id = model.partition("/")
@@ -496,8 +497,8 @@ class LaunchRexTests(RunnerTestCase):
             self.assertIn(flag, new)
         self.assertEqual(new[new.index("-c") + 1], str(self.worktree))
         cmd = self.agent_cmd(new)
-        self.assertEqual(cmd[:8], ["env", "-u", "PI_CLAUDE_CODE_CONFIG_DIR", "-u", "CLAUDE_CONFIG_DIR",
-                                   "PI_PROGRAM_STATUS=0", "PI_REX_NO_RENAME=1", str(self.pi)])
+        self.assertEqual(cmd[:9], ["env", "-u", "PI_CLAUDE_CODE_CONFIG_DIR", "-u", "CLAUDE_CONFIG_DIR",
+                                   "PI_PROGRAM_STATUS=0", "AGENT_HOOKS_DISABLE=1", "PI_REX_NO_RENAME=1", str(self.pi)])
         self.assertEqual(cmd[cmd.index("--model") + 1], OPUS_MODEL)
         self.assertEqual(cmd[cmd.index("--thinking") + 1], "high")
         self.assertEqual(cmd[cmd.index("--name") + 1], "pr-12-opus")
@@ -650,6 +651,7 @@ class LaunchHeadlessTests(RunnerTestCase):
         self.assertIsNone(pi["env"]["CLAUDE_CONFIG_DIR"])
         self.assertIsNone(pi["env"]["PI_CLAUDE_CODE_CONFIG_DIR"])
         self.assertEqual(pi["env"]["PI_PROGRAM_STATUS"], "0")
+        self.assertEqual(pi["env"]["AGENT_HOOKS_DISABLE"], "1")
 
         identity = json.loads((self.state_dir / "neon-identity.json").read_text())
         self.assertEqual(identity["surface"], "headless")

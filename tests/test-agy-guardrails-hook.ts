@@ -276,7 +276,7 @@ test("Stop delivers every owed fast check in one continue, in order, and runs th
 		const ts = mockTypeSafe();
 		const env = { TYPESAFE_API_KEY: "test-key" };
 		const first = await hook(box, stop(box), env, ts.fetchImpl);
-		assert.match(first.reason, /rex_wait\.sh[\s\S]*check_self_review\.py[\s\S]*bare issue or PR number/);
+		assert.match(first.reason, /rex_wait\.sh[\s\S]*check_self_review\.py[\s\S]*never links #12/);
 		assert.equal(ts.calls.length, 0, "the vault check waits until nothing earlier fires");
 		assert.deepEqual(await hook(box, stop(box, { continuationActive: true }), env, ts.fetchImpl), { decision: "allow" });
 		const s = state(box);
@@ -327,10 +327,10 @@ test("two identical prompts in a row are two turns when the transcript tells the
 		];
 		writeTranscript(box, first);
 		const at = { cwd: box.noVault, lastUserInput: "continue" };
-		assert.match((await hook(box, stop(box, at))).reason, /bare issue/);
+		assert.match((await hook(box, stop(box, at))).reason, /never links #12/);
 		assert.deepEqual(await hook(box, stop(box, at)), { decision: "allow" });
 		writeTranscript(box, [...first, { type: "USER_INPUT", step_index: 2, content: "continue" }, { type: "PLANNER_RESPONSE", step_index: 3, content: "Now #13." }]);
-		assert.match((await hook(box, stop(box, at))).reason, /bare issue/, "the second prompt has its own fired rules");
+		assert.match((await hook(box, stop(box, at))).reason, /never links #13/, "the second prompt has its own fired rules");
 		assert.equal(state(box).turnStep, "2");
 		await hook(box, run(box, CREATE, { lastUserInput: "continue", transcriptPath: undefined }));
 		assert.equal(state(box).prCreatedUnchecked, true, "an event without a transcript keeps the turn");

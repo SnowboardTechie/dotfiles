@@ -13,10 +13,12 @@
 // code and Markdown link text are ignored, so quoting a pattern never trips it. Every
 // rule the reply breaks goes into one retry, since fixing one at a time let a later
 // retry undo an earlier fix. Each rule fires at most once per prompt, so a reply that
-// still matches after the retry is kept rather than looped on. The rules themselves live in
+// still matches after the retry is kept rather than looped on. A reply whose only fault is an
+// unlinked issue or PR number stays, and Pi is asked for just the missing links.
+// AGENT_HOOKS_DISABLE=1 (cold reviewers) turns this off. The rules themselves live in
 // dot-agents/lib/stream-rules-core.ts, shared with the Antigravity CLI hook.
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { broken, retryInstruction, RULES, type Rule } from "../../../dot-agents/lib/stream-rules-core.ts";
+import { broken, linksOnlyInstruction, retryInstruction, RULES, type Rule } from "../../../dot-agents/lib/stream-rules-core.ts";
 
 export { broken, prose, retryInstruction, RULES, type Rule } from "../../../dot-agents/lib/stream-rules-core.ts";
 
@@ -33,6 +35,7 @@ function hasToolCalls(message: any): boolean {
 }
 
 export default function (pi: ExtensionAPI, rules: Rule[] = RULES) {
+	if (process.env.AGENT_HOOKS_DISABLE === "1") return; // cold reviewers: nobody reads their chat
 	let fired = new Set<string>();
 
 	pi.on("before_agent_start", async (event) => {
@@ -41,19 +44,21 @@ export default function (pi: ExtensionAPI, rules: Rule[] = RULES) {
 
 	pi.on("turn_end", async (event, ctx) => {
 		if (event.outcome !== "completed" || event.toolResults.length > 0 || hasToolCalls(event.message)) return;
-		const hit = broken(replyText(event.message), fired, rules);
+		const text = replyText(event.message);
+		const hit = broken(text, fired, rules);
 		if (hit.length === 0) return;
 		for (const r of hit) fired.add(r.id);
 		const ids = hit.map((r) => r.id);
-		if (ctx.hasUI) ctx.ui.notify(`Stream rules ${ids.join(", ")}: asking for the reply again`, "warning");
+		const linksOnly = linksOnlyInstruction(hit, text);
+		if (ctx.hasUI) ctx.ui.notify(`Stream rules ${ids.join(", ")}: asking for ${linksOnly ? "the missing links" : "the reply again"}`, "warning");
 		return {
 			entries: [
 				...event.entries,
-				{ type: "context_edit", targetId: event.messageEntryId, replacement: null },
+				...(linksOnly ? [] : [{ type: "context_edit" as const, targetId: event.messageEntryId, replacement: null }]),
 				{
 					type: "custom_message",
 					customType: "stream-rule",
-					content: retryInstruction(hit),
+					content: linksOnly ?? retryInstruction(hit),
 					display: false,
 					details: { rules: ids },
 				},

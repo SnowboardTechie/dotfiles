@@ -28,7 +28,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { backgroundCommandWatchNudge, configuredReviewers, runsWait, startsOrPromptsBackgroundAgent } from "../lib/background-watch-core.ts";
 import { GATE_REMINDER, recordCommand } from "../lib/self-review-core.ts";
-import { broken, retryInstruction } from "../lib/stream-rules-core.ts";
+import { broken, linksOnlyInstruction, retryInstruction } from "../lib/stream-rules-core.ts";
 import {
 	boolProbability,
 	captureInstruction,
@@ -258,10 +258,11 @@ function fastGuardrails(input: any, next: GuardrailsState, turns: TranscriptTurn
 		next.nudgedSelfReview = true;
 		reasons.push(GATE_REMINDER);
 	}
-	const hit = broken(lastReply(turns), new Set(next.firedRules));
+	const reply = lastReply(turns);
+	const hit = broken(reply, new Set(next.firedRules));
 	if (hit.length > 0) {
 		next.firedRules = [...next.firedRules, ...hit.map((r) => r.id)];
-		reasons.push(retryInstruction(hit, false));
+		reasons.push(linksOnlyInstruction(hit, reply) ?? retryInstruction(hit, false));
 	}
 	return reasons;
 }
