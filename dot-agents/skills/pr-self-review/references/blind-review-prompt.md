@@ -9,7 +9,7 @@ Render this template twice per review, once for each cold reviewer, and start ea
 | Neon | `{STATE_DIR}/neon-review-prompt.md` | `{STATE_DIR}/review-neon.md` | `neon` | `neon`'s `model` |
 
 `{MODEL}` is the reviewer's `model` in `dot-agents/agent-config.json` `roles.reviewers` (today
-`claude-code/claude-opus-5-5` for `opus` and `gemini-4-neon-high` for `neon`); `check_self_review.py` requires it to
+`claude-code/claude-opus-5-6` for `opus` and `gemini-4-neon-high` for `neon`); `check_self_review.py` requires it to
 contain that reviewer's `model_match`. Never copy a model name from anywhere but that file.
 
 Each reviewer gets its own clean worktree at the frozen `head_sha` (`{REVIEWER_WORKTREE}`). The two renders differ

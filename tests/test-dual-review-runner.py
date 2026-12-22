@@ -39,7 +39,7 @@ PROMPT = SKILL / "references" / "blind-review-prompt.md"
 SESSION = "session:caller"
 CALLER_BLOCK = "block:caller"
 CALLER_TAB = "Dual Review"
-OPUS_MODEL = "claude-code/claude-opus-5-5"
+OPUS_MODEL = "claude-code/claude-opus-5-6"
 NEON_MODEL = "google-ai-ultra/gemini-4-neon"
 AGY_NEON_MODEL = "gemini-4-neon-high"
 REPO_CONFIG = REPO_ROOT / "dot-agents" / "agent-config.json"
@@ -667,11 +667,11 @@ class LaunchHeadlessTests(RunnerTestCase):
         self.assertIn("90%", out["error"])
 
     def test_headless_rejects_model_mismatch(self) -> None:
-        code, out = self.headless("neon", env={"FAKE_PI_MODEL": "claude-code/claude-opus-5-5"})
+        code, out = self.headless("neon", env={"FAKE_PI_MODEL": "claude-code/claude-opus-5-6"})
         self.assertEqual(code, 1)
         self.assertFalse(out["ok"])
         self.assertFalse(out["provenance"]["ok"])
-        self.assertEqual(out["provenance"]["seen"], ["claude-code/claude-opus-5-5"])
+        self.assertEqual(out["provenance"]["seen"], ["claude-code/claude-opus-5-6"])
         self.assertTrue(any("message_end" in p for p in out["problems"]), out)
 
     def test_headless_rejects_report_without_divergence(self) -> None:

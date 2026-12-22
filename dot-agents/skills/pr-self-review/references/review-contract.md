@@ -12,7 +12,7 @@ and dispatches two separate, fresh, cold sessions through `pr-self-review`'s
 [`dot-agents/agent-config.json`](../../../agent-config.json) `roles.reviewers`,
 the single source of truth for their harness, surface, model and thinking:
 
-- `opus`: today `pi`, `claude-code/claude-opus-5-5` at `medium` thinking; and
+- `opus`: today `pi`, `claude-code/claude-opus-5-6` at `medium` thinking; and
 - `neon`: today `agy`, `gemini-4-neon-high` at `high` thinking.
 
 Each runs on the `surface` that config gives it: `rex` is a visible pane,

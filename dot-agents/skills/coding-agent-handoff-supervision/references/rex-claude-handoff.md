@@ -207,7 +207,7 @@ this command; its transcript lands at
 
 ```sh
 AGENT=(env -u CLAUDE_CONFIG_DIR ${REX_SERVER:+"REX_SERVER=$REX_SERVER"} CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1
-  claude --permission-mode auto --model claude-opus-5-5 --effort medium
+  claude --permission-mode auto --model claude-opus-5-6 --effort medium
   --name "$NAME" --session-id "$UUID" "$(cat "$S/<workstream>-prompt.md")")
 ```
 

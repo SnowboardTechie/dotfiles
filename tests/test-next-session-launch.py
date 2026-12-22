@@ -266,10 +266,10 @@ class RexLaunchTest(unittest.TestCase):
         return code, out, shlex.split(typed)
 
     def test_a_pi_session_launches_pi_with_the_prompt_as_its_first_message(self) -> None:
-        code, out, typed = self.pi_launch("--model", "claude-code/claude-opus-5-5", "--thinking", "medium", "--skills", "wayfinder")
+        code, out, typed = self.pi_launch("--model", "claude-code/claude-opus-5-6", "--thinking", "medium", "--skills", "wayfinder")
         self.assertEqual(code, 0, out)
         self.assertEqual((out["agent"], out["foreground_pid"]), ("pi", 77))
-        self.assertEqual(typed, ["pi", "--name", "wf-9", "--model", "claude-code/claude-opus-5-5", "--thinking", "medium",
+        self.assertEqual(typed, ["pi", "--name", "wf-9", "--model", "claude-code/claude-opus-5-6", "--thinking", "medium",
                                  f"@{self.prompt.resolve()}"])
 
     def test_there_is_no_subscription_flag(self) -> None:

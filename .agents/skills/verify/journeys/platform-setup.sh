@@ -72,8 +72,8 @@ expect "pstack's port is not installed into the main Pi directory" \
     test -z "$(jq -r '.packages[] | select(contains("pstack-claude"))' "$H/.pi/agent/settings.json")"
 expect "pstack's directory holds pi-claude-code and the port at its pin" \
     test "$(jq -c .packages "$D/settings.json")" = "[\"https://github.com/earendil-works/pi-claude-code\",\"git:github.com/michael-denyer/pstack-claude@$PSTACK_PIN\"]"
-expect "pstack's directory defaults to claude-code and claude-opus-5-5" \
-    test "$(jq -c '[.defaultProvider, .defaultModel]' "$D/settings.json")" = '["claude-code","claude-opus-5-5"]'
+expect "pstack's directory defaults to claude-code and claude-opus-5-6" \
+    test "$(jq -c '[.defaultProvider, .defaultModel]' "$D/settings.json")" = '["claude-code","claude-opus-5-6"]'
 expect "pstack's model sheet is linked" links_to "$D/pstack-models.md" "$REPO/dot-agents/pstack-forgejo/pstack-models.md"
 expect "pstack's AGENTS.md is linked" links_to "$D/AGENTS.md" "$REPO/dot-agents/GLOBAL-CORE.md"
 expect "pstack's auth.json is mode 600" test "$(stat -f %Lp "$D/auth.json")" = 600

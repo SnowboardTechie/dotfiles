@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 VERIFIER = ROOT / "dot-agents" / "skills" / "pr-self-review" / "scripts" / "check_self_review.py"
 REPO_CONFIG = ROOT / "dot-agents" / "agent-config.json"
 # Report `model` values that satisfy the repository config's `model_match` (claude-opus, gemini-4-neon).
-COLD_MODELS = {"opus": "claude-code/claude-opus-5-5", "neon": "gemini-4-neon-high"}
+COLD_MODELS = {"opus": "claude-code/claude-opus-5-6", "neon": "gemini-4-neon-high"}
 
 
 class CheckSelfReviewTests(unittest.TestCase):
@@ -249,7 +249,7 @@ class CheckSelfReviewTests(unittest.TestCase):
             ("opus", {"reviewer_field": "neon"}, "review-opus.md reviewer"),
             ("opus", {"model": "google-ai-ultra/gemini-4-neon"}, "review-opus.md model"),
             ("neon", {"reviewer_field": "opus"}, "review-neon.md reviewer"),
-            ("neon", {"model": "claude-code/claude-opus-5-5"}, "review-neon.md model"),
+            ("neon", {"model": "claude-code/claude-opus-5-6"}, "review-neon.md model"),
             ("neon", {"model": ""}, "review-neon.md model"),
         ]
         for reviewer, kwargs, phrase in cases:

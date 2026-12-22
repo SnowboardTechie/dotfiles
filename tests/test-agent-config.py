@@ -48,7 +48,7 @@ class AgentConfigTests(unittest.TestCase):
             agent_config.get_implementer(config),
             {
                 "harness": "pi",
-                "model": "claude-code/claude-opus-5-5",
+                "model": "claude-code/claude-opus-5-6",
                 "thinking": "medium",
                 "requires_claude_capacity": True,
             },
@@ -60,7 +60,7 @@ class AgentConfigTests(unittest.TestCase):
             {
                 "harness": "pi",
                 "surface": "rex",
-                "model": "claude-code/claude-opus-5-5",
+                "model": "claude-code/claude-opus-5-6",
                 "thinking": "medium",
                 "model_match": "claude-opus",
                 "requires_claude_capacity": True,

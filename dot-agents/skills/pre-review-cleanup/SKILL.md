@@ -11,7 +11,7 @@ rates it, records what changed and why, and proposes changes to the service's re
 The pre-review service drafts one review task per pull request head. Its drafts are usually right about the code and
 wrong about how much to say. Your job is the review Bryan would have written, and a record of the distance.
 
-Step 2 re-reviews with `teammate-pr-review`'s two blind cold sessions (Claude Opus 5.5 and Gemini 4 Neon), which never
+Step 2 re-reviews with `teammate-pr-review`'s two blind cold sessions (Claude Opus 5.6 and Gemini 4 Neon), which never
 see the draft. The pre-review service itself (`durable-pi-workspace`) is separate and keeps its own single drafter; it
 will adopt this two-session workflow if it proves helpful here.
 
@@ -59,7 +59,7 @@ draft's state and the older drafts.
 
 Run `teammate-pr-review` steps 1 to 3 against the current head first, on the draft path and the `--no-draft` path
 alike: two cold blind sessions, `opus` and `neon`, with the harness, model and thinking `dot-agents/agent-config.json`
-gives them (today `claude-code/claude-opus-5-5` on Pi and `gemini-4-neon-high` on the Antigravity CLI, each on its configured
+gives them (today `claude-code/claude-opus-5-6` on Pi and `gemini-4-neon-high` on the Antigravity CLI, each on its configured
 `surface`, a visible Rex pane or headless), through `dual_review_runner.py`, each in its own Worktrunk worktree at the head. Neither
 reviewer's prompt names, quotes or links any pre-review draft (this head's or an older one), so the bot cannot anchor
 them. No silent downgrade: a failed route stops the review and is reported.

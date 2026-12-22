@@ -411,9 +411,9 @@
   "journey": "platform-setup",
   "file": "scripts/reconcile-pi-pstack.sh",
   "break": "pstack's default model is another one",
-  "old": "MODEL=\"claude-opus-5-5\"",
+  "old": "MODEL=\"claude-opus-5-6\"",
   "new": "MODEL=\"claude-sonnet-5-5\"",
-  "fails_at": "pstack's directory defaults to claude-code and claude-opus-5-5"
+  "fails_at": "pstack's directory defaults to claude-code and claude-opus-5-6"
  },
  {
   "journey": "platform-setup",

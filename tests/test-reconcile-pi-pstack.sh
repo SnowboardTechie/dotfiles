@@ -86,7 +86,7 @@ out="$(run "$H" "$TMP/bin" --check)"; rc=$?
 check "check exits 0" "0" "$rc"
 check "check reports the claude-code package" "yes" "$(yes_if grep -qF "MISSING package $CC" <<<"$out")"
 check "check reports the pinned port" "yes" "$(yes_if grep -qF "MISSING package $PSTACK" <<<"$out")"
-check "check reports the default model" "yes" "$(yes_if grep -qF 'WOULD SET defaultModel <unset> -> claude-opus-5-5' <<<"$out")"
+check "check reports the default model" "yes" "$(yes_if grep -qF 'WOULD SET defaultModel <unset> -> claude-opus-5-6' <<<"$out")"
 check "check reports auth.json" "yes" "$(yes_if grep -q 'MISSING .*/auth.json' <<<"$out")"
 check "check changes nothing" "$before" "$(tree "$H")"
 
@@ -96,7 +96,7 @@ check "apply installs both packages into the pstack directory" \
     "$H/.pi/pstack install $CC|$H/.pi/pstack install $PSTACK" "$(paste -sd'|' "$H/pi-calls")"
 check "apply lists both packages" "[\"$CC\", \"$PSTACK\"]" "$(setting "$H" packages)"
 check "apply sets the provider" '"claude-code"' "$(setting "$H" defaultProvider)"
-check "apply sets the model" '"claude-opus-5-5"' "$(setting "$H" defaultModel)"
+check "apply sets the model" '"claude-opus-5-6"' "$(setting "$H" defaultModel)"
 check "apply links the model sheet" "$SHEET" "$(readlink "$H/.pi/pstack/pstack-models.md")"
 check "apply links AGENTS.md" "$INSTRUCTIONS" "$(readlink "$H/.pi/pstack/AGENTS.md")"
 check "auth.json is mode 600" "600" "$(mode_of "$H/.pi/pstack/auth.json")"
