@@ -114,8 +114,8 @@ the same turn, through the full delivery. Don't ask whether to do it now.
 **An approved plan plus "proceed" authorizes every step in it,** including ones
 that touch the forge (a hold branch, a staging PR, a tracked follow-up). A rule
 stated in the draft the plan builds against is implementation authority too, even
-when Bryan says not to treat the draft as settled: build to it and record the open point in the plan and PR body. Ask only for a decision
-the plan and its authorities leave open, or a real safety gate.
+when Bryan says not to treat the draft as settled: build to it and record the open
+point in the plan and PR body. Ask only for a decision the plan and its authorities leave open, or a real safety gate.
 
 **A blocked tool call blocks that call, not the work.** Don't retry it or reach the
 same result another way; carry on with every authorized step that doesn't need it,
@@ -243,8 +243,8 @@ validator once at intake and require `ok: true`; do not defer discovering a
 malformed progress record until review admission. Keep later status updates
 consistent with that frontmatter.
 
-Install dependencies from the unchanged lockfile and remove any stale ignored build
-output before running tests in a new worktree. A stacked follow-up PR gets its own
+Before running tests in a new worktree, install dependencies from the lockfile, confirm
+it didn't change, and remove any stale ignored build output. A stacked follow-up PR gets its own
 branch, worktree (`wt switch --create <next> --base <first-branch>`) and background
 agent, and carries the first PR's remaining Minors when that one has no pass left.
 When later PRs build on this one in parallel, its completion report lists the config,
@@ -482,7 +482,8 @@ there is never a sixth correction. Corrections go back to the original backgroun
 agent.
 
 Run targeted checks during corrections. Run the full repository verification once
-per PR, on the final reviewed head, before merge. The assignment's targeted checks
+per PR, on the final reviewed head, before merge, unless the repository's `AGENTS.md`
+sets its own rule for full runs. The assignment's targeted checks
 must cover every suite the change can break, including sibling packages: read the
 `on.pull_request.paths` of each workflow in `.github/workflows/` and run the local
 equivalent of every one the diff triggers.
@@ -522,8 +523,9 @@ required checks pass (unless the PR is explicitly held).
 
 When the recorded delivery shape is a draft PR, publish it under `ship` without
 demanding an exact `work <URL>` command token.
-State the merge order in the PR body when the change makes a live service's current
-config invalid, and merge it together with the config change.
+When the change makes a live service's current config invalid, don't merge it until the
+live config change is ready: any rebuild from main would break the service. Merge it
+immediately before that uptake, and state the order in the PR body.
 
 After verifying the draft PR, settle the final review on the published head:
 
