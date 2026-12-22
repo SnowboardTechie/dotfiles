@@ -44,10 +44,10 @@ test("every broken rule is reported together", () => {
 	assert.deepEqual(brokenRules("Tracked in #77 and lane C picks it up.", new Set()).map((r) => r.id), ["bare-issue-reference", "coined-label"]);
 });
 
-function harness() {
+function harness(env: NodeJS.ProcessEnv = {}) {
 	const handlers: Record<string, Function> = {};
 	const notes: string[] = [];
-	init({ on: (name: string, fn: Function) => (handlers[name] = fn) } as any);
+	init({ on: (name: string, fn: Function) => (handlers[name] = fn) } as any, RULES, env);
 	const ctx = { hasUI: true, ui: { notify: (m: string) => notes.push(m) } };
 	const turnEnd = (text: string, extra: Partial<Record<string, unknown>> = {}) =>
 		handlers.turn_end(
@@ -115,16 +115,11 @@ test("a reply that only lacks links stays, and just the links are asked for", as
 	const r = await h.turnEnd("Done in #12.");
 	assert.equal(r.continue, true);
 	assert.equal(r.entries.length, 1, "the reply is not withdrawn");
-	assert.match(r.entries[0].content, /never links #12\. Reply with only the missing links/);
+	assert.match(r.entries[0].content, /never links #12\. Add the missing links/);
 	assert.match(h.notes[0], /missing links/);
 	assert.equal(linksOnlyInstruction(brokenRules("#12 in lane C", new Set()), "#12 in lane C"), undefined);
 });
 
 test("AGENT_HOOKS_DISABLE=1 registers nothing", () => {
-	process.env.AGENT_HOOKS_DISABLE = "1";
-	try {
-		assert.deepEqual(Object.keys(harness().handlers), []);
-	} finally {
-		delete process.env.AGENT_HOOKS_DISABLE;
-	}
+	assert.deepEqual(Object.keys(harness({ AGENT_HOOKS_DISABLE: "1" }).handlers), []);
 });

@@ -3,11 +3,11 @@
 // to capture it before settling.
 //
 // Uses the classifier named in dot-agents/agent-config.json (TypeSafe's Jev decision model,
-// `typesafe/jev-latest`) through `ctx.modelRegistry.classify()` so routine turns cost zero chat-model tokens and
-// stay silent. Only runs in interactive TUI sessions; set `PI_VAULT_CAPTURE=0` to
-// disable (`AGENT_HOOKS_DISABLE=1`, which cold reviewers run with, does too). Never silently falls back to a chat model when Jev is unavailable. The vault discovery,
-// questions and thresholds live in dot-agents/lib/vault-capture-core.ts, shared with the Antigravity
-// CLI hook.
+// `typesafe/jev-latest`) through `ctx.modelRegistry.classify()` so routine turns cost zero chat-model
+// tokens and stay silent. Only runs in interactive TUI sessions; set `PI_VAULT_CAPTURE=0` to disable
+// (`AGENT_HOOKS_DISABLE=1`, which cold reviewers run with, does too). Never silently falls back to a
+// chat model when Jev is unavailable. The vault discovery, questions and thresholds live in
+// dot-agents/lib/vault-capture-core.ts, shared with the Antigravity CLI hook.
 import { homedir } from "node:os";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { getClassifier } from "../../../dot-agents/lib/agent-config.ts";

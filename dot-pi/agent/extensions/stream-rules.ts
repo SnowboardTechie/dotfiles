@@ -34,8 +34,8 @@ function hasToolCalls(message: any): boolean {
 	return Array.isArray(message?.content) && message.content.some((x: any) => x?.type === "toolCall");
 }
 
-export default function (pi: ExtensionAPI, rules: Rule[] = RULES) {
-	if (process.env.AGENT_HOOKS_DISABLE === "1") return; // cold reviewers: nobody reads their chat
+export default function (pi: ExtensionAPI, rules: Rule[] = RULES, env: NodeJS.ProcessEnv = process.env) {
+	if (env.AGENT_HOOKS_DISABLE === "1") return;
 	let fired = new Set<string>();
 
 	pi.on("before_agent_start", async (event) => {

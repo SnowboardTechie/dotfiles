@@ -17,7 +17,7 @@ export interface Rule {
 }
 
 /** A number of 10 or more, or a smaller one named as an issue or PR ("#1 reason" is a ranking). */
-const REFERENCE = /(?:^|[\s(,;:])(?:#(\d{2,})|(?:PRs?|pull requests?|issues?|close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+#(\d))\b/gim;
+const REFERENCE = /(?:^|[\s(,;:])(?:#(\d{2,})|(?:PRs?|pull requests?|issues?|close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+#(\d))\b/im;
 
 /** The issue and PR numbers a reply mentions bare and links nowhere, in order. */
 export function unlinkedReferences(text: string): string[] {
@@ -25,7 +25,7 @@ export function unlinkedReferences(text: string): string[] {
 	const words = withoutCode(text);
 	for (const m of words.matchAll(/\[[^\]\n]*\]\([^)\n]*\)/g)) for (const n of m[0].matchAll(/#(\d+)\b/g)) linked.add(n[1]);
 	for (const m of words.matchAll(/\/(?:issues|pulls?)\/(\d+)\b/g)) linked.add(m[1]);
-	const bare = [...prose(text).matchAll(REFERENCE)].map((m) => m[1] ?? m[2]);
+	const bare = [...prose(text).matchAll(new RegExp(REFERENCE, "gim"))].map((m) => m[1] ?? m[2]);
 	return [...new Set(bare)].filter((n) => !linked.has(n)).map((n) => `#${n}`);
 }
 
@@ -81,7 +81,7 @@ export function broken(text: string, fired: ReadonlySet<string>, rules: Rule[] =
  */
 export function linksOnlyInstruction(hit: Rule[], text: string): string | undefined {
 	if (hit.length !== 1 || hit[0].id !== "bare-issue-reference") return undefined;
-	return `Your last reply stands, but it never links ${unlinkedReferences(text).join(", ")}. Reply with only the missing links, one line each: the link and a few words on what it is. If you can't find a URL, say in plain words what the number refers to. Don't repeat any of the reply, and don't mention this instruction.`;
+	return `Your last reply stands, but it never links ${unlinkedReferences(text).join(", ")}. Add the missing links, one line each: the link and a few words on what it is. If you can't find a URL, say in plain words what the number refers to. Don't write the reply again, and don't mention this instruction. Anything else you were asked to do still stands.`;
 }
 
 /**
