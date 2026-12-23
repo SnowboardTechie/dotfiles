@@ -53,8 +53,12 @@ print(st)')
     n=$((n+1)); [ $n -ge "$ENDED_POLLS" ] && { echo "ENDTURN-NO-COMPLETION-REPORT $H $(date)"; exit 2; }
   else
     n=0
-    if [ "$st" = unanswered ] && [ -f "$T" ] && [ $(( $(date +%s) - $(stat -f %m "$T" 2>/dev/null || stat -c %Y "$T") )) -ge "$STALL" ]; then
-      echo "STALLED-NO-REPLY $T $(date)"; exit 3
+    if [ "$st" = unanswered ] && [ -f "$T" ]; then
+      # Not stat: GNU stat takes BSD's -f as --file-system and exits 0, so a fallback between the two never runs.
+      mtime=$(python3 -c 'import os,sys; print(int(os.path.getmtime(sys.argv[1])))' "$T" 2>/dev/null)
+      if [ -n "$mtime" ] && [ $(( $(date +%s) - mtime )) -ge "$STALL" ]; then
+        echo "STALLED-NO-REPLY $T $(date)"; exit 3
+      fi
     fi
   fi
   sleep "$POLL"

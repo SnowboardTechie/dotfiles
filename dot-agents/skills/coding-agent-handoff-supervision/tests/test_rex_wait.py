@@ -4,11 +4,28 @@ import json
 import os
 import subprocess
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "rex_wait.sh"
 COMPLETION_REPORT = "Changes: done.\n\nDivergence: None\n"
+
+# GNU stat reads -f as --file-system: it prints several lines about the file system and exits 0.
+GNU_STAT = """#!/bin/sh
+case "$1" in
+  -f) printf '  File: "%s"\\n    ID: 100001000000001a Namelen: ?       Type: apfs\\nBlock size: 4096\\n' "$3" ;;
+  -c) echo 0 ;;
+esac
+"""
+
+# BSD stat has no -c.
+BSD_STAT = """#!/bin/sh
+case "$1" in
+  -f) echo 0 ;;
+  *) echo "stat: illegal option -- c" >&2; exit 1 ;;
+esac
+"""
 
 
 def pi(role, stop=None):
@@ -30,10 +47,20 @@ def agy(kind, tool_calls=None):
 
 
 class RexWaitTest(unittest.TestCase):
-    def run_wait(self, records, completion_report=None, cap=3, marker=None, **env):
+    def run_wait(self, records, completion_report=None, cap=3, marker=None, fake_stat=None, age=None, **env):
         with tempfile.TemporaryDirectory() as tmp:
             transcript = Path(tmp, "t.jsonl")
             transcript.write_text("".join(json.dumps(r) + "\n" for r in records))
+            if age is not None:
+                mtime = time.time() - age
+                os.utime(transcript, (mtime, mtime))
+            if fake_stat is not None:
+                bin_dir = Path(tmp, "bin")
+                bin_dir.mkdir()
+                stat = bin_dir / "stat"
+                stat.write_text(fake_stat)
+                stat.chmod(0o755)
+                env["PATH"] = f"{bin_dir}{os.pathsep}{os.environ['PATH']}"
             report = Path(tmp, "h.md")
             if completion_report is not None:
                 report.write_text(completion_report)
@@ -100,6 +127,24 @@ class RexWaitTest(unittest.TestCase):
                 got = self.run_wait([agy("PLANNER_RESPONSE"), agy(kind)], REX_WAIT_STALL_SECONDS="0")
                 self.assertEqual(got.returncode, 3, got.stdout)
                 self.assertIn("STALLED", got.stdout)
+
+    def test_stall_check_works_with_either_stat_first_on_path(self):
+        for name, fake_stat in (("GNU", GNU_STAT), ("BSD", BSD_STAT)):
+            with self.subTest(stat=name):
+                got = self.run_wait([pi("user")], fake_stat=fake_stat, REX_WAIT_STALL_SECONDS="0")
+                self.assertEqual(got.returncode, 3, got.stdout + got.stderr)
+                self.assertIn("STALLED", got.stdout)
+                self.assertEqual(got.stderr, "")
+
+    def test_unanswered_transcript_older_than_the_stall_limit_stalls(self):
+        got = self.run_wait([pi("user")], age=120, REX_WAIT_STALL_SECONDS="60")
+        self.assertEqual(got.returncode, 3, got.stdout + got.stderr)
+        self.assertIn("STALLED", got.stdout)
+
+    def test_unanswered_transcript_newer_than_the_stall_limit_times_out(self):
+        got = self.run_wait([pi("user")], cap=1, age=0, REX_WAIT_STALL_SECONDS="60")
+        self.assertEqual(got.returncode, 1, got.stdout + got.stderr)
+        self.assertIn("TIMEOUT", got.stdout)
 
     def test_divergence_heading_followed_by_a_list_settles(self):
         # A background agent wrote this shape on 2026-11-24 and the watch never settled.
