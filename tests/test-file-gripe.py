@@ -286,7 +286,9 @@ class FileGripe(unittest.TestCase):
         "private forge hostname": ("https://git.snowboardtechie.com/bryan/x",),
         "private key": ("-----BEGIN OPENSSH " + "PRIVATE KEY-----", "-----BEGIN " + "PRIVATE KEY-----"),
         "API token": tuple(prefix + "abc123" for prefix in (
-            "gh" + "p_", "gh" + "o_", "gh" + "s_", "github" + "_pat_", "s" + "k-", "AI" + "za", "xox" + "b-", "xox" + "p-")),
+            "gh" + "p_", "gh" + "o_", "gh" + "s_", "github" + "_pat_", "s" + "k-", "AI" + "za", "xox" + "b-", "xox" + "p-",
+            "glp" + "at-", "xa" + "pp-")) + ("AK" + "IA" + "ABCD1234" * 2, "AS" + "IA" + "ABCD1234" * 2,
+                                         "np" + "m_" + "aB3d" * 9),
     }
 
     def test_public_github_leaks_are_refused_before_any_write(self):
@@ -306,7 +308,9 @@ class FileGripe(unittest.TestCase):
     def test_ordinary_text_passes_the_public_scrub(self):
         self.state |= {"origin": GITHUB.format("kit"), "private": False}
         result = self.file(repro="Open src/home/index.ts and https://example.com/home/page, "
-                                 "run the task-runner with ~/x, /Users/<name>/ and docs.tsx")
+                                 "run the task-runner with ~/x, /Users/<name>/ and docs.tsx, "
+                                 "npm_config_registry, npm_lifecycle_event, npm_package_json, AKIA and "
+                                 "ASIAPACIFICREGIONALOFFICES")
         self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_a_public_forgejo_repository_is_scrubbed_too(self):
@@ -373,6 +377,10 @@ class FileGripe(unittest.TestCase):
         path.write_text(json.dumps(partial))
         self.assertIn("An hour.", self.body(self.run_command(
             "--dry-run", "--json", "--input-json", str(path), "--cost", "An hour.")))
+
+    def test_empty_json_path_is_refused_even_with_every_part_given(self):
+        self.assert_refused(self.file("--input-json", ""), "cannot read")
+        self.assertEqual(self.calls(), [])
 
     def test_bad_input_is_refused(self):
         for args, stdin in (

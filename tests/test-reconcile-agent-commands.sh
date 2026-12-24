@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Tests for scripts/reconcile-agent-commands.sh, the commands it links
-# (forgejo-map, gws, file-gripe) and the forgejo-map launcher. Every run uses a throwaway home under one directory, removed on exit.
-# No network: the launcher is only run with --help, or up to the point where it
-# would need --origin.
+# (file-gripe, forgejo-map, gws), and the forgejo-map and file-gripe launchers.
+# Every run uses a throwaway home under one directory, removed on exit.
+# No network: forgejo-map runs only with --help, a stub python3, or up to a
+# refusal; file-gripe only with --help or up to its no-origin refusal.
 
 set -u
 

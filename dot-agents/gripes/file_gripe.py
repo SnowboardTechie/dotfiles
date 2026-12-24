@@ -60,7 +60,12 @@ SCRUB = (
     ("private key", re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY")),
     (
         "API token",
-        re.compile(r"gh[opsur]_[A-Za-z0-9]|github_pat_|(?<![A-Za-z0-9])sk-[A-Za-z0-9]|AIza[A-Za-z0-9_-]|xox[baprs]-"),
+        re.compile(
+            r"gh[opsur]_[A-Za-z0-9]|github_pat_|glpat-|(?<![A-Za-z0-9])sk-[A-Za-z0-9]|AIza[A-Za-z0-9_-]"
+            r"|xox[baprs]-|xapp-|(?<![A-Za-z0-9])(?:AKIA|ASIA)[A-Z0-9]{16}(?![A-Za-z0-9])"
+            # 20 unbroken characters, so npm_config_registry passes.
+            r"|(?<![A-Za-z0-9_])npm_[A-Za-z0-9]{20}"
+        ),
     ),
 )
 
@@ -257,7 +262,7 @@ def read_gripe(args: argparse.Namespace) -> dict[str, str]:
     if sources.count("-") > 1:
         raise Refused("only one input can come from standard input")
     gripe: dict[str, Any] = {}
-    if args.input_json:
+    if args.input_json is not None:
         try:
             gripe = json.loads(read_input(args.input_json))
         except json.JSONDecodeError as exc:
