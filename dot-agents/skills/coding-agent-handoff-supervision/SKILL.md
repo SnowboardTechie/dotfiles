@@ -94,6 +94,14 @@ one `Divergence:` line: how the result differs from the task as given (another
 approach, changed scope, a new agreement), or `Divergence: None`. Put that line
 in every assignment's completion report list. Check it against the diff and the assignment
 rather than recording it; an unstated difference the diff shows is a finding.
+
+In a personal repository (`bryan/*` on Forgejo, `SnowboardTechie/*` on GitHub), every
+assignment's completion report list also asks for `Gripes:`, just above `Divergence:` in the same
+section: zero to two items of real friction the background agent hit, each with what happened,
+how to reproduce it and what it cost, or `Gripes: None`. The background agent only lists them, so it stays
+inside its edit scope. When settling, the orchestrator checks each one and files it with
+`file-gripe --repo <checkout>`. Leave `Gripes:` out of cold reviews and of work or third-party repositories.
+
 Read the report and the real changes before reporting completion or answering what the background agent said. A lifecycle `done` event is not a completion report. If the report is
 absent, retrieve the final message by reading the recorded background agent's pane after
 checking its identity, or request the missing report from the same background agent

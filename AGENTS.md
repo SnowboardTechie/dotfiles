@@ -47,6 +47,7 @@ tests and history are in [dot-agents/docs/agent-tooling.md](dot-agents/docs/agen
 | Review a PR | `dot-agents/skills/pr-self-review/` + `dot-agents/skills/teammate-pr-review/` + `dot-agents/skills/pre-review-cleanup/` | Two cold reviewers via `dual_review_runner.py`; `dual-pr-review` retired 2026-12-16. [more](dot-agents/docs/agent-tooling.md#pr-review) |
 | `forgejo-map`: the Forgejo Wayfinder adapter as a command | `dot-agents/bin/forgejo-map` + `scripts/reconcile-agent-commands.sh` (run by `setup-platform-configs.sh` and `setup-omarchy.sh`) | [more](dot-agents/docs/agent-tooling.md#forgejo-map) |
 | `gws` with the file credential backend for every caller, agents included | `dot-agents/bin/gws` + `scripts/reconcile-agent-commands.sh` | Keychain-encrypted credentials get deleted by the launchd jobs. [more](dot-agents/docs/agent-tooling.md#gws-wrapper) |
+| `file-gripe`: file friction met during a task as an `agent-gripe` issue | `dot-agents/bin/file-gripe` + `dot-agents/gripes/file_gripe.py` + `scripts/reconcile-agent-commands.sh` | Personal repositories only; public ones are scrubbed. [more](dot-agents/docs/agent-tooling.md#file-gripe) |
 | Forgejo templates for Matt Pocock's skills | `dot-agents/forgejo-tracker/` (`issue-tracker-forgejo.md`, `triage-labels.md`, `domain.md`) | [more](dot-agents/docs/agent-tooling.md#forgejo-templates) |
 | pstack's pull request watcher on Forgejo | `dot-agents/pstack-forgejo/` | Read-only. [more](dot-agents/docs/agent-tooling.md#pstack-pr-watcher) |
 

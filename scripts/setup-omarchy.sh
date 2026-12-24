@@ -121,7 +121,7 @@ Ownership summary:
   settings and deny guardrails into ~/.gemini/antigravity-cli/settings.json
   (preserving local state), links the Antigravity CLI hooks file into
   ~/.gemini/config/hooks.json, links the repository's agent commands
-  (forgejo-map) into ~/.local/bin, and removes only the
+  (forgejo-map, gws, file-gripe) into ~/.local/bin, and removes only the
   retired Hindsight / context-mode / claude-mem entries from Claude, Pi, and
   OpenCode JSON settings (native memory and data untouched) — nothing else.
 

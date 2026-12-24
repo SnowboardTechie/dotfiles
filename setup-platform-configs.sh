@@ -182,7 +182,7 @@ else
         echo "  (Matt Pocock's skills incomplete; resolve the reported problem and re-run)"
 fi
 
-# Repository commands for agents (forgejo-map), linked into ~/.local/bin.
+# Repository commands for agents (dot-agents/bin/), linked into ~/.local/bin.
 echo ""
 "$REPO_ROOT/scripts/reconcile-agent-commands.sh" --apply || \
     echo "  (Agent commands incomplete; resolve the reported conflict and re-run)"

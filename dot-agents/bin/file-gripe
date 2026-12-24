@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# file-gripe: run dot-agents/gripes/file_gripe.py as a command, to file a gripe
+# (friction met during a task) on one of Bryan's personal repositories.
+#
+# Every argument passes through unchanged. `file-gripe --help` has the usage.
+# Linked into ~/.local/bin by scripts/reconcile-agent-commands.sh.
+set -euo pipefail
+
+# Follow symlinks to this file's real location, so the script is found when
+# the command is reached through ~/.local/bin.
+self="${BASH_SOURCE[0]}"
+while [[ -L "$self" ]]; do
+    target="$(readlink "$self")"
+    if [[ "$target" == /* ]]; then
+        self="$target"
+    else
+        self="$(dirname "$self")/$target"
+    fi
+done
+bin_dir="$(cd "$(dirname "$self")" && pwd -P)"
+script="$(dirname "$bin_dir")/gripes/file_gripe.py"
+
+if [[ ! -f "$script" ]]; then
+    echo "file-gripe: file_gripe.py not found beside $bin_dir" >&2
+    exit 2
+fi
+
+exec python3 "$script" "$@"

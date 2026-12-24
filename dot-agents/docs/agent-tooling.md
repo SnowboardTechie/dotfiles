@@ -284,6 +284,27 @@ Location: `dot-agents/bin/gws` + `scripts/reconcile-agent-commands.sh` (which li
 
 gws 0.22.5 deletes `~/.config/gws/credentials.enc` when it can't decrypt it, which happens whenever the file was written under the other backend (macOS Keychain versus `~/.config/gws/.encryption_key`). The SGG prep and Hermes launchd jobs pin `GOOGLE_WORKSPACE_CLI_KEYRING_BACKEND=file`, and interactive zsh exports it from `dot-config/zsh/env.zsh`, but agent tool shells (Pi's bash, non-interactive zsh) load neither. Their `gws` calls used the Keychain, and on 2026-12-17 the prep job then deleted a fresh login. The wrapper defaults the variable to `file` (an explicit value wins) and execs the next `gws` on PATH that isn't itself; with none it exits 127. Tests: `bash tests/test-gws-wrapper.sh`.
 
+### file-gripe
+
+Task: `file-gripe`: file friction met during a task as an `agent-gripe` issue.
+
+Location: `dot-agents/bin/file-gripe` (launcher) + `dot-agents/gripes/file_gripe.py`, linked into `~/.local/bin` by `scripts/reconcile-agent-commands.sh`
+
+```bash
+file-gripe --title "..." --happened "..." --repro "..." --cost "..."   # about the repository here
+file-gripe --input-json - <<<'{"title": "...", "happened": "...", "repro": "...", "cost": "..."}'
+file-gripe --dry-run ...                                               # preview; calls no forge
+```
+
+`--happened-file`, `--repro-file` and `--cost-file` read a part from a file (`-` is standard input); `--repo <path>` or `--origin <url>` names another repository; `--json` prints the result as JSON. When to file one is in `dot-agents/GLOBAL-CORE.md`; the `nightly-gripes` job in `pi-bots` acts on them.
+
+- **Where it files.** Only `bryan/*` on the personal Forgejo and `SnowboardTechie/*` on GitHub, over SSH or HTTPS; every other origin is refused before any network call. Gripes about `bryan/dotfiles` and `bryan/pi-bots` go to the private `bryan/dotfiles-workspace` with an `Implementation repository:` line. A repository that moved to another name is refused, because `gh` would follow it to its new owner.
+- **Public repositories.** It asks the forge whether the target is public, and files nothing if it can't tell. For a public one (GitHub or Forgejo) it refuses home paths, `.ts.net` names, the Forgejo hostname, private keys and API token prefixes, naming the categories and never the text. `--dry-run` asks no forge, so it scrubs every GitHub target unless `--private` is given, and a Forgejo target only with `--public`.
+- **Label.** It lists every page of labels and creates `agent-gripe` only when missing. `tea api` exits 0 on an HTTP error, so each answer is checked by its content.
+- **Exit codes.** 0 filed or previewed, 1 a forge call failed, 2 refused or bad input (nothing filed).
+
+`FILE_GRIPE_GIT`, `FILE_GRIPE_TEA` and `FILE_GRIPE_GH` replace the three commands in the tests: `python3 tests/test-file-gripe.py`.
+
 ### Forgejo templates
 
 Task: Forgejo templates for Matt Pocock's skills.

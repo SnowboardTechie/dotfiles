@@ -40,7 +40,7 @@ order: `Sub-features`, `How to get to it (user POV)`, `Driving it with dotfiles-
 | [Agent skill links](./agent-skills.md) | `agent-skills` | 2026-11-16 |
 | [Omarchy additive setup](./omarchy-setup.md) | `omarchy-setup` | 2026-11-16 |
 | [macOS setup after Stow](./platform-setup.md) | `platform-setup` | 2026-11-17 |
-| [Agent commands on PATH](./agent-commands.md) | `agent-commands` | 2026-11-16 |
+| [Agent commands on PATH](./agent-commands.md) | `agent-commands` | 2026-12-24 |
 | [Shell additions in ~/.bashrc](./shell-additions.md) | `shell-additions` | 2026-11-16 |
 
 "Last proved" means the journey passed on the unbroken checkout and failed at the predicted claim on each break below,
@@ -104,10 +104,14 @@ restored. Rerun them all with `../scripts/prove-breaks`. Add a row and an entry 
 | conflicts reported but the run exits 0 | `scripts/reconcile-agent-commands.sh` | `agent-commands` | file, check: exits 1 |
 | a live link into another checkout is treated as stale and repointed | `scripts/reconcile-agent-commands.sh` | `agent-commands` | live-link, check: exits 1 |
 | forgejo-map no longer follows its own link to find the adapter | `dot-agents/bin/forgejo-map` | `agent-commands` | --help exits 0 |
-| a stale link left by a removed worktree is reported but not repaired | `scripts/reconcile-agent-commands.sh` | `agent-commands` | the link now points here |
+| a stale link left by a removed worktree is reported but not repaired | `scripts/reconcile-agent-commands.sh` | `agent-commands` | the file-gripe link now points here |
 | check creates `~/.local/bin` | `scripts/reconcile-agent-commands.sh` | `agent-commands` | check left the home unchanged |
-| apply also drops a stray file into `~/.local` | `scripts/reconcile-agent-commands.sh` | `agent-commands` | apply changed nothing but the link |
+| apply also drops a stray file into `~/.local` | `scripts/reconcile-agent-commands.sh` | `agent-commands` | apply changed nothing but the links |
 | every apply rewrites a stamp file | `scripts/reconcile-agent-commands.sh` | `agent-commands` | second apply left the home identical |
+| file-gripe no longer follows its own link to find its script | `dot-agents/bin/file-gripe` | `agent-commands` | file-gripe --help exits 0 |
+| file-gripe accepts any owner's repository | `dot-agents/gripes/file_gripe.py` | `agent-commands` | file-gripe for a work repository exits 2 |
+| the gws wrapper no longer defaults to the file credential backend | `dot-agents/bin/gws` | `agent-commands` | gws runs the real gws with the file credential backend |
+| only forgejo-map is linked | `scripts/reconcile-agent-commands.sh` | `agent-commands` | check says it would link file-gripe |
 | `~/.bashrc` created when missing | `scripts/reconcile-shell-additions.sh` | `shell-additions` | ~/.bashrc still does not exist |
 | the line appended on every apply | `scripts/reconcile-shell-additions.sh` | `shell-additions` | a second apply appends nothing |
 | the shared aliases stop loading in bash | `dot-config/shell/aliases.sh` | `shell-additions` | gs is git status |

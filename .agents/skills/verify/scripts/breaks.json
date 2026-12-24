@@ -309,7 +309,7 @@
   "break": "a stale link left by a removed worktree is reported but not repaired",
   "old": "            ln -sfn \"$src\" \"$dest\"",
   "new": "            true",
-  "fails_at": "the link now points here"
+  "fails_at": "the file-gripe link now points here"
  },
  {
   "journey": "agent-commands",
@@ -325,7 +325,7 @@
   "break": "apply also drops a stray file into ~/.local",
   "old": "        mkdir -p \"$DEST_DIR\"\n        ln -s \"$src\" \"$dest\"",
   "new": "        mkdir -p \"$DEST_DIR\"\n        touch \"$HOME/.local/.agent-commands-stamp\"\n        ln -s \"$src\" \"$dest\"",
-  "fails_at": "apply changed nothing but the link"
+  "fails_at": "apply changed nothing but the links"
  },
  {
   "journey": "agent-commands",
@@ -334,6 +334,38 @@
   "old": "echo \"Agent commands (${MODE#--}) for $DEST_DIR\"",
   "new": "echo \"Agent commands (${MODE#--}) for $DEST_DIR\"\n[[ $MODE == --apply && -d \"$DEST_DIR\" ]] && date +%s%N >\"$DEST_DIR/.stamp\"",
   "fails_at": "second apply left the home identical"
+ },
+ {
+  "journey": "agent-commands",
+  "file": "dot-agents/bin/file-gripe",
+  "break": "file-gripe no longer follows its own link to find its script",
+  "old": "while [[ -L \"$self\" ]]; do",
+  "new": "while false; do",
+  "fails_at": "file-gripe --help exits 0"
+ },
+ {
+  "journey": "agent-commands",
+  "file": "dot-agents/gripes/file_gripe.py",
+  "break": "file-gripe accepts any owner's repository",
+  "old": "if port not in ports or owner.lower() != allowed_owner.lower():",
+  "new": "if port not in ports:",
+  "fails_at": "file-gripe for a work repository exits 2"
+ },
+ {
+  "journey": "agent-commands",
+  "file": "dot-agents/bin/gws",
+  "break": "the gws wrapper no longer defaults to the file credential backend",
+  "old": "KEYRING_BACKEND=\"${GOOGLE_WORKSPACE_CLI_KEYRING_BACKEND:-file}\"",
+  "new": "KEYRING_BACKEND=\"${GOOGLE_WORKSPACE_CLI_KEYRING_BACKEND:-}\"",
+  "fails_at": "gws runs the real gws with the file credential backend"
+ },
+ {
+  "journey": "agent-commands",
+  "file": "scripts/reconcile-agent-commands.sh",
+  "break": "only forgejo-map is linked",
+  "old": "    [[ -f \"$src\" && -x \"$src\" ]] || continue",
+  "new": "    [[ \"$src\" == */forgejo-map ]] || continue",
+  "fails_at": "check says it would link file-gripe"
  },
  {
   "journey": "shell-additions",

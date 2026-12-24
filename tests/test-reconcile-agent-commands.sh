@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Tests for scripts/reconcile-agent-commands.sh and the forgejo-map launcher it
-# links. Every run uses a throwaway home under one directory, removed on exit.
+# Tests for scripts/reconcile-agent-commands.sh, the commands it links
+# (forgejo-map, gws, file-gripe) and the forgejo-map launcher. Every run uses a throwaway home under one directory, removed on exit.
 # No network: the launcher is only run with --help, or up to the point where it
 # would need --origin.
 
@@ -36,25 +36,36 @@ run() { # <home> <mode>
     HOME="$1" PATH="$1/.local/bin:$PATH" bash "$RECON" "$2" 2>&1
 }
 
-check "launcher is executable" "yes" "$(yes_no test -x "$LAUNCHER")"
+COMMANDS=(file-gripe forgejo-map gws)
+check "dot-agents/bin holds exactly the commands tested here" "${COMMANDS[*]}" \
+    "$(cd "$REPO_ROOT/dot-agents/bin" && echo *)"
+for name in "${COMMANDS[@]}"; do
+    check "$name is executable" "yes" "$(yes_no test -x "$REPO_ROOT/dot-agents/bin/$name")"
+done
 
 # --- Fresh home -------------------------------------------------------------
 H="$TMP/home-fresh"
 mkdir -p "$H"
 out="$(run "$H" --check)"; rc=$?
 check "check exits 0 on a fresh home" "0" "$rc"
-check "check reports the missing link" "yes" "$(yes_no has "MISSING $H/.local/bin/forgejo-map" "$out")"
+for name in "${COMMANDS[@]}"; do
+    check "check reports the missing $name link" "yes" "$(yes_no has "MISSING $H/.local/bin/$name" "$out")"
+done
 check "check creates nothing" "no" "$(yes_no test -e "$H/.local")"
 
 out="$(run "$H" --apply)"; rc=$?
 check "apply exits 0" "0" "$rc"
-check "apply links forgejo-map" "$LAUNCHER" "$(readlink "$H/.local/bin/forgejo-map")"
-check "apply says it linked" "yes" "$(yes_no has "Linked $H/.local/bin/forgejo-map" "$out")"
+for name in "${COMMANDS[@]}"; do
+    check "apply links $name" "$REPO_ROOT/dot-agents/bin/$name" "$(readlink "$H/.local/bin/$name")"
+    check "apply says it linked $name" "yes" "$(yes_no has "Linked $H/.local/bin/$name" "$out")"
+done
 
 before="$(listing "$H/.local/bin")"
 out="$(run "$H" --apply)"; rc=$?
 check "second apply exits 0" "0" "$rc"
-check "second apply reports OK" "yes" "$(yes_no has "OK   $H/.local/bin/forgejo-map" "$out")"
+for name in "${COMMANDS[@]}"; do
+    check "second apply reports $name OK" "yes" "$(yes_no has "OK   $H/.local/bin/$name" "$out")"
+done
 check "second apply changes nothing" "$before" "$(listing "$H/.local/bin")"
 out="$(run "$H" --check)"; rc=$?
 check "check after apply exits 0" "0" "$rc"
@@ -127,6 +138,13 @@ check "linked launcher --help is the adapter's" "yes" "$(yes_no has "Determinist
 out="$(cd "$elsewhere" && "$LINKED" frontier --help 2>&1)"; rc=$?
 check "linked launcher subcommand --help exits 0" "0" "$rc"
 check "linked launcher subcommand --help names --map" "yes" "$(yes_no has "--map MAP" "$out")"
+
+out="$(cd "$elsewhere" && "$H/.local/bin/file-gripe" --help 2>&1)"; rc=$?
+check "linked file-gripe --help exits 0 outside a repository" "0" "$rc"
+check "linked file-gripe --help is file_gripe.py's" "yes" "$(yes_no has "usage: file-gripe" "$out")"
+out="$(cd "$elsewhere" && "$H/.local/bin/file-gripe" --title t --happened h --repro r --cost c 2>&1)"; rc=$?
+check "linked file-gripe outside a repository exits 2" "2" "$rc"
+check "linked file-gripe outside a repository says why" "yes" "$(yes_no has "'origin' remote" "$out")"
 
 # A stub python3 records exactly what the launcher passes on, so the origin
 # rule is tested without a network call.
