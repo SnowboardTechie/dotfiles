@@ -1,6 +1,6 @@
 ---
 name: coding-agent-handoff-supervision
-description: Use when Bryan says "hand off", "hand this off", "handoff" or "do a handoff", or otherwise gives work to a background agent; also for visible CLI or Matrix coding-agent handoffs. A handoff is a background agent this session starts, watches and reports on, never a prompt for Bryan to paste and never a session he drives (that is "launch", next-session).
+description: Use when Bryan says "hand off", "hand this off", "handoff", "do a handoff", asks for "subagents", or asks to have Opus/Neon/background agents implement, review, or check something; also for visible CLI or Matrix coding-agent handoffs. A handoff is a visible background agent this session starts, watches and reports on, never a prompt for Bryan to paste and never a session he drives (that is "launch", next-session).
 version: 3.0.0
 author: Bryan Thompson
 license: MIT
@@ -487,6 +487,11 @@ or out of one.
 - **Refresh live state before a final report.** Read the remote branch and the
   project index again: a parallel session may already have acted on what you are
   about to report as open.
+- **Lead multi-agent opinion/review reports with each agent's own verdict.** When
+  Bryan asks background agents for opinions or a multi-agent check, list each
+  agent's verdict and top 2–3 concrete reasons first (preserving their framing),
+  followed by one crisp line of options and your recommendation. Never bury their
+  opinions inside an orchestrator wall of text.
 
 ## Hidden and background-only work
 

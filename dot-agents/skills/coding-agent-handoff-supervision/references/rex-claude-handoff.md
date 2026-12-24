@@ -184,6 +184,9 @@ background agent removes the tab.
 - `roles.implementer`'s `model` and `thinking` in `dot-agents/agent-config.json` are the
   default (medium thinking set by Bryan, 2026-10-23). Set another model only when Bryan
   explicitly selects it, and a higher thinking level only when he asks; never add a fallback model.
+- **Never pass `--no-extensions` to `pi` when using `claude-code/...` models.** The
+  `claude-code` provider is loaded as a Pi extension; `--no-extensions` strips it and
+  fails with `Model "claude-code/..." not found`.
 - If the background agent doesn't reach a running turn, `capture` its pane before doing
   anything else, so a login or trust prompt isn't lost behind a generic
   failure. Startup prompts remain blockers unless the plan settles them. Never

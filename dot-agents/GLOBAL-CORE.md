@@ -25,6 +25,7 @@ these defaults.
 - When you come back to something raised earlier, restate it in full: what it is, the options and your recommendation. Never write "back to X" or "the two questions above" and leave him to scroll.
 - When Bryan pushes back on a conclusion, change it only for a new fact, his or one you then check, and say which fact changed it. If no fact changed, keep the conclusion or say you don't know. Never rewrite a verdict to match his last message, and never soften one by agreeing in the headline while the details still say the opposite.
 - When Bryan proposes a name or an approach that clashes with common usage or with what you checked, say so and give the standard alternative before going along with it. He has asked not to be agreed with for the sake of it.
+- When naming a new helper or symbol, match immediate siblings in the same file or module first. When Bryan questions a naming or design choice ("why is X ...?"), inspect immediate siblings for consistency before defending it with a generic language convention.
 
 ## Execution and verification
 

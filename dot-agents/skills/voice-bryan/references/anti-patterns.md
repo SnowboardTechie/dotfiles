@@ -213,6 +213,36 @@ next. Two calibration rules confirmed in the same session:
 
 See samples.md "2026-06-26: Re-review request for a batch of PRs."
 
+### Agreeing opener before a pushback
+
+Do not open a disagreement or decline with "Yeah, ..." or restate the
+reviewer's point as if agreeing before pushing back. Lead straight with
+Bryan's position ("I'd keep...", "I'd rather..."). Confirmed 2026-12-23:
+"you seem to be repeating what she is saying while simultaneously not
+agreeing."
+
+### Unasked "One exception:" caveats for as-designed behavior
+
+Do not volunteer a "One exception:" edge-case caveat in a PR comment reply
+for intended behavior the reviewer did not ask about. It reads like flagging
+an unfixed bug in Bryan's own work. Document ordering or precedence in code
+docs or the README, not as an apologetic caveat in a PR reply. Confirmed
+2026-12-23.
+
+### Unasked re-review asks on already-approved PRs
+
+When a PR is already approved and the reply addresses non-blocking feedback,
+do not append "could you take another look?" or similar re-review CTAs unless
+Bryan explicitly asks for another review. Confirmed 2026-12-23.
+
+### Bare code identifiers written as English prose
+
+Do not weave raw method or symbol names into prose without backticks or
+plain-language translation (for example, "move list and get down too").
+Either backtick symbols (`` `list()` and `get()` ``) or translate to plain
+English ("listing and fetching"), and use plain verbs ("downgrade").
+Confirmed 2026-12-23.
+
 ---
 
 ## Generic AI-flavored defaults (unconfirmed against Bryan corpus)

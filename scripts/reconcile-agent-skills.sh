@@ -123,14 +123,14 @@ COMMON_SKILLS=(ship worktrunk update-pr-description pr-self-review teammate-pr-r
 # is `teammate-pr-review` (in COMMON_SKILLS), which loads his `code-review`.
 
 # Shared (~/.agents/skills) serves Pi, the Antigravity CLI and Claude Code alike
-# (33 portable dev, SGG, VPS, life-ops and Rex orchestration skills). The Rex
+# (34 portable dev, SGG, VPS, life-ops and Rex orchestration skills). The Rex
 # workflows (next-session, draw-it, coding-agent-handoff-supervision) are here,
 # not Pi-only, because the Antigravity CLI drives Rex background agents too.
 SHARED_SKILLS=("${COMMON_SKILLS[@]}"
     manual-merge issue-create issue-plan issue-work loop-issue
     adr-and-spec-coach dx-target conforming-tech-specs
     dependency-review sprint-deliverable-update
-    pre-review-cleanup voice-bryan
+    pre-review-cleanup pr-feedback-response voice-bryan
     server-update-checks yunohost-updates
     meeting-notes personal-calendar mt-bachelor-conditions manta-notes manta-review
     next-session draw-it coding-agent-handoff-supervision)

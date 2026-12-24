@@ -87,7 +87,7 @@ Pulled verbatim from samples.md and off-target.md. Use as direct replacements
 when a draft is reaching for stiffer or more AI-flavored alternatives.
 
 **Openers (substantive replies, generic):**
-- "Yeah, ..." (Slack channel posts, PR review, spec comments)
+- "Yeah, ..." (Slack channel posts, PR review, spec comments; agreement or clarification only, never open a pushback or decline with "Yeah, ...")
 - "Very nice, ..." (warm affirmation for a teammate's genuine win or simplification; warmer than a measured "Nice")
 - "Just checking, ..." (clarifying question without an accusatory frame)
 - "Thanks for catching this, ..." (replying to a human reviewer's finding: thank them, then answer. Not "Good call to flag this." Grading their comment is evaluation, not gratitude. See off-target.md 2026-10-20.)
