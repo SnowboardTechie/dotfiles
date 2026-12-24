@@ -41,10 +41,11 @@ order: `Sub-features`, `How to get to it (user POV)`, `Driving it with dotfiles-
 | [Omarchy additive setup](./omarchy-setup.md) | `omarchy-setup` | 2026-11-16 |
 | [macOS setup after Stow](./platform-setup.md) | `platform-setup` | 2026-11-17 |
 | [Agent commands on PATH](./agent-commands.md) | `agent-commands` | 2026-12-24 |
-| [Shell additions in ~/.bashrc](./shell-additions.md) | `shell-additions` | 2026-11-16 |
+| [Shell additions in ~/.bashrc](./shell-additions.md) | `shell-additions` | 2026-12-24 |
 
 "Last proved" means the journey passed on the unbroken checkout and failed at the predicted claim on each break below,
-on that date (`prove-breaks`: 60 of 60 caught).
+on that date. On 2026-12-24 only `agent-commands` (11 of 11 breaks caught) and `shell-additions` (7 of 7) still did:
+the other three journeys fail on an unbroken checkout and need updating to the current scripts.
 
 ## Breaks each journey catches
 
