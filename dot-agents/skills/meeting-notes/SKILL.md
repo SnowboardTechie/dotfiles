@@ -69,9 +69,9 @@ Bryan does not want full meeting transcripts sent over networks, and a cloud
 agent loading one into its context is exactly that. Read only summaries,
 search results and short windows. Run `meetings read --transcript` only piped
 through a local filter like the `jq` window above or `grep -c`; never print it
-whole. The same goes for `superwhisper export`, `superwhisper read`, the
-`meta.json` files under `~/Library/Superwhisper/superwhisper/recordings/` and
-the Hex archive: they all hold full transcripts.
+whole. The same goes for `superwhisper export`, `superwhisper read`, and the
+`meta.json` files under `~/Library/Superwhisper/superwhisper/recordings/`:
+they all hold full transcripts.
 
 ## Reading what you find
 

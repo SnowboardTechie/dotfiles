@@ -24,20 +24,6 @@
 4. Report it as "not found in Superwhisper" with what you checked, never as
    "not recorded".
 
-## The archive from the 2026-12-09 migration
-
-`~/Archives/meeting-migration-2026-12-09/` on Studio (mode 700) holds what
-existed before the move: Hex's data and Markdown exports, Superwhisper's
-folders and database, `~/granola-export` (the 138 Granola meetings as exported
-on 2026-10-23) and `~/sw-export`. `_scripts/hex_to_superwhisper.py` built the
-imported meetings; `staging.report.json` beside its staging output maps each
-Hex id to its Superwhisper folder. Hex itself is uninstalled. Read the archive
-only to answer a question Superwhisper can't, under the same privacy rules.
-
-Meeting audio older than 7 days, and all of Hex's audio, was deleted from it on
-2026-12-09; transcripts, notes and summaries were kept. Its remaining audio is
-dictation (Superwhisper's own `output.ogg` files), not meetings.
-
 ## An empty transcript
 
 An empty transcript usually means transcription failed, not that nobody spoke.
