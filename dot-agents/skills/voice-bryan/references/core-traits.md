@@ -220,21 +220,28 @@ Three distinct shapes by message type:
   Use the impersonal "X is ready for review," NOT the first-person "I got X
   up" that channel posts use; the first-person frame is for volunteering work
   to a room, not for asking specific people. Fuse identifier, plain-language
-  gloss, and ask into one clause: "PR #1115 publishing npm packages without
-  tokens is ready for review". The gloss says what it does in plain words, not
-  the PR's technical title, and it is not a separate sentence. @ mentions land
+  gloss, and ask into one clause: "[PR #1115](https://...) publishing npm
+  packages without tokens is ready for review". The gloss says what it does in
+  plain words, not the PR's technical title, and it is not a separate sentence. @ mentions land
   inline at the end of that clause, never as a prefix line. Scope caveats,
   verification status, and post-merge consequences stay in the PR body, not
-  the Slack message. Write the number bare (`#1539`) and put the full PR URL
-  alone on the next line, never as an inline Markdown link. See samples.md
-  2026-12-22.
+  the Slack message. No terminal period. Embed the PR link on the opening
+  handle, which carries the URL for the whole message (Bryan, 2026-12-29):
+  `[PR #1115](https://...) publishing npm packages without tokens is ready for
+  review, @Reviewer Name`.
+  Copy it with `scripts/copy_rich_text.py` so `Cmd+V` pastes the link
+  clickable, then show the complete draft in chat and say it is on the
+  clipboard. When the copy fails (headless or remote session), use bare `#N`
+  with the full URL alone on the next line, and note that the clipboard copy
+  was unavailable. samples.md 2026-12-22 shows that fallback shape.
 - **Substantive channel post or review ask:** three-paragraph "what / why /
   what to expect after merge" shape. Each paragraph led by a labeling phrase
   ("Quick context on why:", "The reason I think it's safe to land on its
   own:", "One thing I tacked on:"). See samples.md PR #842 review request.
   For a consolidated review queue, open `Sharing these in priority order:` and
   let the sequence carry the priority. Use one unbulleted paragraph per PR,
-  with a blank line between entries. Fuse linked `#N`, a short lowercase gerund gloss,
+  with a blank line between entries. Fuse the embedded link (`[#N](https://...)`,
+  copied with `scripts/copy_rich_text.py`), a short lowercase gerund gloss,
   `is ready for review,`, and the Slack display-name mentions into one line.
   Do not add a separate merge-order explanation, terminal periods, human
   reviewer allocation, a request to split the batch, or a coordination question the

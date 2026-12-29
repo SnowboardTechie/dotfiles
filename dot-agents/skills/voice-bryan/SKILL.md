@@ -48,6 +48,16 @@ standups remain placeholders pending samples in those channels.
 5. **Pattern-match against `references/samples.md`** if channel or register
    feels ambiguous. The corpus is the source of truth; `core-traits.md` is the
    distilled summary.
+6. **Copy a Slack draft that has links.** Write each link inline as Markdown
+   (`[PR #1569](https://...)`) and pipe the final draft,
+   through a quoted heredoc (`<<'EOF'`) so the shell leaves backticks alone, to
+   `python3 <this skill's directory>/scripts/copy_rich_text.py`, which puts it
+   on Bryan's clipboard as rich text so `Cmd+V` in Slack pastes clickable links.
+   Re-copy after every revision. Show the complete draft in chat and say it is
+   on the clipboard, ready to paste. If the script exits non-zero, or Bryan is
+   on another machine, show the fallback instead: bare `#N` in the text, the
+   full URL alone on its own line, and a note that the clipboard copy was
+   unavailable.
 
 ## Assessing a teammate's proposal before replying
 
@@ -115,6 +125,7 @@ closer to target.
 | `references/samples.md` | Corpus of real Bryan messages, organized by channel | When uncertain or to seed `core-traits.md` |
 | `references/off-target.md` | Historical drafts Bryan rewrote, with diagnoses | When stuck on a recurring miss |
 | `references/anti-patterns.md` | Phrases, openings, closings, structural moves to avoid | Every time |
+| `scripts/copy_rich_text.py` | Puts a Markdown draft on the clipboard as rich text (`--dry-run` prints it instead) | Run for every Slack draft with links |
 
 ## For non-Skill agents
 
