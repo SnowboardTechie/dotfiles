@@ -220,20 +220,15 @@ Three distinct shapes by message type:
   Use the impersonal "X is ready for review," NOT the first-person "I got X
   up" that channel posts use; the first-person frame is for volunteering work
   to a room, not for asking specific people. Fuse identifier, plain-language
-  gloss, and ask into one clause: "[PR #1115](https://...) publishing npm
-  packages without tokens is ready for review". The gloss says what it does in
-  plain words, not the PR's technical title, and it is not a separate sentence. @ mentions land
-  inline at the end of that clause, never as a prefix line. Scope caveats,
-  verification status, and post-merge consequences stay in the PR body, not
-  the Slack message. No terminal period. Embed the PR link on the opening
-  handle, which carries the URL for the whole message (Bryan, 2026-12-29):
-  `[PR #1115](https://...) publishing npm packages without tokens is ready for
-  review, @Reviewer Name`.
-  Copy it with `scripts/copy_rich_text.py` so `Cmd+V` pastes the link
-  clickable, then show the complete draft in chat and say it is on the
-  clipboard. When the copy fails (headless or remote session), use bare `#N`
-  with the full URL alone on the next line, and note that the clipboard copy
-  was unavailable. samples.md 2026-12-22 shows that fallback shape.
+  gloss, and ask into one clause, with the PR link embedded on the opening
+  handle (Bryan, 2026-12-29): `[PR #1115](https://...) publishing npm packages
+  without tokens is ready for review, @Reviewer Name`. The gloss says what it
+  does in plain words, not the PR's technical title, and it is not a separate
+  sentence. @ mentions land inline at the end of that clause, never as a prefix
+  line. Scope caveats, verification status, and post-merge consequences stay in
+  the PR body, not the Slack message. No terminal period. Copy it as `SKILL.md`
+  Process step 6 says (`scripts/copy_rich_text.py`); samples.md 2026-12-22 shows
+  the bare-`#N` fallback shape.
 - **Substantive channel post or review ask:** three-paragraph "what / why /
   what to expect after merge" shape. Each paragraph led by a labeling phrase
   ("Quick context on why:", "The reason I think it's safe to land on its

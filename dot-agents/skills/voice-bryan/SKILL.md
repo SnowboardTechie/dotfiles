@@ -52,7 +52,9 @@ standups remain placeholders pending samples in those channels.
    (`[PR #1569](https://...)`) and pipe the final draft,
    through a quoted heredoc (`<<'EOF'`) so the shell leaves backticks alone, to
    `python3 <this skill's directory>/scripts/copy_rich_text.py`, which puts it
-   on Bryan's clipboard as rich text so `Cmd+V` in Slack pastes clickable links.
+   on Bryan's clipboard as rich text so `Cmd+V` in Slack pastes clickable links
+   (on Wayland, paste into Slack on that machine only: `wl-copy` gives
+   plain-text targets the HTML source).
    Re-copy after every revision. Show the complete draft in chat and say it is
    on the clipboard, ready to paste. If the script exits non-zero, or Bryan is
    on another machine, show the fallback instead: bare `#N` in the text, the

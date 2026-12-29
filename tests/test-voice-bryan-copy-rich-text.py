@@ -146,6 +146,15 @@ class Dispatch(unittest.TestCase):
         self.mac.assert_called_once_with(crt.render_html(REVIEW), crt.render_plain(REVIEW))
         run.assert_not_called()
 
+    def test_macos_over_ssh_fails_closed(self):
+        for env in ({"SSH_CONNECTION": "192.0.2.1 50000 192.0.2.2 22"}, {"SSH_TTY": "/dev/ttys001"}):
+            with self.subTest(env):
+                code, out, err, run = self.copy("darwin", env)
+                self.assertEqual((code, out), (1, ""))
+                self.assertIn("SSH session", err)
+                self.mac.assert_not_called()
+                run.assert_not_called()
+
     def test_wayland(self):
         code, out, _, run = self.copy("linux", {"WAYLAND_DISPLAY": "wayland-1"}, "/usr/bin/wl-copy")
         self.assertEqual((code, json.loads(out)), (0, {"copied": True, "backend": "wayland"}))

@@ -21,7 +21,6 @@ INLINE = re.compile(
     r"|\[(?P<label>(?:`[^`\n]+`|\[[^\[\]`\n]*\]|[^\[\]`\n])+)\]"
     r"\((?P<url>https?://(?:[^\s()]|\([^\s()]*\))+)\)"
 )
-NS_UTF8 = 4  # NSUTF8StringEncoding
 HTML_TYPE = "public.html"
 PLAIN_TYPE = "public.utf8-plain-text"
 
@@ -128,6 +127,9 @@ def copy_macos(html_text, plain, *, unique_pasteboard=False):
 def copy_wayland(html_text):
     # wl-copy leaves a child serving the clipboard; an inherited or piped output
     # would keep the caller waiting on that child.
+    # For a text/html copy it also serves the same HTML bytes as text/plain, so
+    # plain-text targets and the Omarchy clipboard bridge receive HTML source.
+    # On Wayland, use this only for pasting into Slack on the same machine.
     done = subprocess.run(
         ["wl-copy", "--type", "text/html"],
         input=html_text.encode("utf-8"),
@@ -141,6 +143,8 @@ def copy_wayland(html_text):
 def copy(html_text, plain):
     """Copy through this machine's clipboard and return the backend's name."""
     if sys.platform == "darwin":
+        if os.environ.get("SSH_CONNECTION") or os.environ.get("SSH_TTY"):
+            raise RuntimeError("no local macOS clipboard in an SSH session")
         copy_macos(html_text, plain)
         return "macos"
     if os.environ.get("WAYLAND_DISPLAY") and shutil.which("wl-copy"):
