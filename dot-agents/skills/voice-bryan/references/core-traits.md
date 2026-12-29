@@ -226,18 +226,18 @@ Three distinct shapes by message type:
   does in plain words, not the PR's technical title, and it is not a separate
   sentence. @ mentions land inline at the end of that clause, never as a prefix
   line. Scope caveats, verification status, and post-merge consequences stay in
-  the PR body, not the Slack message. No terminal period. Copy it as `SKILL.md`
-  Process step 6 says (`scripts/copy_rich_text.py`); samples.md 2026-12-22 shows
-  the bare-`#N` fallback shape.
+  the PR body, not the Slack message. No terminal period. Present it in a fenced
+  code block (`SKILL.md` Process step 6) so the link pastes clickable.
 - **Substantive channel post or review ask:** three-paragraph "what / why /
   what to expect after merge" shape. Each paragraph led by a labeling phrase
   ("Quick context on why:", "The reason I think it's safe to land on its
   own:", "One thing I tacked on:"). See samples.md PR #842 review request.
   For a consolidated review queue, open `Sharing these in priority order:` and
   let the sequence carry the priority. Use one unbulleted paragraph per PR,
-  with a blank line between entries. Fuse the embedded link (`[#N](https://...)`,
-  copied with `scripts/copy_rich_text.py`), a short lowercase gerund gloss,
-  `is ready for review,`, and the Slack display-name mentions into one line.
+  with a blank line between entries. Fuse the embedded opening handle
+  (`[PR #1115](https://...)`, presented per `SKILL.md` Process step 6), a short
+  lowercase gerund gloss, `is ready for review,`, and the Slack display-name
+  mentions into one line.
   Do not add a separate merge-order explanation, terminal periods, human
   reviewer allocation, a request to split the batch, or a coordination question the
   user did not request. See samples.md 2026-09-03.
