@@ -24,6 +24,11 @@ import re
 import unittest
 from pathlib import Path
 
+try:
+    import yaml
+except ImportError:  # pragma: no cover - stdlib fallback handles minimal environments
+    yaml = None
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SKILL_POOL = REPO_ROOT / "dot-agents" / "skills"
 SKILL_SOURCES = REPO_ROOT / "dot-agents" / "skill-sources"
@@ -81,6 +86,40 @@ FRONTMATTER = re.compile(r"\A---\n(.*?)\n---\n", re.DOTALL)
 
 def read(path: Path) -> str:
     return path.read_text(encoding="utf-8")
+
+
+def _plain_scalar_mapping_errors(raw_yaml: str) -> list[str]:
+    """Catch unquoted `: ` (or trailing `:`) inside plain YAML scalar values.
+
+    Strict YAML 1.2 parsers (including Pi's skill loader) reject this as a
+    nested mapping inside a compact mapping. Keeping this stdlib guard ensures
+    `tests/run-all.sh` catches the bug even if PyYAML is absent.
+    """
+    errors: list[str] = []
+    in_plain_scalar = False
+    for lineno, line in enumerate(raw_yaml.splitlines(), start=1):
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        if line[:1] not in (" ", "\t"):
+            in_plain_scalar = False
+            if ":" not in line or stripped.startswith("-"):
+                continue
+            _, _, value = line.partition(":")
+            val = value.strip()
+            if not val or val[0] in ('"', "'", ">", "|", "[", "{"):
+                continue
+            in_plain_scalar = True
+            candidate = val.split(" #", 1)[0].rstrip()
+        elif in_plain_scalar:
+            candidate = stripped.split(" #", 1)[0].rstrip()
+        else:
+            continue
+        if ": " in candidate or candidate.endswith(":"):
+            errors.append(
+                f"line {lineno}: unquoted ':' in plain scalar (quote or use a folded '>' block): {line.strip()}"
+            )
+    return errors
 
 
 def frontmatter_fields(path: Path) -> dict[str, str]:
@@ -192,6 +231,42 @@ class SkillFrontmatterTest(unittest.TestCase):
                     (fields.get("description") or "").strip(),
                     f"{skill.name}/SKILL.md needs a non-empty description",
                 )
+
+    def test_every_pool_skill_frontmatter_is_valid_yaml(self) -> None:
+        for skill in skill_dirs():
+            path = skill / "SKILL.md"
+            with self.subTest(skill=skill.name):
+                match = FRONTMATTER.match(read(path))
+                self.assertIsNotNone(match, f"{skill.name}/SKILL.md has no YAML frontmatter")
+                raw = match.group(1)
+                plain_errors = _plain_scalar_mapping_errors(raw)
+                self.assertEqual(
+                    plain_errors,
+                    [],
+                    f"{skill.name}/SKILL.md frontmatter has invalid plain scalar: {plain_errors}",
+                )
+                if yaml is not None:
+                    try:
+                        parsed = yaml.safe_load(raw)
+                    except yaml.YAMLError as exc:
+                        self.fail(f"{skill.name}/SKILL.md frontmatter failed YAML parse: {exc}")
+                    self.assertIsInstance(parsed, dict, f"{skill.name}/SKILL.md frontmatter must be a mapping")
+                    self.assertEqual(parsed.get("name"), skill.name)
+                    self.assertIsInstance(parsed.get("description"), str)
+                    self.assertTrue(parsed["description"].strip())
+
+    def test_plain_scalar_mapping_guard_catches_unquoted_colon(self) -> None:
+        broken = (
+            "name: example\n"
+            'description: Use for briefings ("PR Feedback: <repo>#<N>").\n'
+        )
+        self.assertTrue(_plain_scalar_mapping_errors(broken))
+        folded = (
+            "name: example\n"
+            "description: >\n"
+            '  Use for briefings ("PR Feedback: <repo>#<N>").\n'
+        )
+        self.assertEqual(_plain_scalar_mapping_errors(folded), [])
 
     def test_retired_adapted_copies_are_gone(self) -> None:
         for name in RETIRED_ADAPTED_SKILLS:

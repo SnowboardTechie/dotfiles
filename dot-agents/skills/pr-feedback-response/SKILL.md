@@ -1,6 +1,11 @@
 ---
 name: pr-feedback-response
-description: Use when responding to review comments or feedback on Bryan's own pull requests, including pr-feedback-tabs briefings ("PR Feedback: <repo>#<N>"). Grounds live PR, epic, and sprint state, triages each thread cleanly, drafts teammate replies through voice-bryan, and executes approved fixes through coding-agent-handoff-supervision and pr-self-review.
+description: >
+  Use when responding to review comments or feedback on Bryan's own pull
+  requests, including pr-feedback-tabs briefings ("PR Feedback: <repo>#<N>").
+  Grounds live PR, epic, and sprint state, triages each thread cleanly, drafts
+  teammate replies through voice-bryan, and executes approved fixes through
+  coding-agent-handoff-supervision and pr-self-review.
 version: 1.0.0
 author: Bryan Thompson
 license: MIT
