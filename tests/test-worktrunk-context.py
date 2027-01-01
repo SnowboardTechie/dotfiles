@@ -161,6 +161,19 @@ class WorktrunkContextTests(unittest.TestCase):
         self.assertFalse((self.worktree / "CLAUDE.md").exists())
         self.assertFalse((self.worktree / "CLAUDE.md").is_symlink())
 
+    def test_full_worktree_launch_leaves_skill_state_in_the_primary_checkout(self):
+        self.remove_worktree()
+        (self.primary / ".git/info/exclude").write_text(".agent-work/\n.hermes/\nnode_modules/\n")
+        for directory in (".agent-work/pr-self-review/round-1", ".hermes/pr-self-review/round-1", "node_modules"):
+            (self.primary / directory).mkdir(parents=True)
+            (self.primary / directory / "file.txt").write_text("Fixture\n")
+        self.env["WORKTRUNK_CONFIG_PATH"] = str(CONFIG)
+        self.run_command("wt", "--config", str(CONFIG), "-y", "switch", "--create",
+                         "context-test", "--base", "main", "--no-cd", cwd=self.primary)
+        self.assertTrue((self.worktree / "node_modules/file.txt").is_file(), "copy-ignored did not run")
+        self.assertFalse((self.worktree / ".agent-work").exists())
+        self.assertFalse((self.worktree / ".hermes").exists())
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -14,6 +14,11 @@ command = "~/.config/worktrunk/commit-msg.sh"
 [list]
 summary = true     # LLM branch summaries in wt list --full
 
+# Skill state belongs to the primary checkout (dot-agents/lib/agent_state.py).
+# A copy in a review worktree shows a blind reviewer the earlier rounds' reports.
+[step.copy-ignored]
+exclude = [".agent-work/", ".hermes/"]
+
 # Global hooks (run for all repos, no approval needed).
 # Pipeline form (array-of-tables) runs steps serially; the older single-table
 # form is being repurposed to run concurrently, so pre-start uses [[...]].

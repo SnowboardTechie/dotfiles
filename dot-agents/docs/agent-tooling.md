@@ -62,7 +62,7 @@ Task: Where skills keep resumable state.
 
 Location: `dot-agents/lib/agent_state.py`
 
-`{primary checkout}/.agent-work/<skill>/<key>/` (issue-work, issue-create, pr-self-review, teammate-pr-review). An existing legacy `{primary checkout}/.hermes/<skill>/<key>/` is resumed in place, never moved: recorded files hold absolute paths into it. Both are ignored globally (`dot-config/git/ignore`) and here. The issue-work context validator admits either root. Tests: `python3 tests/test-agent-state.py`.
+`{primary checkout}/.agent-work/<skill>/<key>/` (issue-work, issue-create, pr-self-review, teammate-pr-review). An existing legacy `{primary checkout}/.hermes/<skill>/<key>/` is resumed in place, never moved: recorded files hold absolute paths into it. Both are ignored globally (`dot-config/git/ignore`) and here. Worktrunk's `copy-ignored` hook skips both (`dot-config/worktrunk/config.toml`), so a new worktree never holds earlier review reports. The issue-work context validator admits either root. Tests: `python3 tests/test-agent-state.py`.
 
 ### Skill launches into Rex
 
